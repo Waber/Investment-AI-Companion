@@ -1,5 +1,29 @@
 # Development Journal
 
+## 2026-11-30 - Score section: code review round 1 (Refs #35)
+
+- Scope: code review round 1 on PR #163 at `10655ac`, terminal only:
+  0 Critical, 1 Important (pre-existing), 3 Minor, 3 questions.
+- Fixes, each with a test that failed first:
+  - F1: the plain (non-HTMX) research page built the page from
+    `to_instrument(company)`, so an ETF lost its fund and price
+    blocks while the score section showed TER and volatility. It now
+    uses `get_instrument` and passes the row and price metrics on.
+  - F2: the no-score hint now says no component with a weight above 0
+    has usable data (a zero-weight component with data was shown below
+    "no component has usable data").
+  - F3: a stored value the scale rejects (P/E -5) names the reason
+    "wartość poza skalą" / "value outside the scale".
+  - F4: journal times now follow the commit times; one test count in
+    the work state.
+  - Questions: the type name is quoted ("typu „akcja”"), and the
+    partial-coverage note is hidden when there is no total.
+    `price_metrics_for` stays in `app/instrument_score.py`.
+- Verification: full suite 2645 passed and the two #122 float tests;
+  black, isort, flake8 clean.
+- AI model: Claude Opus 5.5.
+- Time: about 14:45 to 15:00 CET on 2026-11-30.
+
 ## 2026-11-30 - Score section: QA re-check gaps (Refs #35)
 
 - Scope: QA and Security re-checked PR #163 at `5280240` and both
@@ -15,7 +39,7 @@
   removed, stock reading bars, English text changed). Full suite:
   2642 passed and the two #122 float tests; black, isort, flake8 clean.
 - AI model: Claude Opus 5.5.
-- Time: about 15:40 to 16:00 CET on 2026-11-30.
+- Time: about 14:25 to 14:40 CET on 2026-11-30 (commit `10655ac`).
 
 ## 2026-11-30 - Score section fix round after QA, Security, Chrome (Refs #35)
 
@@ -54,7 +78,8 @@
   tests), coverage 97.21%. black, isort, flake8 clean on the changed
   Python files.
 - AI model: Claude Opus 5.5 (Frontend Developer subagent).
-- Time: about 15:00 to 15:45 CET on 2026-11-30.
+- Time: about 14:05 to 14:22 CET on 2026-11-30 (commits `ed745d1`,
+  `5280240`).
 
 ## 2026-11-30 - Instrument score on the /ui page (Refs #35)
 

@@ -43,6 +43,7 @@ from app.repositories.thesis_repository import ThesisRepository
 from app.ui.form_fields import errors_from_validation
 from app.ui.forms import load_company, not_found, see_other
 from app.ui.origin import require_same_origin
+from app.ui.queries import get_instrument
 from app.ui.research_view import (
     NewNote,
     PanelForm,
@@ -54,7 +55,6 @@ from app.ui.research_view import (
 )
 from app.ui.router import detail_page, instrument_id, is_htmx, with_ui_headers
 from app.ui.templating import render
-from app.ui.view_models import to_instrument
 from app.validation.text import TextValidationError
 
 router = APIRouter(
@@ -186,12 +186,15 @@ def _panel_response(request, db, company, panel, *, status_code=200):
     A plain request gets the company page in the same state.
     """
     if not is_htmx(request):
+        page = get_instrument(db, company.id)
         return detail_page(
             request,
             db,
-            to_instrument(company),
+            page.instrument,
             research_panel=panel,
             status_code=status_code,
+            company=page.company,
+            price_metrics=page.price_metrics,
         )
     if panel is None:
         count = research_count(db, company.id)

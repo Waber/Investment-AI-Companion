@@ -352,11 +352,13 @@ async def test_no_score_is_not_a_zero(client):
     section = _section(await _page(client, company_id))
 
     assert _field(section, "total") == (
-        "brak oceny Żaden składnik nie ma użytecznych danych. "
-        "To nie jest wynik 0."
+        "brak oceny Żaden składnik z wagą większą od 0 nie ma użytecznych "
+        "danych. To nie jest wynik 0."
     )
     assert _field(section, "coverage") == "0 z 4 składników"
     assert _field(section, "oldest") == "brak danych"
+    # No total, so the partial-coverage note does not apply.
+    assert "niepełnym pokryciu" not in section
     assert 'data-score="sum"' not in section
     for name in ("profitability", "valuation", "balance_sheet", "growth"):
         row = _row(section, "component", name)
@@ -462,7 +464,7 @@ async def test_score_is_not_presented_as_comparable_across_types(client):
     fund = _section(await _page(client, fund_id, _ENGLISH))
 
     assert _field(stock, "scope") == (
-        "Ta ocena dotyczy typu akcja. Każdy typ ma własne składniki "
+        "Ta ocena dotyczy typu „akcja”. Każdy typ ma własne składniki "
         "i wagi, więc nie porównuj jej z oceną instrumentu innego typu."
     )
     assert _field(fund, "scope") == (
@@ -791,7 +793,7 @@ async def test_etc_section_names_its_type_and_price_window(client):
 
     section = _section(await _page(client, company_id))
 
-    assert _field(section, "scope").startswith("Ta ocena dotyczy typu ETC.")
+    assert _field(section, "scope").startswith("Ta ocena dotyczy typu „ETC”.")
     assert "Okno cen może mieć najwyżej 458 dni." in section
     assert _field(section, "coverage") == "4 z 4 składników"
     assert "dane syntetyczne" in section
@@ -916,3 +918,67 @@ async def test_a_stock_score_reads_no_price_bars(client, monkeypatch):
 
     assert view is not None
     assert reads == []
+
+
+@pytest.mark.asyncio
+async def test_no_score_hint_counts_only_weighted_components(client):
+    """Valuation has data but weight 0, so nothing enters the total."""
+    company_id = _hand_stock(
+        client,
+        roe=None,
+        net_margin=None,
+        debt_to_equity=None,
+        current_ratio=None,
+        revenue_growth=None,
+    )
+    saved = await client.put(
+        "/api/v1/score-weights/STOCK",
+        json={
+            "weights": {
+                "profitability": 1,
+                "valuation": 0,
+                "balance_sheet": 1,
+                "growth": 1,
+            }
+        },
+    )
+    assert saved.status_code == 200
+
+    section = _section(await _page(client, company_id))
+
+    assert _field(section, "total") == (
+        "brak oceny Żaden składnik z wagą większą od 0 nie ma użytecznych "
+        "danych. To nie jest wynik 0."
+    )
+    english = _section(await _page(client, company_id, _ENGLISH))
+    assert _field(english, "total") == (
+        "no score No component with a weight above 0 has usable data. "
+        "This is not a score of 0."
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_stored_value_outside_the_scale_names_why(client):
+    company_id = _hand_stock(client, pe_ratio=-5)
+
+    section = _section(await _page(client, company_id))
+
+    row = _row(section, "input", "pe_ratio")
+    assert _cell(row, "value") == "-5"
+    assert _cell(row, "normalized") == "brak danych: wartość poza skalą"
+    english = _section(await _page(client, company_id, _ENGLISH))
+    assert _cell(_row(english, "input", "pe_ratio"), "normalized") == (
+        "no data: value outside the scale"
+    )
+
+
+@pytest.mark.asyncio
+async def test_plain_research_page_keeps_the_fund_and_price_blocks(client):
+    fund_id = _demo_fund(client, "DEMO_ETF_WORLD")
+    client.cookies.delete("ui_lang")
+
+    research = await client.get(f"/ui/companies/{fund_id}/research")
+
+    assert research.status_code == 200
+    assert 'data-field="fund-ter"' in research.text
+    assert 'data-field="price-volatility"' in research.text

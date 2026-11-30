@@ -16,24 +16,30 @@
   (`InstrumentPage`, optional `price_metrics` on
   `load_score_inputs`), the QA test gaps, and `build` without the
   unused `today`. No model, schema, scoring, or API change.
-- Tests: full suite with `-W error::DeprecationWarning` and coverage:
-  2640 passed, 2 failed (the known #122 float tests in
-  `tests/test_price_bar_migration.py`; the `run_demo` `.env` test
-  passes in this clean worktree); coverage 97.21%,
-  `app/ui/score_view.py` 100%. black, isort, flake8 clean on the
-  changed Python files.
+- Tests on the head after code review round 1: full suite with
+  `-W error::DeprecationWarning` and coverage: 2645 passed, 2 failed
+  (the known #122 float tests in `tests/test_price_bar_migration.py`;
+  the `run_demo` `.env` test passes in this clean worktree); coverage
+  97%. black, isort, flake8 clean on the changed Python files.
 - Chrome check of the fix round (main session, demo on a scratch
   database): ratios in percent, "brak danych: za krótka historia" on
   the price figures; totals unchanged (74,31 stock, 65,21 ETF).
 - QA and Security on `5280240`: both approve. QA's two test gaps
   (the research page score, the English "no prices" reason) and two
   nits (a dead `item.value is None` check, a stock reads no bars) are
-  closed in the next commit; each new test fails on its mutant. Full
-  suite after it: 2642 passed and the two #122 float tests.
+  closed in `10655ac`; each new test fails on its mutant.
+- Code review round 1 on `10655ac`: 1 Important (pre-existing: the
+  plain research page dropped the fund and price blocks; it now builds
+  from `get_instrument`), 3 Minor (the no-score hint ignored zero
+  weights; a stored value outside the scale showed a bare "no data",
+  now "wartość poza skalą"; journal times and counts). Also from the
+  reviewer's questions: "typu „akcja”" in quotes, and no
+  partial-coverage note when there is no total. All fixed in the next
+  commit.
 - Not done: the weights settings page, the compare view, and the
   scale ends on the page (needs a public accessor from the backend).
 - Active agents: none. Blockers: none.
-- Next action: the Code Reviewer, then Przemek's merge decision.
+- Next action: code review round 2, then Przemek's merge decision.
 
 ## Yahoo instrument type and fund attributes (#153): 2026-11-27, in review
 
