@@ -1,5 +1,22 @@
 # Development Journal
 
+## 2026-11-30 - Score section: code review round 3 (Refs #35)
+
+- Scope: code review round 3 on PR #163 at `d1d70fa`: 0 Critical,
+  0 Important, 2 Minor.
+- F1: since round 1 the plain research page called `get_instrument`
+  and passed its result on without a check, so a company deleted
+  during the request raised `AttributeError` (500). It now answers the
+  instrument 404, like the note and thesis routes for the same race. A
+  test that deletes the row from a second session inside
+  `build_panel` failed first.
+- F2: the work state still named the round-1 reason text and an old
+  count.
+- Verification: full suite 2648 passed and the two #122 float tests;
+  `app/ui/research_forms.py` at 100%; black and flake8 clean.
+- AI model: Claude Opus 5.5.
+- Time: about 15:25 to 15:35 CET on 2026-11-30.
+
 ## 2026-11-30 - Score section: code review round 2 (Refs #35)
 
 - Scope: code review round 2 on PR #163 at `836a9a3`: 0 Critical,

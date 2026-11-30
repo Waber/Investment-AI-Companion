@@ -16,8 +16,8 @@
   (`InstrumentPage`, optional `price_metrics` on
   `load_score_inputs`), the QA test gaps, and `build` without the
   unused `today`. No model, schema, scoring, or API change.
-- Tests on the head after code review round 2: full suite with
-  `-W error::DeprecationWarning` and coverage: 2646 passed, 2 failed
+- Tests on the head after code review round 3: full suite with
+  `-W error::DeprecationWarning` and coverage: 2648 passed, 2 failed
   (the known #122 float tests in `tests/test_price_bar_migration.py`;
   the `run_demo` `.env` test passes in this clean worktree); coverage
   97%. black, isort, flake8 clean on the changed Python files.
@@ -31,8 +31,8 @@
 - Code review round 1 on `10655ac`: 1 Important (pre-existing: the
   plain research page dropped the fund and price blocks; it now builds
   from `get_instrument`), 3 Minor (the no-score hint ignored zero
-  weights; a stored value outside the scale showed a bare "no data",
-  now "wartość poza skalą"; journal times and counts). Also from the
+  weights; a stored value the scale refuses showed a bare "no data",
+  renamed in round 2 to "wartość, której ta skala nie ocenia"; journal times and counts). Also from the
   reviewer's questions: "typu „akcja”" in quotes, and no
   partial-coverage note when there is no total. All fixed in the next
   commit.
@@ -44,7 +44,11 @@
   and needs a dated value (a P/E of -5 is refused, a P/E of 50 scores
   0, so "outside the scale" named the wrong rule); `detail_page` takes
   the whole `InstrumentPage`; the PR body. EN quotes the type too.
-- Next action: code review round 3, then Przemek's merge decision.
+- Code review round 3 on `d1d70fa`: 2 Minor, fixed in the next
+  commit: the plain research page answers 404 when the company is
+  deleted during the request (it raised AttributeError since round
+  1), and this file's stale reason text and count.
+- Next action: Przemek's merge decision ("Rebase and merge").
 
 ## Yahoo instrument type and fund attributes (#153): 2026-11-27, in review
 
