@@ -1,5 +1,26 @@
 # Current Work State
 
+## Instrument score on /ui (#35, UI part): 2026-11-30, in review
+
+- Branch `feat/35-score-ui` from `origin/master` `fd67e1b`. Refs #35.
+  No Alembic revision, no model, scoring, or API change.
+- Completed: a read-only score section on `/ui/instruments/{id}` for
+  STOCK, ETF, and ETC (`app/ui/score_view.py`,
+  `app/ui/templates/partials/score_section.html`, catalog keys,
+  `format_decimal`, CSS). Same calls as the JSON score route.
+- Tests: full suite with `-W error::DeprecationWarning` and coverage:
+  2631 passed, 2 failed (the known #122 float tests in
+  `tests/test_price_bar_migration.py`; the `run_demo` `.env` test
+  passes in this clean worktree); coverage 97%. black, isort, flake8
+  clean on the changed Python files.
+- Not done: a browser check (the main session does it in Chrome);
+  the weights settings page, the compare view, and the scale ends on
+  the page (needs a public accessor from the backend).
+- Active agents: none. Blockers: none.
+- Next action: review in the AGENTS.md "Team agents" order (the
+  section renders stored data, so Security looks at it), then
+  Przemek's merge decision.
+
 ## Yahoo instrument type and fund attributes (#153): 2026-11-27, in review
 
 - Branch `feat/153-yahoo-fund-type`, pull request #160, from

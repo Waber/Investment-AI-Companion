@@ -7,6 +7,7 @@ from app.ui.formatting import (
     format_change,
     format_date,
     format_day,
+    format_decimal,
     format_local_date,
     format_local_datetime,
     format_number,
@@ -138,3 +139,24 @@ def test_local_formatters_return_none_without_a_datetime():
     assert format_local_date(date(2026, 10, 28), "en") is None
     assert format_local_datetime(date(2026, 10, 28), "pl") is None
     assert format_local_datetime("2026-10-28T13:05:00Z", "en") is None
+
+
+def test_decimal_keeps_its_places_and_follows_the_language():
+    """A score shows exactly the digits the computation produced."""
+    assert format_decimal(Decimal("56.25"), "pl") == "56,25"
+    assert format_decimal(Decimal("56.25"), "en") == "56.25"
+    assert format_decimal(Decimal("50.00"), "pl") == "50,00"
+    assert format_decimal(Decimal("0.00"), "en") == "0.00"
+    assert format_decimal(Decimal("1"), "pl") == "1"
+    assert format_decimal(Decimal("1000000"), "pl") == "1\u00a0000\u00a0000"
+    assert format_decimal(Decimal("1000000"), "en") == "1,000,000"
+    assert format_decimal(Decimal("1E+2"), "en") == "100"
+    assert format_decimal(Decimal("-2.5"), "pl") == "-2,5"
+    assert format_decimal(Decimal("-0.00"), "pl") == "0,00"
+
+
+def test_decimal_returns_none_for_anything_else():
+    assert format_decimal(None, "pl") is None
+    assert format_decimal(1.5, "pl") is None
+    assert format_decimal(Decimal("NaN"), "pl") is None
+    assert format_decimal(Decimal("Infinity"), "en") is None

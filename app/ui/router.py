@@ -13,8 +13,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.models.database_models import CompanyDB
 from app.repositories.watchlist_repository import WatchlistRepository
-from app.ui import research_view, watchlist_view
+from app.ui import research_view, score_view, watchlist_view
 from app.ui.catalog import LANGUAGE_COOKIE, SUPPORTED_LANGUAGES
 from app.ui.origin import require_same_origin
 from app.ui.queries import ListFilters, get_instrument, list_instruments
@@ -243,7 +244,8 @@ def detail_page(
 
     ``research_panel`` is a ``ResearchPanel`` for an open panel, or
     None for a closed one. The research routes call this too, so a
-    plain request in any panel state gets this same page.
+    plain request in any panel state gets this same page. The score
+    section is computed here for every one of those pages.
     """
     if research_panel is None:
         count = research_view.research_count(db, instrument.id)
@@ -261,6 +263,7 @@ def detail_page(
             research_panel=research_panel,
             research_count=count,
             research_open=research_panel is not None,
+            score=score_view.build(db, db.get(CompanyDB, instrument.id)),
         )
     )
 

@@ -964,7 +964,12 @@ async def test_missing_metrics_are_not_rendered_as_zero(seeded):
     seeded.cookies.clear()
     empty = await seeded.get(_href_for(listing.text, "DEMO_PL_EMPTY"))
     empty_page = parse_page(empty.text)
-    assert empty_page.cells == {}
+    # The score table has no ``data-period-type``. Only metric tables
+    # count here.
+    metric_cells = {
+        key: text for key, text in empty_page.cells.items() if key[0]
+    }
+    assert metric_cells == {}
     assert "Brak raportów" in empty.text
     assert "PLN" in empty.text
     assert "brak danych" in empty.text

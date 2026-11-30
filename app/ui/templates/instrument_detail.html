@@ -63,6 +63,9 @@
   </dd>
   {{ text_field('description', instrument.description) }}
 </dl>
+{% if score %}
+{% include "partials/score_section.html" %}
+{% endif %}
 <h2>{{ t['metrics.annual'] }}</h2>
 {% with periods=instrument.annual, period_type='annual' %}
 {% include "partials/metric_table.html" %}

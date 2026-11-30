@@ -1,0 +1,95 @@
+{# The score of this instrument, read-only. The numbers come from
+   app/ui/score_view.py, which calls the same functions as the JSON
+   score route. Plain colours only: the score is not styled as good or
+   bad, and nothing here is advice. #}
+{% macro source_text(item) %}{% if item.manual %}{{ t['score.source_manual'] }}{% elif item.source %}{{ item.source }}{% elif item.mixed_source %}{{ t['score.source_mixed'] }}{% else %}<span class="missing">{{ t['missing'] }}</span>{% endif %}{% endmacro %}
+{% macro input_value(item) %}{% if item.value is none %}<span class="missing">{{ t['missing'] }}</span>{% elif item.value_format == 'ter' %}{{ format_ter_percent(item.value, language) }}%{% elif item.value_format == 'percent' %}{{ format_number(item.value * 100, language) }}%{% elif item.value_format == 'money' %}{{ format_number(item.value, language) }} {% if item.currency %}{{ item.currency }}{% else %}<span class="missing">{{ t['missing'] }}</span>{% endif %}{% else %}{{ format_number(item.value, language) }}{% endif %}{% endmacro %}
+{% macro input_score(item) %}{% if item.normalized is not none %}{{ format_decimal(item.normalized, language) }}{% else %}<span class="missing">{{ t['missing'] }}{% if item.status == 'stale' %}: {{ t['score.reason.stale'] }}{% elif item.status == 'unsupported_currency' %}: {{ t['score.reason.unsupported_currency'].format(currencies=score.size_currencies) }}{% elif item.status == 'window_too_long' %}: {{ t['score.reason.window_too_long'] }}{% endif %}</span>{% endif %}{% endmacro %}
+<section class="score" id="score" aria-labelledby="score-title">
+  <h2 id="score-title">{{ t['score.title'] }}{% if score.is_synthetic %} <span class="badge">{{ t['badge.synthetic'] }}</span>{% endif %}</h2>
+  <p data-score="scope">{{ t['score.scope'].format(type=t['type.' ~ score.instrument_type]) }}</p>
+  {% if not score.available %}
+  <p data-score="unavailable">{{ t['score.unavailable'] }}</p>
+  {% else %}
+  <dl class="score-summary">
+    <dt>{{ t['score.total'] }}</dt>
+    <dd data-score="total">
+      {% if score.total is not none %}
+      <strong class="score-total">{{ format_decimal(score.total, language) }}</strong>
+      {% else %}
+      <strong>{{ t['score.no_score'] }}</strong>
+      <span class="score-note">{{ t['score.no_score_hint'] }}</span>
+      {% endif %}
+    </dd>
+    <dt>{{ t['score.coverage'] }}</dt>
+    <dd data-score="coverage">{{ t['score.coverage_value'].format(available=score.coverage_available, total=score.coverage_total) }}</dd>
+    <dt>{{ t['score.weight_set'] }}</dt>
+    <dd data-score="weight-set">{% if score.weight_set_stored %}{{ t['score.weight_set_value'].format(version=score.weight_set_version) }}{% else %}{{ t['score.weight_set_default'].format(version=score.weight_set_version) }}{% endif %}</dd>
+    <dt>{{ t['score.scored_on'] }}</dt>
+    <dd data-score="scored-on">{{ format_day(score.scored_on, language) }}</dd>
+    <dt>{{ t['score.oldest'] }}</dt>
+    <dd data-score="oldest">{% if score.oldest_input_date %}{{ format_day(score.oldest_input_date, language) }}{% else %}<span class="missing">{{ t['missing'] }}</span>{% endif %}</dd>
+  </dl>
+  <p>{{ t['score.how'] }}</p>
+  {% if score.total is not none %}
+  <p data-score="sum">{% for part in score.contributions %}{% if not loop.first %} + {% endif %}{{ format_decimal(part, language) }}{% endfor %} = {{ format_decimal(score.total, language) }}</p>
+  {% endif %}
+  <div class="table-scroll">
+  <table class="score-components">
+    <caption>{{ t['score.components'] }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ t['score.col.component'] }}</th>
+        <th scope="col">{{ t['score.col.value'] }}</th>
+        <th scope="col">{{ t['score.col.normalized'] }}</th>
+        <th scope="col">{{ t['score.col.weight'] }}</th>
+        <th scope="col">{{ t['score.col.share'] }}</th>
+        <th scope="col">{{ t['score.col.contribution'] }}</th>
+        <th scope="col">{{ t['column.source'] }}</th>
+        <th scope="col">{{ t['column.as_of'] }}</th>
+      </tr>
+    </thead>
+    {% for component in score.components %}
+    <tbody>
+      <tr class="score-component" data-component="{{ component.name }}">
+        <th scope="row">{{ t['score.component.' ~ component.name] }}</th>
+        <td></td>
+        <td data-score="normalized">{% if component.normalized is not none %}{{ format_decimal(component.normalized, language) }}{% else %}<span class="missing">{{ t['missing'] }}</span>{% endif %}</td>
+        <td data-score="weight">{{ format_decimal(component.weight, language) }}</td>
+        <td data-score="share">{% if component.share_percent is not none %}{{ format_decimal(component.share_percent, language) }}%{% endif %}</td>
+        <td data-score="contribution">{% if component.contribution is not none %}{{ format_decimal(component.contribution, language) }}{% elif component.status == 'unused' %}{{ t['score.unused'] }}{% else %}{{ t['score.left_out'] }}{% endif %}</td>
+        <td data-score="source">{% if component.status == 'no_data' %}<span class="missing">{{ t['missing'] }}</span>{% else %}{{ source_text(component) }}{% endif %}</td>
+        <td data-score="as-of">{% if component.as_of %}{{ format_day(component.as_of, language) }}{% else %}<span class="missing">{{ t['missing'] }}</span>{% endif %}</td>
+      </tr>
+      {% for item in component.inputs %}
+      <tr class="score-input" data-input="{{ item.name }}">
+        <th scope="row">{{ t[item.label_key] }}</th>
+        <td data-score="value">{{ input_value(item) }}</td>
+        <td data-score="normalized">{{ input_score(item) }}</td>
+        <td></td>
+        <td></td>
+        <td></td>
+        <td data-score="source">{{ source_text(item) }}</td>
+        <td data-score="as-of">{% if item.as_of %}{{ format_day(item.as_of, language) }}{% else %}<span class="missing">{{ t['missing'] }}</span>{% endif %}{% if item.start %} <span class="metric-range">{{ t['price.range'] }}: {{ format_day(item.start, language) }}{% if item.as_of %} – {{ format_day(item.as_of, language) }}{% endif %}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+  </div>
+  <h3>{{ t['score.assumptions'] }}</h3>
+  <ul class="score-assumptions">
+    {% if score.is_fund %}
+    <li>{{ t['score.freshness_fund'].format(fund_days=score.fund_fresh_days, price_days=score.price_fresh_days, window_days=score.price_window_days) }}</li>
+    <li>{{ t['score.size_fx'] }}</li>
+    {% else %}
+    <li>{{ t['score.freshness_stock'].format(days=score.statement_fresh_days) }}</li>
+    {% endif %}
+    {% if score.coverage_available < score.coverage_total %}
+    <li>{{ t['score.partial'] }}</li>
+    {% endif %}
+    <li>{{ t['score.limits'] }}</li>
+    <li>{{ t['score.scales'] }}</li>
+  </ul>
+  {% endif %}
+</section>

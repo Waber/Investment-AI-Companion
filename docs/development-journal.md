@@ -1,5 +1,58 @@
 # Development Journal
 
+## 2026-11-30 - Instrument score on the /ui page (Refs #35)
+
+- Scope: the UI part of #35 (S1). Przemek wanted to read an
+  instrument's score on `/ui/instruments/{id}` instead of calling
+  `GET /api/v1/instruments/{id}/score` in Swagger. A read-only
+  section for STOCK, ETF, and ETC. Out of scope: the weights settings
+  page, the compare view, sorting by score.
+- Built: `app/ui/score_view.py` makes the same three calls as the JSON
+  route (`ScoreWeightsRepository.load`, `load_score_inputs`,
+  `score_instrument`) and reshapes the result for the template; no
+  HTTP call and no arithmetic of its own. `partials/score_section.html`
+  shows the total or "brak oceny", the coverage ("3 z 4 składników"),
+  the weight-set version, the score date, the oldest input date, the
+  sum of the contributions ("25,00 + 16,67 + 16,66 = 58,33"), and a
+  table with one row per component (score, weight, share,
+  contribution, source, date) and one row per figure (value, score or
+  the reason it was not used, source, date, price window). A note
+  under it lists the freshness windows, the EUR = USD assumption for
+  funds, partial coverage, and the limits. `format_decimal` prints a
+  score part with exactly its own digits. 43 new catalog keys in PL
+  and EN. No model, schema, scoring, or API change.
+- Decisions for Przemek to check:
+  - A manual row's source shows as "wpis ręczny" / "entered by hand".
+    The rest of the page hides the word `manual` and shows "no data";
+    "no data" next to a stored figure would be wrong here.
+  - The scale ends (which value gives 0 and which 100) are not on the
+    page. They live in private specs in `app/scoring.py`; showing them
+    needs a public accessor from the backend. The page points to
+    `docs/scoring.md`.
+  - An unreadable weight row leaves the page up with one sentence in
+    the section; the JSON route answers 500 there.
+  - The section sits right after the instrument facts, before the
+    metric tables.
+  - No advice words and no traffic-light colours; the scope line says
+    that a score is for its own type only. No "not investment advice"
+    notice (AGENTS.md, requirements section 12).
+- Tests first (`tests/test_ui_score.py`, 17 tests, plus two formatter
+  tests): the hand-worked 56.25, renormalized 58.33, custom weights
+  65.00 with version 2 and the total redone from shares, no score,
+  zero weight, stale figure, demo-v2 `DEMO_ETF_GPW` at 2 of 4 with
+  the PLN reason, TER as a percent, English, the type scope line, an
+  advice-word and traffic-light blocklist in PL and EN, page numbers
+  equal to the JSON score, an unreadable weight row, and table labels.
+  `test_missing_metrics_are_not_rendered_as_zero` now counts only
+  metric-table cells, since the score table also has cells.
+- Verification: full SQLite suite with `-W error::DeprecationWarning`
+  and coverage (the CI command): see the work state for the counts.
+  black, isort, flake8 clean on the changed Python files. Not checked
+  in a browser by this agent (no browser here); the main session
+  checks it in Chrome.
+- AI model: Claude Opus 5.5 (Frontend Developer subagent).
+- Time: about 13:10 to 14:10 CET on 2026-11-30.
+
 ## 2026-11-27 - Yahoo instrument type and fund attributes (Refs #153)
 
 - Scope: an ETF fetched from Yahoo is stored as `ETF` with its fund
