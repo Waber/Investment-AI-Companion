@@ -95,6 +95,15 @@ def _require_instrument(db: Session, instrument_id: int):
     return company
 
 
+# The three-year return anchors on the last close on or before "as of
+# minus three years" (app/price_metrics.py). A provider's window of
+# exactly that length starts just after the target, so the metric would
+# be missing. yfinance has no "3y" period; "5y" is the next one and
+# leaves the margin. The one-year metrics had the same problem with
+# "1y".
+PRICE_HISTORY_PERIOD = "5y"
+
+
 @router.get("/{instrument_id}/prices", response_model=List[PriceBar])
 def list_prices(
     instrument_id: int,
@@ -187,14 +196,17 @@ def refresh_prices(
     the currency stored is the instrument's currency. The source and
     the retrieval time come from the collector's provenance.
 
-    Running this twice does not insert a second copy of the same
-    session. The unique key is the instrument, the date, and the
-    source.
+    It asks for five years of daily bars (``PRICE_HISTORY_PERIOD``),
+    enough for the three-year return. Running this twice does not
+    insert a second copy of the same session. The unique key is the
+    instrument, the date, and the source.
     """
     company = _require_instrument(db, instrument_id)
     ticker = company.ticker
     try:
-        result = collector.fetch_price_history(ticker)
+        result = collector.fetch_price_history(
+            ticker, period=PRICE_HISTORY_PERIOD
+        )
     except ProviderError:
         logger.error("Data provider error for ticker %r", ticker)
         raise HTTPException(status_code=502, detail=_PROVIDER_ERROR)

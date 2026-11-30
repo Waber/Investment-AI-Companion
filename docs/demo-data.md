@@ -174,7 +174,8 @@ comparison, so the Pydantic validators are the authoritative rule on
 SQLite.
 
 `POST /api/v1/instruments/{id}/prices/refresh`
-upserts bars from the configured collector. With `DATA_COLLECTOR=fake`
+upserts five years of bars from the configured collector (the fake
+returns 1,260 weekday bars ending 2026-09-30). With `DATA_COLLECTOR=fake`
 a second refresh does not insert a second copy of the same session.
 The currency on a refreshed bar is the currency stored on the
 instrument, because a collector bar has no currency of its own. The

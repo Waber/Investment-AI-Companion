@@ -1609,3 +1609,52 @@ async def test_previous_close_can_be_older_than_the_window(client):
     recent = _recent(client, instrument_id)
     assert recent.previous.bar_date == date(2026, 1, 5)
     assert [bar.bar_date for bar in recent.window] == [date(2026, 9, 28)]
+
+
+@pytest.mark.parametrize(
+    "ticker", ["DEMO_PL_TECH", "DEMO_ETF_WORLD", "DEMO_ETC_GOLD"]
+)
+@pytest.mark.asyncio
+async def test_one_refresh_is_enough_for_every_price_metric(client, ticker):
+    """A refresh fetches enough history for the three-year return.
+
+    Each anchor is the last close on or before the target date, so the
+    first bar must fall before "as of minus three years". A provider's
+    three-year window usually starts just after it (#154).
+    """
+    instrument_id = await _company(client, ticker=ticker, currency="EUR")
+    _use(client, FakeCollector())
+
+    refreshed = await client.post(
+        f"/api/v1/instruments/{instrument_id}/prices/refresh"
+    )
+
+    assert refreshed.status_code == 200, refreshed.text
+    detail = await client.get(f"/api/v1/instruments/{instrument_id}")
+    metrics = detail.json()["price_metrics"]
+    for name in ("return_1y", "return_3y", "volatility", "max_drawdown"):
+        assert metrics[name]["reason"] is None, (name, metrics[name])
+        assert metrics[name]["value"] is not None
+    assert metrics["return_3y"]["start"] <= "2023-09-30"
+
+
+@pytest.mark.asyncio
+async def test_a_refreshed_fund_scores_volatility_and_drawdown(client):
+    created = await client.post(
+        "/api/v1/companies/",
+        json={
+            "name": "Synthetic world ETF",
+            "ticker": "DEMO_ETF_WORLD",
+            "currency": "EUR",
+            "instrument_type": "ETF",
+        },
+    )
+    instrument_id = created.json()["id"]
+    _use(client, FakeCollector())
+
+    await client.post(f"/api/v1/instruments/{instrument_id}/prices/refresh")
+
+    score = await client.get(f"/api/v1/instruments/{instrument_id}/score")
+    statuses = {c["name"]: c["status"] for c in score.json()["components"]}
+    assert statuses["volatility"] == "scored"
+    assert statuses["max_drawdown"] == "scored"

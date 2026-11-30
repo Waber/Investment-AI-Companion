@@ -847,7 +847,10 @@ async def test_smoke_seeds_and_serves_pages_without_a_server(tmp_path):
 
 @pytest.mark.asyncio
 async def test_refresh_defaults_to_fake_and_keeps_the_demo_source(tmp_path):
-    """After a fake refresh the default series is the 252 fake bars.
+    """After a fake refresh the default series is the 1,260 fake bars.
+
+    That is five years of weekday bars, the period the refresh asks
+    for (#154).
 
     The demo-v2 fixture stays stored. It is returned only when the
     caller passes ``source=[IAC-DEMO-V2]``. That is the intended
@@ -878,11 +881,11 @@ async def test_refresh_defaults_to_fake_and_keeps_the_demo_source(tmp_path):
             assert {row["source"] for row in demo_rows} == {"[IAC-DEMO-V2]"}
             refreshed = await client.post(path + "/refresh")
             assert refreshed.status_code == 200, refreshed.text
-            assert refreshed.json()["bar_count"] == 252
+            assert refreshed.json()["bar_count"] == 1260
             assert refreshed.json()["source"] == "fake"
             default = await client.get(path)
             assert default.status_code == 200
-            assert len(default.json()) == 252
+            assert len(default.json()) == 1260
             assert {row["source"] for row in default.json()} == {"fake"}
             named = await client.get(path, params={"source": "[IAC-DEMO-V2]"})
             assert named.status_code == 200
