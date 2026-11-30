@@ -194,8 +194,15 @@
     six tests (one checks that `5y` reaches yfinance).
   - `tests/test_run_demo.py` pinned 252 refreshed fake bars; now
     1,260.
-  - Full suite: 2615 passed and the 3 known local failures; coverage
-    97%. black, isort, flake8 clean on the changed files.
+  - Full suite on the head after code review round 1: 2616 passed and
+    the 3 known local failures; coverage 97%.
+  - Code review round 1 on `ec5060c`: F1 Important, the fund-score test
+    read the real date (`utc_today`) and would fail from 2027-01-01,
+    when the fake's 2026-09-30 bars pass the 92-day freshness limit; it
+    now freezes the score date, and a run with 2027-01-01 fails, which
+    shows the freeze is used. F2 to F4: counts now name the head, the
+    metrics test stores a real STOCK, ETF, and ETC, and the score
+    status is asserted. black, isort, flake8 clean on the changed files.
   - Live (real Yahoo, temporary database): SPY, VWCE.DE, AAPL, and
     PKN.WA stored 1,252 to 1,273 bars; all four metrics computed;
     VWCE.DE gets its first fund score (volatility and drawdown).
