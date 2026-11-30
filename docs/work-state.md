@@ -22,12 +22,18 @@
   passes in this clean worktree); coverage 97.21%,
   `app/ui/score_view.py` 100%. black, isort, flake8 clean on the
   changed Python files.
-- Not done: a browser check of the fix round (the main session does
-  it in Chrome); the weights settings page, the compare view, and the
+- Chrome check of the fix round (main session, demo on a scratch
+  database): ratios in percent, "brak danych: za krótka historia" on
+  the price figures; totals unchanged (74,31 stock, 65,21 ETF).
+- QA and Security on `5280240`: both approve. QA's two test gaps
+  (the research page score, the English "no prices" reason) and two
+  nits (a dead `item.value is None` check, a stock reads no bars) are
+  closed in the next commit; each new test fails on its mutant. Full
+  suite after it: 2642 passed and the two #122 float tests.
+- Not done: the weights settings page, the compare view, and the
   scale ends on the page (needs a public accessor from the backend).
 - Active agents: none. Blockers: none.
-- Next action: QA (and Security for the loader change) on the new
-  head, then the Code Reviewer, then Przemek's merge decision.
+- Next action: the Code Reviewer, then Przemek's merge decision.
 
 ## Yahoo instrument type and fund attributes (#153): 2026-11-27, in review
 

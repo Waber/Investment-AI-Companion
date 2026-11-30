@@ -199,7 +199,7 @@ def _input_view(item, reasons):
         manual=manual,
         as_of=item.as_of,
         start=item.start,
-        reason=reasons.get(item.name) if item.value is None else None,
+        reason=reasons.get(item.name),
         window_days=_window_days(item),
     )
 
