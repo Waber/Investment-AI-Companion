@@ -1,5 +1,44 @@
 # Development Journal
 
+## 2026-11-30 - Score section fix round after QA, Security, Chrome (Refs #35)
+
+- Scope: the findings on PR #163 at `4547ab3`. New commits on
+  `feat/35-score-ui`, no amend, no force-push.
+- Chrome check: every ratio in the score table is now in the unit
+  `docs/scoring.md` gives it. ROE, net margin and revenue growth are
+  percents like volatility and drawdown ("10%"); debt-to-equity is a
+  stored percent ("100%"); P/E, P/B and the current ratio stay plain.
+  A missing price figure now names the price block's reason ("za
+  krótka historia", "brak notowań") instead of a bare "brak danych".
+- Security: the ETF/ETC page read the price bars and ran
+  `metrics_from_bars` twice. `get_instrument` now returns an
+  `InstrumentPage` (view, row, price metrics), the router passes the
+  row and metrics into `score_view.build`, and `load_score_inputs`
+  takes an optional `price_metrics`. With None (the JSON route) it
+  reads the bars as before, through the new `price_metrics_for`. No
+  scoring or API change. Decision: that keyword on the shared loader
+  was the only way to avoid copying its fund and synthetic rules
+  into the view.
+- QA: sum lines under partial coverage, the JSON-equality test now
+  also matches each figure's shown value (read back in the API unit),
+  normalized score and share, mixed sources (weight 1 and 0), the
+  demo ETC, the window text with the real length ("okno cen ma 797
+  dni, więcej niż 458") on a gapped series, the partial line absent
+  at 4 of 4, six more blocklist words. `build` lost its unused
+  `today` parameter; the clock is still `utc_today`.
+- Tests first: 10 tests failed before the change for the expected
+  reasons; `tests/test_ui_score.py` now has 26 tests (with the
+  parametrized cases). One more covers `build` without price metrics,
+  the research-form path.
+- Verification: the CI SQLite command (`python -m pytest -q -p
+  no:cacheprovider -W error::DeprecationWarning --cov=app --cov=main
+  --cov=scripts --cov-branch --cov-report=term-missing
+  --cov-fail-under=80`): 2640 passed, 2 failed (the known #122 float
+  tests), coverage 97.21%. black, isort, flake8 clean on the changed
+  Python files.
+- AI model: Claude Opus 5.5 (Frontend Developer subagent).
+- Time: about 15:00 to 15:45 CET on 2026-11-30.
+
 ## 2026-11-30 - Instrument score on the /ui page (Refs #35)
 
 - Scope: the UI part of #35 (S1). Przemek wanted to read an
