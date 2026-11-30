@@ -45,13 +45,16 @@ def _bar(**overrides):
     return payload
 
 
-async def _company(client, ticker="DEMO_PL_TECH", currency="PLN"):
+async def _company(
+    client, ticker="DEMO_PL_TECH", currency="PLN", instrument_type="STOCK"
+):
     response = await client.post(
         "/api/v1/companies/",
         json={
             "name": "Synthetic " + ticker,
             "ticker": ticker,
             "currency": currency,
+            "instrument_type": instrument_type,
         },
     )
     assert response.status_code == 201, response.text
@@ -1612,17 +1615,29 @@ async def test_previous_close_can_be_older_than_the_window(client):
 
 
 @pytest.mark.parametrize(
-    "ticker", ["DEMO_PL_TECH", "DEMO_ETF_WORLD", "DEMO_ETC_GOLD"]
+    ("ticker", "instrument_type"),
+    [
+        ("DEMO_PL_TECH", "STOCK"),
+        ("DEMO_ETF_WORLD", "ETF"),
+        ("DEMO_ETC_GOLD", "ETC"),
+    ],
 )
 @pytest.mark.asyncio
-async def test_one_refresh_is_enough_for_every_price_metric(client, ticker):
+async def test_one_refresh_is_enough_for_every_price_metric(
+    client, ticker, instrument_type
+):
     """A refresh fetches enough history for the three-year return.
 
     Each anchor is the last close on or before the target date, so the
     first bar must fall before "as of minus three years". A provider's
     three-year window usually starts just after it (#154).
     """
-    instrument_id = await _company(client, ticker=ticker, currency="EUR")
+    instrument_id = await _company(
+        client,
+        ticker=ticker,
+        currency="EUR",
+        instrument_type=instrument_type,
+    )
     _use(client, FakeCollector())
 
     refreshed = await client.post(
@@ -1639,7 +1654,14 @@ async def test_one_refresh_is_enough_for_every_price_metric(client, ticker):
 
 
 @pytest.mark.asyncio
-async def test_a_refreshed_fund_scores_volatility_and_drawdown(client):
+async def test_a_refreshed_fund_scores_volatility_and_drawdown(
+    client, monkeypatch
+):
+    from app.api import scores as scores_api
+
+    # The fake's last bar is 2026-09-30, and prices go stale after 92
+    # days, so the score date is frozen.
+    monkeypatch.setattr(scores_api, "utc_today", lambda: date(2026, 10, 1))
     created = await client.post(
         "/api/v1/companies/",
         json={
@@ -1660,6 +1682,7 @@ async def test_a_refreshed_fund_scores_volatility_and_drawdown(client):
     assert refreshed.status_code == 200, refreshed.text
 
     score = await client.get(f"/api/v1/instruments/{instrument_id}/score")
+    assert score.status_code == 200, score.text
     statuses = {c["name"]: c["status"] for c in score.json()["components"]}
     assert statuses["volatility"] == "scored"
     assert statuses["max_drawdown"] == "scored"

@@ -1,9 +1,11 @@
 # Current Work State
 
-## Three years of prices for return_3y (#154): 2026-11-30, in review
+## Five years of prices for return_3y (#154): 2026-11-30, in review
 
-- Branch `feat/154-three-year-prices`, from `origin/master` `fd67e1b`.
-  Refs #154, Refs #28.
+- Branch `feat/154-three-year-prices`, pull request #162, rebased onto
+  `origin/master` `3014e40`. Refs #154, Refs #28. It started from
+  `fd67e1b`. Przemek approved the rebase and the force-push on
+  2026-12-01 at 09:41.
 - Completed: `POST /api/v1/instruments/{id}/prices/refresh` asks the
   collector for `PRICE_HISTORY_PERIOD = "5y"` instead of the default
   `1y`. Each anchor is the last close on or before its target date,
@@ -14,16 +16,22 @@
   VWCE.DE, AAPL, PKN.WA each stored 1,252 to 1,273 bars, and all four
   price metrics are numbers. VWCE.DE now gets a fund score from
   volatility and drawdown; SPY from cost, volatility, and drawdown.
-- Tests: full suite with `-W error::DeprecationWarning` and coverage:
-  2615 passed, 3 failed (the known local ones: two 0006 float tests,
+- Code review round 1 on `ec5060c`: 1 Important (the new fund-score
+  test read the real date and would fail from 2027-01-01; the date is
+  now frozen), 3 Minor (counts without a commit, the stock/ETF/ETC test
+  stored all three as STOCK, a missing status check). All fixed.
+- Tests on the head after the round-1 fixes: full suite with
+  `-W error::DeprecationWarning` and coverage: 2616 passed, 3 failed (the known local ones: two 0006 float tests,
   #122, and the `run_demo` `.env` test); coverage 97%. The run_demo
   refresh test pinned 252 fake bars and now expects 1,260. A mutant
   back to `1y` fails six tests.
-- Parallel: the `frontend-developer` agent builds the score section on
-  the instrument page (#35) in its own worktree under
-  `.claude/worktrees/` (not part of this branch).
-- Active agents: frontend-developer (#35). Blockers: none.
-- Next action: QA, then code review, then Przemek's merge decision.
+- Parallel: pull request #163 (the score section, #35) is merged on
+  master at `3014e40`. It is not part of this branch.
+- Active agents: none. Blockers: none.
+- Next action: the two open review notes (pin `return_3y` start to
+  `2023-09-29`, and say in `docs/api-demo.md` that a shorter listing
+  stays `insufficient_history`), then GitHub Actions on this head,
+  then Przemek's merge decision.
 
 ## Instrument score on /ui (#35, UI part): 2026-11-30, merged
 
