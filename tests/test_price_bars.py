@@ -1649,12 +1649,55 @@ async def test_a_refreshed_fund_scores_volatility_and_drawdown(client):
             "instrument_type": "ETF",
         },
     )
+    assert created.status_code == 201, created.text
     instrument_id = created.json()["id"]
     _use(client, FakeCollector())
 
-    await client.post(f"/api/v1/instruments/{instrument_id}/prices/refresh")
+    refreshed = await client.post(
+        f"/api/v1/instruments/{instrument_id}/prices/refresh"
+    )
+
+    assert refreshed.status_code == 200, refreshed.text
 
     score = await client.get(f"/api/v1/instruments/{instrument_id}/score")
     statuses = {c["name"]: c["status"] for c in score.json()["components"]}
     assert statuses["volatility"] == "scored"
     assert statuses["max_drawdown"] == "scored"
+
+
+@pytest.mark.asyncio
+async def test_the_refresh_asks_yfinance_for_five_years(client, monkeypatch):
+    import pandas as pd
+
+    from app.data_collectors import yahoo_finance
+    from app.data_collectors.yahoo_finance import YahooFinanceCollector
+
+    calls = []
+
+    class Ticker:
+        def __init__(self, symbol):
+            self.symbol = symbol
+
+        def history(self, period, interval, timeout=None, **_ignored):
+            calls.append((period, interval))
+            return pd.DataFrame(
+                {
+                    "Open": [1.0],
+                    "High": [1.0],
+                    "Low": [1.0],
+                    "Close": [1.0],
+                    "Volume": [100],
+                },
+                index=pd.to_datetime(["2026-11-27"]),
+            )
+
+    monkeypatch.setattr(yahoo_finance.yf, "Ticker", Ticker)
+    instrument_id = await _company(client, ticker="SPY", currency="USD")
+    _use(client, YahooFinanceCollector())
+
+    refreshed = await client.post(
+        f"/api/v1/instruments/{instrument_id}/prices/refresh"
+    )
+
+    assert refreshed.status_code == 200, refreshed.text
+    assert calls == [("5y", "1d")]

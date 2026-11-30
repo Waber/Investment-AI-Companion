@@ -191,7 +191,7 @@
   - Two tests failed first: every price metric is a number after one
     fake refresh (a stock, an ETF, an ETC), and a refreshed ETF scores
     volatility and drawdown. Setting the period back to `1y` fails
-    four tests.
+    six tests (one checks that `5y` reaches yfinance).
   - `tests/test_run_demo.py` pinned 252 refreshed fake bars; now
     1,260.
   - Full suite: 2615 passed and the 3 known local failures; coverage
