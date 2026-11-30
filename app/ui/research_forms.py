@@ -186,15 +186,12 @@ def _panel_response(request, db, company, panel, *, status_code=200):
     A plain request gets the company page in the same state.
     """
     if not is_htmx(request):
-        page = get_instrument(db, company.id)
         return detail_page(
             request,
             db,
-            page.instrument,
+            get_instrument(db, company.id),
             research_panel=panel,
             status_code=status_code,
-            company=page.company,
-            price_metrics=page.price_metrics,
         )
     if panel is None:
         count = research_count(db, company.id)

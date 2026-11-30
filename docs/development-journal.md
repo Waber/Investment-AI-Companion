@@ -1,5 +1,26 @@
 # Development Journal
 
+## 2026-11-30 - Score section: code review round 2 (Refs #35)
+
+- Scope: code review round 2 on PR #163 at `836a9a3`: 0 Critical,
+  0 Important, 3 Minor.
+- F1: the round-1 reason "wartość poza skalą" named the wrong rule. A
+  P/E of 50 is past the end of its scale and scores 0; a P/E of -5 is
+  refused because a multiple at or below 0 is not meaningful. The text
+  is now "wartość, której ta skala nie ocenia" / "a value this scale
+  does not score", shown only for a dated value, so an AUM without its
+  date stays a bare "brak danych". `docs/scoring.md` lists the reason.
+- F2: `detail_page(request, db, page, ...)` takes the whole
+  `InstrumentPage`, so a caller cannot pass a view built without fund
+  attributes again (the round-1 F1 bug). The `db.get` fallback is gone.
+- F3: the PR body has current counts, the research page change, and an
+  undo note. The English scope text quotes the type, like the Polish.
+- Verification: two tests failed first (the renamed reason, the
+  undated AUM); full suite 2646 passed and the two #122 float tests;
+  black, isort, flake8 clean.
+- AI model: Claude Opus 5.5.
+- Time: about 15:20 to 15:40 CET on 2026-11-30.
+
 ## 2026-11-30 - Score section: code review round 1 (Refs #35)
 
 - Scope: code review round 1 on PR #163 at `10655ac`, terminal only:

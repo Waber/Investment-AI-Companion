@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.models.database_models import CompanyDB
 from app.repositories.watchlist_repository import WatchlistRepository
 from app.ui import research_view, score_view, watchlist_view
 from app.ui.catalog import LANGUAGE_COOKIE, SUPPORTED_LANGUAGES
@@ -237,16 +236,7 @@ def instrument_list(
     )
 
 
-def detail_page(
-    request,
-    db,
-    instrument,
-    *,
-    research_panel=None,
-    status_code=200,
-    company=None,
-    price_metrics=None,
-):
+def detail_page(request, db, page, *, research_panel=None, status_code=200):
     """The company page, with the research panel open or closed.
 
     ``research_panel`` is a ``ResearchPanel`` for an open panel, or
@@ -254,13 +244,11 @@ def detail_page(
     plain request in any panel state gets this same page. The score
     section is computed here for every one of those pages.
 
-    ``company`` and ``price_metrics`` are the row and the price
-    metrics the caller already loaded (``InstrumentPage``). With
-    them the score does not read the price bars a second time. A
-    caller without them leaves them None and the score loads its own.
+    ``page`` is the ``InstrumentPage`` from ``get_instrument``. The
+    template and the score section both read it, so every caller shows
+    the same fund and price blocks and the price bars are read once.
     """
-    if company is None:
-        company = db.get(CompanyDB, instrument.id)
+    instrument = page.instrument
     if research_panel is None:
         count = research_view.research_count(db, instrument.id)
     else:
@@ -277,7 +265,9 @@ def detail_page(
             research_panel=research_panel,
             research_count=count,
             research_open=research_panel is not None,
-            score=score_view.build(db, company, price_metrics=price_metrics),
+            score=score_view.build(
+                db, page.company, price_metrics=page.price_metrics
+            ),
         )
     )
 
@@ -308,14 +298,7 @@ def instrument_detail(
     panel = None
     if research == "open":
         panel = research_view.build_panel(db, page.instrument.id)
-    return detail_page(
-        request,
-        db,
-        page.instrument,
-        research_panel=panel,
-        company=page.company,
-        price_metrics=page.price_metrics,
-    )
+    return detail_page(request, db, page, research_panel=panel)
 
 
 @router.get("/watchlist", include_in_schema=False)

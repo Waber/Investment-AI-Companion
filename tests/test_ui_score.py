@@ -468,7 +468,7 @@ async def test_score_is_not_presented_as_comparable_across_types(client):
         "i wagi, więc nie porównuj jej z oceną instrumentu innego typu."
     )
     assert _field(fund, "scope") == (
-        "This score is for the type ETF. Each type has its own "
+        "This score is for the type “ETF”. Each type has its own "
         "components and weights, so do not compare it with the score "
         "of an instrument of another type."
     )
@@ -958,17 +958,19 @@ async def test_no_score_hint_counts_only_weighted_components(client):
 
 
 @pytest.mark.asyncio
-async def test_a_stored_value_outside_the_scale_names_why(client):
+async def test_a_value_the_scale_does_not_score_names_why(client):
     company_id = _hand_stock(client, pe_ratio=-5)
 
     section = _section(await _page(client, company_id))
 
     row = _row(section, "input", "pe_ratio")
     assert _cell(row, "value") == "-5"
-    assert _cell(row, "normalized") == "brak danych: wartość poza skalą"
+    assert _cell(row, "normalized") == (
+        "brak danych: wartość, której ta skala nie ocenia"
+    )
     english = _section(await _page(client, company_id, _ENGLISH))
     assert _cell(_row(english, "input", "pe_ratio"), "normalized") == (
-        "no data: value outside the scale"
+        "no data: a value this scale does not score"
     )
 
 
@@ -982,3 +984,27 @@ async def test_plain_research_page_keeps_the_fund_and_price_blocks(client):
     assert research.status_code == 200
     assert 'data-field="fund-ter"' in research.text
     assert 'data-field="price-volatility"' in research.text
+
+
+@pytest.mark.asyncio
+async def test_an_undated_value_is_not_called_unscored(client):
+    """An AUM without its date is no data for a different reason."""
+    from sqlalchemy import text as sql
+
+    fund_id = _demo_fund(client, "DEMO_ETF_WORLD")
+    session = _session(client)
+    try:
+        session.execute(
+            sql(
+                "UPDATE fund_attributes SET aum_as_of = NULL "
+                "WHERE company_id = :id"
+            ),
+            {"id": fund_id},
+        )
+        session.commit()
+    finally:
+        session.close()
+
+    section = _section(await _page(client, fund_id))
+
+    assert _cell(_row(section, "input", "aum"), "normalized") == "brak danych"
