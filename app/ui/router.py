@@ -238,7 +238,14 @@ def instrument_list(
 
 
 def detail_page(
-    request, db, instrument, *, research_panel=None, status_code=200
+    request,
+    db,
+    instrument,
+    *,
+    research_panel=None,
+    status_code=200,
+    company=None,
+    price_metrics=None,
 ):
     """The company page, with the research panel open or closed.
 
@@ -246,7 +253,14 @@ def detail_page(
     None for a closed one. The research routes call this too, so a
     plain request in any panel state gets this same page. The score
     section is computed here for every one of those pages.
+
+    ``company`` and ``price_metrics`` are the row and the price
+    metrics the caller already loaded (``InstrumentPage``). With
+    them the score does not read the price bars a second time. A
+    caller without them leaves them None and the score loads its own.
     """
+    if company is None:
+        company = db.get(CompanyDB, instrument.id)
     if research_panel is None:
         count = research_view.research_count(db, instrument.id)
     else:
@@ -263,7 +277,7 @@ def detail_page(
             research_panel=research_panel,
             research_count=count,
             research_open=research_panel is not None,
-            score=score_view.build(db, db.get(CompanyDB, instrument.id)),
+            score=score_view.build(db, company, price_metrics=price_metrics),
         )
     )
 
@@ -286,15 +300,22 @@ def instrument_detail(
     other value leaves the panel closed.
     """
     parsed_id = instrument_id(raw_id)
-    instrument = None if parsed_id is None else get_instrument(db, parsed_id)
-    if instrument is None:
+    page = None if parsed_id is None else get_instrument(db, parsed_id)
+    if page is None:
         return with_ui_headers(
             render(request, "not_found.html", status_code=404)
         )
     panel = None
     if research == "open":
-        panel = research_view.build_panel(db, instrument.id)
-    return detail_page(request, db, instrument, research_panel=panel)
+        panel = research_view.build_panel(db, page.instrument.id)
+    return detail_page(
+        request,
+        db,
+        page.instrument,
+        research_panel=panel,
+        company=page.company,
+        price_metrics=page.price_metrics,
+    )
 
 
 @router.get("/watchlist", include_in_schema=False)

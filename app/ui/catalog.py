@@ -172,7 +172,9 @@ _POLISH = {
     "score.unused": "waga 0, nie wchodzi do wyniku",
     "score.reason.stale": "dane nieaktualne",
     "score.reason.unsupported_currency": "waluta inna niż {currencies}",
-    "score.reason.window_too_long": "okno cen dłuższe niż rok",
+    "score.reason.window_too_long": (
+        "okno cen ma {days} dni, więcej niż {limit}"
+    ),
     "score.source_manual": "wpis ręczny",
     "score.source_mixed": "różne, zobacz miary",
     "score.assumptions": "Założenia i ograniczenia",
@@ -500,7 +502,9 @@ _ENGLISH = {
     "score.unused": "weight 0, not in the total",
     "score.reason.stale": "data too old",
     "score.reason.unsupported_currency": "currency other than {currencies}",
-    "score.reason.window_too_long": "price window longer than one year",
+    "score.reason.window_too_long": (
+        "price window is {days} days, more than {limit}"
+    ),
     "score.source_manual": "entered by hand",
     "score.source_mixed": "mixed, see the measures",
     "score.assumptions": "Assumptions and limits",

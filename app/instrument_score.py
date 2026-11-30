@@ -53,7 +53,7 @@ class ScoreInputs:
     is_synthetic: bool
 
 
-def load_score_inputs(db, company):
+def load_score_inputs(db, company, price_metrics=None):
     """The ``ScoreInputs`` for this instrument's type.
 
     ``figures`` is ``{figure name: Figure}``. A stock reads the newest
@@ -62,13 +62,20 @@ def load_score_inputs(db, company):
     maximum drawdown with the start of their window. A missing row is
     a missing figure, not a zero. ``is_synthetic`` is true when the
     company or its fund-attribute row is synthetic.
+
+    ``price_metrics`` is the ``metrics_from_bars`` result of this
+    company's default price series when the caller already has it
+    (the ``/ui`` detail page computes it for its price block). None
+    reads the bars here. Either way the figures are the same.
     """
     names = figure_names(company.instrument_type)
     synthetic = is_synthetic(company)
     if company.instrument_type == "STOCK":
         found = _stock_figures(db, company.id, synthetic)
     else:
-        found, fund_row_synthetic = _fund_figures(db, company.id, synthetic)
+        found, fund_row_synthetic = _fund_figures(
+            db, company.id, synthetic, price_metrics
+        )
         synthetic = synthetic or fund_row_synthetic
     figures = {
         name: found.get(name, Figure(None, None, None)) for name in names
@@ -103,7 +110,7 @@ def _stock_figures(db, company_id, synthetic):
     return {name: figure for name, (_rank, figure) in chosen.items()}
 
 
-def _fund_figures(db, company_id, synthetic):
+def _fund_figures(db, company_id, synthetic, derived=None):
     """``(figures, row_is_synthetic)`` for an ETF or an ETC."""
     row = FundAttributesRepository(db).get_by_company(company_id)
     figures = {}
@@ -117,11 +124,16 @@ def _fund_figures(db, company_id, synthetic):
         figures["aum"] = Figure(
             row.aum, source, row.aum_as_of, currency=row.aum_currency
         )
-    bars = PriceBarRepository(db).get_range(company_id)
-    derived = metrics_from_bars(bars)
+    if derived is None:
+        derived = price_metrics_for(db, company_id)
     figures["volatility"] = _derived(derived.volatility, synthetic)
     figures["max_drawdown"] = _derived(derived.max_drawdown, synthetic)
     return figures, row_synthetic
+
+
+def price_metrics_for(db, company_id):
+    """``metrics_from_bars`` on the company's default price series."""
+    return metrics_from_bars(PriceBarRepository(db).get_range(company_id))
 
 
 def _derived(metric, synthetic):
