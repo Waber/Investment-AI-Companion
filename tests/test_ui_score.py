@@ -1028,3 +1028,29 @@ async def test_plain_research_page_reads_the_price_bars_once(
 
     assert research.status_code == 200
     assert len(reads) == 1
+
+
+@pytest.mark.asyncio
+async def test_plain_research_page_is_404_when_the_company_goes(
+    client, monkeypatch
+):
+    """The row is deleted between the route's check and the page load."""
+    from app.ui import research_forms
+
+    stock_id = _hand_stock(client)
+    original = research_forms.build_panel
+
+    def delete_first(db, company_id, *args, **kwargs):
+        panel = original(db, company_id, *args, **kwargs)
+        other = _session(client)
+        try:
+            CompanyRepository(other).delete(company_id)
+        finally:
+            other.close()
+        return panel
+
+    monkeypatch.setattr(research_forms, "build_panel", delete_first)
+
+    response = await client.get(f"/ui/companies/{stock_id}/research")
+
+    assert response.status_code == 404

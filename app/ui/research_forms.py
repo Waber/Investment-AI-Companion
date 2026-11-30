@@ -186,10 +186,14 @@ def _panel_response(request, db, company, panel, *, status_code=200):
     A plain request gets the company page in the same state.
     """
     if not is_htmx(request):
+        page = get_instrument(db, company.id)
+        if page is None:
+            # The company was deleted after the route loaded it.
+            return not_found(request)
         return detail_page(
             request,
             db,
-            get_instrument(db, company.id),
+            page,
             research_panel=panel,
             status_code=status_code,
         )
