@@ -16,8 +16,8 @@
   (`InstrumentPage`, optional `price_metrics` on
   `load_score_inputs`), the QA test gaps, and `build` without the
   unused `today`. No model, schema, scoring, or API change.
-- Tests on the head after code review round 1: full suite with
-  `-W error::DeprecationWarning` and coverage: 2645 passed, 2 failed
+- Tests on the head after code review round 2: full suite with
+  `-W error::DeprecationWarning` and coverage: 2646 passed, 2 failed
   (the known #122 float tests in `tests/test_price_bar_migration.py`;
   the `run_demo` `.env` test passes in this clean worktree); coverage
   97%. black, isort, flake8 clean on the changed Python files.
@@ -39,7 +39,12 @@
 - Not done: the weights settings page, the compare view, and the
   scale ends on the page (needs a public accessor from the backend).
 - Active agents: none. Blockers: none.
-- Next action: code review round 2, then Przemek's merge decision.
+- Code review round 2 on `836a9a3`: 3 Minor, all fixed in the next
+  commit: the reason now reads "wartość, której ta skala nie ocenia"
+  and needs a dated value (a P/E of -5 is refused, a P/E of 50 scores
+  0, so "outside the scale" named the wrong rule); `detail_page` takes
+  the whole `InstrumentPage`; the PR body. EN quotes the type too.
+- Next action: code review round 3, then Przemek's merge decision.
 
 ## Yahoo instrument type and fund attributes (#153): 2026-11-27, in review
 

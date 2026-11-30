@@ -307,7 +307,10 @@ plain numbers. A figure that is not used names why: "dane
 nieaktualne", the currency, the real window length next to the
 458-day limit ("okno cen ma 797 dni, więcej niż 458"), or, for a
 price figure, the price block's reason ("za krótka historia", "brak
-notowań"). The page hands the price metrics it already computed for
+notowań"), or, for a dated value the scale refuses (a P/E at or below
+0, a negative debt-to-equity), "wartość, której ta skala nie ocenia".
+A value past either end of its scale is not refused: it scores 0 or
+100. The page hands the price metrics it already computed for
 its price block to `load_score_inputs`, so the bars are read once;
 the JSON route lets the loader read them. A weight row that cannot
 be read leaves the page up with

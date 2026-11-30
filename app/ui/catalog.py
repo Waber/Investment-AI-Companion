@@ -172,7 +172,7 @@ _POLISH = {
     "score.left_out": "pominięty w wyniku",
     "score.unused": "waga 0, nie wchodzi do wyniku",
     "score.reason.stale": "dane nieaktualne",
-    "score.reason.outside_scale": "wartość poza skalą",
+    "score.reason.not_scored": "wartość, której ta skala nie ocenia",
     "score.reason.unsupported_currency": "waluta inna niż {currencies}",
     "score.reason.window_too_long": (
         "okno cen ma {days} dni, więcej niż {limit}"
@@ -457,7 +457,7 @@ _ENGLISH = {
     "price.insufficient": "history too short",
     "score.title": "Instrument score",
     "score.scope": (
-        "This score is for the type {type}. Each type has its own "
+        "This score is for the type “{type}”. Each type has its own "
         "components and weights, so do not compare it with the score "
         "of an instrument of another type."
     ),
@@ -504,7 +504,7 @@ _ENGLISH = {
     "score.left_out": "left out of the total",
     "score.unused": "weight 0, not in the total",
     "score.reason.stale": "data too old",
-    "score.reason.outside_scale": "value outside the scale",
+    "score.reason.not_scored": "a value this scale does not score",
     "score.reason.unsupported_currency": "currency other than {currencies}",
     "score.reason.window_too_long": (
         "price window is {days} days, more than {limit}"
