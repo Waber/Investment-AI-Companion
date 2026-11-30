@@ -15,7 +15,7 @@
 - Verification: full suite 2648 passed and the two #122 float tests;
   `app/ui/research_forms.py` at 100%; black and flake8 clean.
 - AI model: Claude Opus 5.5.
-- Time: about 15:25 to 15:35 CET on 2026-11-30.
+- Time: about 15:10 to 15:17 CET on 2026-11-30 (commit `87904d6`).
 
 ## 2026-11-30 - Score section: code review round 2 (Refs #35)
 
