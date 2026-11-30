@@ -133,8 +133,8 @@ def list_prices(
 
     ``from`` and ``to`` are inclusive calendar dates. Omit them to
     leave that side open. The list is not paged: a weekly series of
-    a few years, or one year of daily bars from the fake collector,
-    fits in one response on this local app.
+    a few years, or five years of daily bars from a refresh (about
+    1,260), fits in one response on this local app.
 
     One session can be stored under two sources. The default response
     is still a single series. That series is chosen from every stored
@@ -222,9 +222,9 @@ def refresh_prices(
         raise HTTPException(status_code=502, detail=_PROVIDER_ERROR)
     except ValueError as exc:
         # The collector rejects a period or interval it does not
-        # implement. This route uses the collector's own defaults,
-        # so this is a programming error in the request we send,
-        # not text to show from a provider.
+        # implement. This route sends PRICE_HISTORY_PERIOD and the
+        # default interval, so this is a programming error in the
+        # request we send, not text to show from a provider.
         logger.error(
             "Price refresh rejected for ticker %r (%s)",
             ticker,

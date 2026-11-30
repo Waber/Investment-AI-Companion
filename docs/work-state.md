@@ -18,7 +18,7 @@
   2615 passed, 3 failed (the known local ones: two 0006 float tests,
   #122, and the `run_demo` `.env` test); coverage 97%. The run_demo
   refresh test pinned 252 fake bars and now expects 1,260. A mutant
-  back to `1y` fails four tests.
+  back to `1y` fails six tests.
 - Parallel: the `frontend-developer` agent builds the score section on
   the instrument page (#35) in its own worktree under
   `.claude/worktrees/` (not part of this branch).
