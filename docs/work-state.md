@@ -8,18 +8,26 @@
   STOCK, ETF, and ETC (`app/ui/score_view.py`,
   `app/ui/templates/partials/score_section.html`, catalog keys,
   `format_decimal`, CSS). Same calls as the JSON score route.
+- Fix round after QA, Security and the Chrome check (PR #163, from
+  head `4547ab3`): ratios in their stored units (fractions as
+  percents, debt-to-equity as a stored percent), the price block's
+  reason on a missing price figure, the real window length in the
+  window text, one read of the price bars per ETF/ETC page
+  (`InstrumentPage`, optional `price_metrics` on
+  `load_score_inputs`), the QA test gaps, and `build` without the
+  unused `today`. No model, schema, scoring, or API change.
 - Tests: full suite with `-W error::DeprecationWarning` and coverage:
-  2631 passed, 2 failed (the known #122 float tests in
+  2640 passed, 2 failed (the known #122 float tests in
   `tests/test_price_bar_migration.py`; the `run_demo` `.env` test
-  passes in this clean worktree); coverage 97%. black, isort, flake8
-  clean on the changed Python files.
-- Not done: a browser check (the main session does it in Chrome);
-  the weights settings page, the compare view, and the scale ends on
-  the page (needs a public accessor from the backend).
+  passes in this clean worktree); coverage 97.21%,
+  `app/ui/score_view.py` 100%. black, isort, flake8 clean on the
+  changed Python files.
+- Not done: a browser check of the fix round (the main session does
+  it in Chrome); the weights settings page, the compare view, and the
+  scale ends on the page (needs a public accessor from the backend).
 - Active agents: none. Blockers: none.
-- Next action: review in the AGENTS.md "Team agents" order (the
-  section renders stored data, so Security looks at it), then
-  Przemek's merge decision.
+- Next action: QA (and Security for the loader change) on the new
+  head, then the Code Reviewer, then Przemek's merge decision.
 
 ## Yahoo instrument type and fund attributes (#153): 2026-11-27, in review
 
