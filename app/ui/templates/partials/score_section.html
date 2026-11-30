@@ -4,7 +4,7 @@
    bad, and nothing here is advice. #}
 {% macro source_text(item) %}{% if item.manual %}{{ t['score.source_manual'] }}{% elif item.source %}{{ item.source }}{% elif item.mixed_source %}{{ t['score.source_mixed'] }}{% else %}<span class="missing">{{ t['missing'] }}</span>{% endif %}{% endmacro %}
 {% macro input_value(item) %}{% if item.value is none %}<span class="missing">{{ t['missing'] }}</span>{% elif item.value_format == 'ter' %}{{ format_ter_percent(item.value, language) }}%{% elif item.value_format == 'percent' %}{{ format_number(item.value * 100, language) }}%{% elif item.value_format == 'stored_percent' %}{{ format_number(item.value, language) }}%{% elif item.value_format == 'money' %}{{ format_number(item.value, language) }} {% if item.currency %}{{ item.currency }}{% else %}<span class="missing">{{ t['missing'] }}</span>{% endif %}{% else %}{{ format_number(item.value, language) }}{% endif %}{% endmacro %}
-{% macro input_score(item) %}{% if item.normalized is not none %}{{ format_decimal(item.normalized, language) }}{% else %}<span class="missing">{{ t['missing'] }}{% if item.status == 'stale' %}: {{ t['score.reason.stale'] }}{% elif item.status == 'unsupported_currency' %}: {{ t['score.reason.unsupported_currency'].format(currencies=score.size_currencies) }}{% elif item.status == 'window_too_long' %}: {{ t['score.reason.window_too_long'].format(days=item.window_days, limit=score.price_window_days) }}{% elif item.reason == 'no_prices' %}: {{ t['price.no_prices'] }}{% elif item.reason == 'insufficient_history' %}: {{ t['price.insufficient'] }}{% endif %}</span>{% endif %}{% endmacro %}
+{% macro input_score(item) %}{% if item.normalized is not none %}{{ format_decimal(item.normalized, language) }}{% else %}<span class="missing">{{ t['missing'] }}{% if item.status == 'stale' %}: {{ t['score.reason.stale'] }}{% elif item.status == 'unsupported_currency' %}: {{ t['score.reason.unsupported_currency'].format(currencies=score.size_currencies) }}{% elif item.status == 'window_too_long' %}: {{ t['score.reason.window_too_long'].format(days=item.window_days, limit=score.price_window_days) }}{% elif item.reason == 'no_prices' %}: {{ t['price.no_prices'] }}{% elif item.reason == 'insufficient_history' %}: {{ t['price.insufficient'] }}{% elif item.value is not none %}: {{ t['score.reason.outside_scale'] }}{% endif %}</span>{% endif %}{% endmacro %}
 <section class="score" id="score" aria-labelledby="score-title">
   <h2 id="score-title">{{ t['score.title'] }}{% if score.is_synthetic %} <span class="badge">{{ t['badge.synthetic'] }}</span>{% endif %}</h2>
   <p data-score="scope">{{ t['score.scope'].format(type=t['type.' ~ score.instrument_type]) }}</p>
@@ -85,7 +85,7 @@
     {% else %}
     <li>{{ t['score.freshness_stock'].format(days=score.statement_fresh_days) }}</li>
     {% endif %}
-    {% if score.coverage_available < score.coverage_total %}
+    {% if score.total is not none and score.coverage_available < score.coverage_total %}
     <li>{{ t['score.partial'] }}</li>
     {% endif %}
     <li>{{ t['score.limits'] }}</li>

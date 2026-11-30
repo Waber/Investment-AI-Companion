@@ -127,7 +127,7 @@ _POLISH = {
     "price.insufficient": "za krótka historia",
     "score.title": "Ocena instrumentu",
     "score.scope": (
-        "Ta ocena dotyczy typu {type}. Każdy typ ma własne składniki "
+        "Ta ocena dotyczy typu „{type}”. Każdy typ ma własne składniki "
         "i wagi, więc nie porównuj jej z oceną instrumentu innego typu."
     ),
     "score.unavailable": (
@@ -136,7 +136,8 @@ _POLISH = {
     "score.total": "Wynik (0–100)",
     "score.no_score": "brak oceny",
     "score.no_score_hint": (
-        "Żaden składnik nie ma użytecznych danych. To nie jest wynik 0."
+        "Żaden składnik z wagą większą od 0 nie ma użytecznych danych. "
+        "To nie jest wynik 0."
     ),
     "score.coverage": "Pokrycie",
     "score.coverage_value": "{available} z {total} składników",
@@ -171,6 +172,7 @@ _POLISH = {
     "score.left_out": "pominięty w wyniku",
     "score.unused": "waga 0, nie wchodzi do wyniku",
     "score.reason.stale": "dane nieaktualne",
+    "score.reason.outside_scale": "wartość poza skalą",
     "score.reason.unsupported_currency": "waluta inna niż {currencies}",
     "score.reason.window_too_long": (
         "okno cen ma {days} dni, więcej niż {limit}"
@@ -465,7 +467,8 @@ _ENGLISH = {
     "score.total": "Score (0–100)",
     "score.no_score": "no score",
     "score.no_score_hint": (
-        "No component has usable data. This is not a score of 0."
+        "No component with a weight above 0 has usable data. "
+        "This is not a score of 0."
     ),
     "score.coverage": "Coverage",
     "score.coverage_value": "{available} of {total} components",
@@ -501,6 +504,7 @@ _ENGLISH = {
     "score.left_out": "left out of the total",
     "score.unused": "weight 0, not in the total",
     "score.reason.stale": "data too old",
+    "score.reason.outside_scale": "value outside the scale",
     "score.reason.unsupported_currency": "currency other than {currencies}",
     "score.reason.window_too_long": (
         "price window is {days} days, more than {limit}"
