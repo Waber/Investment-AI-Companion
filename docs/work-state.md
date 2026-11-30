@@ -1,6 +1,34 @@
 # Current Work State
 
-## Instrument score on /ui (#35, UI part): 2026-11-30, in review
+## Three years of prices for return_3y (#154): 2026-11-30, in review
+
+- Branch `feat/154-three-year-prices`, from `origin/master` `fd67e1b`.
+  Refs #154, Refs #28.
+- Completed: `POST /api/v1/instruments/{id}/prices/refresh` asks the
+  collector for `PRICE_HISTORY_PERIOD = "5y"` instead of the default
+  `1y`. Each anchor is the last close on or before its target date,
+  and a window of exactly one or three years starts just after it, so
+  even `return_1y` and the one-year volatility and drawdown were
+  missing after one refresh. yfinance has no `3y` period.
+- Live check (real Yahoo, temporary database, 2026-11-30): SPY,
+  VWCE.DE, AAPL, PKN.WA each stored 1,252 to 1,273 bars, and all four
+  price metrics are numbers. VWCE.DE now gets a fund score from
+  volatility and drawdown; SPY from cost, volatility, and drawdown.
+- Tests: full suite with `-W error::DeprecationWarning` and coverage:
+  2615 passed, 3 failed (the known local ones: two 0006 float tests,
+  #122, and the `run_demo` `.env` test); coverage 97%. The run_demo
+  refresh test pinned 252 fake bars and now expects 1,260. A mutant
+  back to `1y` fails four tests.
+- Parallel: the `frontend-developer` agent builds the score section on
+  the instrument page (#35) in its own worktree under
+  `.claude/worktrees/` (not part of this branch).
+- Active agents: frontend-developer (#35). Blockers: none.
+- Next action: QA, then code review, then Przemek's merge decision.
+
+## Instrument score on /ui (#35, UI part): 2026-11-30, merged
+
+- Pull request #163 was merged by Przemek. Master is `3014e40`.
+  The lines below describe the branch before the merge.
 
 - Branch `feat/35-score-ui` from `origin/master` `fd67e1b`. Refs #35.
   No Alembic revision, no model, scoring, or API change.
@@ -50,7 +78,12 @@
   1), and this file's stale reason text and count.
 - Next action: Przemek's merge decision ("Rebase and merge").
 
-## Yahoo instrument type and fund attributes (#153): 2026-11-27, in review
+## Yahoo instrument type and fund attributes (#153): 2026-11-27, merged
+
+- Pull request #160 was merged by Przemek (head `45b9916`, master
+  `fd67e1b`). Owner steps after the merge (VWCE.DE to `ETF`, manual
+  TER and AUM) were sent to him on 2026-11-30. The lines below
+  describe the branch before the merge.
 
 - Branch `feat/153-yahoo-fund-type`, pull request #160, from
   `origin/master` `51eb7c4`. Refs #153, Refs #54, Refs #28. Design

@@ -173,6 +173,35 @@
 - AI model: Claude Opus 5.5 (Frontend Developer subagent).
 - Time: about 13:10 to 14:10 CET on 2026-11-30.
 
+## 2026-11-30 - Five years of prices for the three-year return (Refs #154)
+
+- Scope: one price refresh fetches enough history for every price
+  metric. Issue #154.
+- Cause: the refresh used the collector default `period="1y"`. Each
+  anchor in `app/price_metrics.py` is the last close on or before
+  "as of minus N years", and a provider window of exactly N years
+  starts just after that date. So `return_3y` was always missing, and
+  `return_1y`, volatility, and drawdown were usually missing too (the
+  2026-11-26 probe saw this on AAPL).
+- Decision: `PRICE_HISTORY_PERIOD = "5y"` in `app/api/prices.py`.
+  yfinance has no `3y` period; `5y` is the next one and leaves the
+  margin. A first Yahoo refresh now stores about 1,260 bars per
+  instrument instead of about 250.
+- Verification:
+  - Two tests failed first: every price metric is a number after one
+    fake refresh (a stock, an ETF, an ETC), and a refreshed ETF scores
+    volatility and drawdown. Setting the period back to `1y` fails
+    four tests.
+  - `tests/test_run_demo.py` pinned 252 refreshed fake bars; now
+    1,260.
+  - Full suite: 2615 passed and the 3 known local failures; coverage
+    97%. black, isort, flake8 clean on the changed files.
+  - Live (real Yahoo, temporary database): SPY, VWCE.DE, AAPL, and
+    PKN.WA stored 1,252 to 1,273 bars; all four metrics computed;
+    VWCE.DE gets its first fund score (volatility and drawdown).
+- AI model: Claude Opus 5.5.
+- Time: about 13:20 to 14:00 CET on 2026-11-30.
+
 ## 2026-11-27 - Yahoo instrument type and fund attributes (Refs #153)
 
 - Scope: an ETF fetched from Yahoo is stored as `ETF` with its fund
