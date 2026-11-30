@@ -1,5 +1,22 @@
 # Development Journal
 
+## 2026-11-30 - Score section: QA re-check gaps (Refs #35)
+
+- Scope: QA and Security re-checked PR #163 at `5280240` and both
+  approved. The main session (Claude Opus 5.5) closed QA's last gaps:
+  a test that the research form page shows the same score as the
+  detail page (deleting the router's company fallback hid it, and no
+  test failed), the English "no data: no prices" reason, a test that a
+  stock's score reads no price bars, and the removal of a check that
+  could never change the result (`item.value is None`).
+- Chrome check of the fix round on a scratch demo database: ratios in
+  percent, the short-history reason on volatility and drawdown.
+- Verification: each new test fails on its mutant (router fallback
+  removed, stock reading bars, English text changed). Full suite:
+  2642 passed and the two #122 float tests; black, isort, flake8 clean.
+- AI model: Claude Opus 5.5.
+- Time: about 15:40 to 16:00 CET on 2026-11-30.
+
 ## 2026-11-30 - Score section fix round after QA, Security, Chrome (Refs #35)
 
 - Scope: the findings on PR #163 at `4547ab3`. New commits on

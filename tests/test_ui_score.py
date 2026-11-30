@@ -729,6 +729,11 @@ async def test_price_figure_without_prices_names_the_reason(client):
     for name in ("volatility", "max_drawdown"):
         row = _row(section, "input", name)
         assert _cell(row, "normalized") == "brak danych: brak notowań", name
+    english = _section(await _page(client, empty_id, _ENGLISH))
+    for name in ("volatility", "max_drawdown"):
+        assert _cell(_row(english, "input", name), "normalized") == (
+            "no data: no prices"
+        ), name
 
 
 @pytest.mark.asyncio
@@ -872,3 +877,42 @@ def test_build_without_price_metrics_reads_them_itself(client):
     assert inputs["volatility"].reason == "insufficient_history"
     assert inputs["max_drawdown"].reason == "insufficient_history"
     assert inputs["ter"].reason is None
+
+
+@pytest.mark.asyncio
+async def test_research_page_shows_the_same_score(client):
+    """The research form page renders the detail page without its row."""
+    stock_id = _hand_stock(client)
+    fund_id = _demo_fund(client, "DEMO_ETF_WORLD")
+    client.cookies.delete("ui_lang")
+
+    stock = await client.get(f"/ui/companies/{stock_id}/research")
+    fund = await client.get(f"/ui/companies/{fund_id}/research")
+
+    assert stock.status_code == 200
+    assert _field(_section(stock.text), "total") == "56,25"
+    assert fund.status_code == 200
+    detail = _section(await _page(client, fund_id))
+    assert _field(_section(fund.text), "total") == _field(detail, "total")
+
+
+@pytest.mark.asyncio
+async def test_a_stock_score_reads_no_price_bars(client, monkeypatch):
+    stock_id = _hand_stock(client)
+    reads = []
+    original = PriceBarRepository.get_range
+
+    def counting(self, *args, **kwargs):
+        reads.append(args)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(PriceBarRepository, "get_range", counting)
+    session = _session(client)
+    try:
+        company = CompanyRepository(session).get_by_id(stock_id)
+        view = score_view.build(session, company)
+    finally:
+        session.close()
+
+    assert view is not None
+    assert reads == []
