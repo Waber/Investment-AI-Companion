@@ -299,7 +299,18 @@ row per component and per figure: value, 0–100 score, weight, share,
 contribution, source, and date. It also prints the sum of the
 contributions, so the total can be checked by hand. A manual row's
 source is shown as "wpis ręczny" ("entered by hand"), not as
-`manual`. A weight row that cannot be read leaves the page up with
+`manual`. A figure is printed in the unit this file gives it: ROE,
+net margin, revenue growth, TER, volatility and max drawdown are
+fractions shown as a percent (ROE `0.15` is "15%"); debt-to-equity is
+already a percent (`45` is "45%"); P/E, P/B and the current ratio are
+plain numbers. A figure that is not used names why: "dane
+nieaktualne", the currency, the real window length next to the
+458-day limit ("okno cen ma 797 dni, więcej niż 458"), or, for a
+price figure, the price block's reason ("za krótka historia", "brak
+notowań"). The page hands the price metrics it already computed for
+its price block to `load_score_inputs`, so the bars are read once;
+the JSON route lets the loader read them. A weight row that cannot
+be read leaves the page up with
 one sentence in the section, where the JSON route answers 500. The
 scale ends of each figure are not on the page; they are in the table
 above.

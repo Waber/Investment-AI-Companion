@@ -9,6 +9,11 @@ the arithmetic. This module only reshapes the result for the
 template: catalog keys for names and reasons, the share as a percent,
 and a source the page can show.
 
+The detail page already computes the price metrics for its price
+block. It hands them in, so the bars are read once per page, and the
+reason a price figure is missing (too short a series, no prices) is
+the one the price block shows.
+
 Two source rules match the rest of the page. A synthetic instrument
 already reports ``demo`` (``app.instrument_score``). A manual row's
 id ``manual`` is not shown; the template prints the catalog text for
@@ -19,7 +24,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from app.instrument_score import load_score_inputs
+from app.instrument_score import load_score_inputs, price_metrics_for
 from app.models.database_models import RECORD_SOURCE_MANUAL
 from app.repositories.score_weights_repository import (
     ScoreWeightsReadError,
@@ -45,16 +50,23 @@ _INPUT_LABELS = {
     "volatility": "price.volatility",
     "max_drawdown": "price.drawdown",
 }
-# How the template prints a stored value. ``number`` is the stored
-# figure as the metric table prints it. ``ter`` and ``percent`` are
-# the fund and price blocks' percent forms. ``money`` adds the
-# currency.
+# How the template prints a stored value, in the unit
+# docs/scoring.md gives it. ``percent`` is a fraction times 100, the
+# price block's form: ROE ``0.15`` is 15%. ``stored_percent`` is
+# already a percent: debt-to-equity ``45`` is 45% of equity. ``ter``
+# is the fund block's exact percent. ``money`` adds the currency.
+# ``number`` (P/E, P/B, current ratio) is the plain stored figure.
 _INPUT_FORMATS = {
+    "roe": "percent",
+    "net_margin": "percent",
+    "revenue_growth": "percent",
+    "debt_to_equity": "stored_percent",
     "ter": "ter",
     "aum": "money",
     "volatility": "percent",
     "max_drawdown": "percent",
 }
+_PRICE_INPUTS = ("volatility", "max_drawdown")
 _HUNDRED = Decimal(100)
 _CENT = Decimal("0.01")
 
@@ -72,6 +84,10 @@ class ScoreInputView:
     ``normalized`` is the 0–100 score of this figure, or None with
     ``status`` naming why it was not used. ``source`` is None for a
     missing source and for a manual row; ``manual`` tells them apart.
+    ``reason`` is the price metrics' reason for a missing price
+    figure (``no_prices``, ``insufficient_history``), else None.
+    ``window_days`` is the days from ``start`` to ``as_of``, the
+    length the score compares with its price-window limit.
     """
 
     name: str
@@ -85,6 +101,8 @@ class ScoreInputView:
     manual: bool
     as_of: date | None
     start: date | None
+    reason: str | None = None
+    window_days: int | None = None
 
 
 @dataclass(frozen=True)
@@ -161,7 +179,13 @@ def _source(source):
     return source, False
 
 
-def _input_view(item):
+def _window_days(item):
+    if isinstance(item.start, date) and isinstance(item.as_of, date):
+        return (item.as_of - item.start).days
+    return None
+
+
+def _input_view(item, reasons):
     source, manual = _source(item.source)
     return ScoreInputView(
         name=item.name,
@@ -175,10 +199,12 @@ def _input_view(item):
         manual=manual,
         as_of=item.as_of,
         start=item.start,
+        reason=reasons.get(item.name) if item.value is None else None,
+        window_days=_window_days(item),
     )
 
 
-def _component_view(component):
+def _component_view(component, reasons):
     source, manual = _source(component.source)
     share = None
     if component.effective_weight is not None:
@@ -196,12 +222,25 @@ def _component_view(component):
         manual=manual,
         mixed_source=used and component.source is None,
         as_of=component.as_of,
-        inputs=tuple(_input_view(item) for item in component.inputs),
+        inputs=tuple(_input_view(item, reasons) for item in component.inputs),
     )
 
 
-def build(db, company, today=None):
+def _price_reasons(price_metrics):
+    """``{figure name: reason}`` for the two price figures, or empty."""
+    if price_metrics is None:
+        return {}
+    return {
+        name: getattr(price_metrics, name).reason for name in _PRICE_INPUTS
+    }
+
+
+def build(db, company, price_metrics=None):
     """The score section for one company row, or None for another type.
+
+    ``price_metrics`` is the ``metrics_from_bars`` result the page
+    already has for this company, or None to compute it here. A stock
+    does not use it.
 
     A weight row that cannot be read is a section that says so. The
     JSON route answers 500 there; the page keeps the rest of the
@@ -211,14 +250,19 @@ def build(db, company, today=None):
     if instrument_type not in _SCORED_TYPES:
         return None
     catalog_type = catalog_instrument_type(instrument_type)
-    on_date = utc_today() if today is None else today
+    on_date = utc_today()
     try:
         weights, version, stored = ScoreWeightsRepository(db).load(
             instrument_type
         )
     except ScoreWeightsReadError:
         return ScoreView(available=False, instrument_type=catalog_type)
-    loaded = load_score_inputs(db, company)
+    if instrument_type == "STOCK":
+        price_metrics = None
+    elif price_metrics is None:
+        price_metrics = price_metrics_for(db, company.id)
+    loaded = load_score_inputs(db, company, price_metrics=price_metrics)
+    reasons = _price_reasons(price_metrics)
     result = score_instrument(
         instrument_type, loaded.figures, weights, on_date
     )
@@ -234,5 +278,7 @@ def build(db, company, today=None):
         scored_on=on_date,
         oldest_input_date=result.oldest_input_date,
         is_synthetic=loaded.is_synthetic,
-        components=tuple(_component_view(item) for item in result.components),
+        components=tuple(
+            _component_view(item, reasons) for item in result.components
+        ),
     )

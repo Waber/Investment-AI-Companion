@@ -11,13 +11,13 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import selectinload
 
+from app.instrument_score import price_metrics_for
 from app.models.database_models import CompanyDB
-from app.price_metrics import metrics_from_bars
+from app.price_metrics import PriceDerivedMetrics
 from app.repositories.fund_attributes_repository import (
     FundAttributesRepository,
 )
-from app.repositories.price_bar_repository import PriceBarRepository
-from app.ui.view_models import to_instrument
+from app.ui.view_models import InstrumentView, to_instrument
 
 
 @dataclass(frozen=True)
@@ -28,6 +28,21 @@ class ListFilters:
     instrument_type: str
     exchange: str
     currency: str
+
+
+@dataclass(frozen=True)
+class InstrumentPage:
+    """What the detail page loads for one instrument.
+
+    ``instrument`` is the view the template reads. ``company`` is the
+    row and ``price_metrics`` the ``metrics_from_bars`` result behind
+    the price block. The score section reuses both, so one page reads
+    the price bars once.
+    """
+
+    instrument: InstrumentView
+    company: CompanyDB
+    price_metrics: PriceDerivedMetrics
 
 
 def _ordered_text(values):
@@ -81,7 +96,7 @@ def list_instruments(db, filters):
 
 
 def get_instrument(db, instrument_id):
-    """Return one instrument view, or None when the id is unknown."""
+    """Return one ``InstrumentPage``, or None when the id is unknown."""
     company = (
         db.query(CompanyDB)
         .options(selectinload(CompanyDB.financial_metrics))
@@ -91,8 +106,11 @@ def get_instrument(db, instrument_id):
     if company is None:
         return None
     attributes = FundAttributesRepository(db).get_by_company(company.id)
-    bars = PriceBarRepository(db).get_range(company.id)
-    derived = metrics_from_bars(bars)
-    return to_instrument(
-        company, fund_attributes=attributes, price_metrics=derived
+    derived = price_metrics_for(db, company.id)
+    return InstrumentPage(
+        instrument=to_instrument(
+            company, fund_attributes=attributes, price_metrics=derived
+        ),
+        company=company,
+        price_metrics=derived,
     )

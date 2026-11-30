@@ -9,7 +9,7 @@ the contributions shown is the total shown, so a reader can redo it.
 
 import json
 import re
-from datetime import date, datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -19,6 +19,7 @@ import app.api.scores as scores_api
 from app.models.company import CompanyCreate
 from app.models.database_models import (
     RECORD_SOURCE_DEMO,
+    RECORD_SOURCE_YAHOO,
     FinancialMetricsDB,
     ScoreWeightsDB,
 )
@@ -42,7 +43,8 @@ _ADVICE = re.compile(
     r"signal|outperform|underperform|overweight|underweight|"
     r"kupuj|kup|kupić|sprzedaj|sprzedać|trzymaj|"
     r"rekomendacja|rekomendacje|rekomendujemy|rekomenduj|"
-    r"sygnał|sygnal|okazja|przeszacowan\w*|niedoszacowan\w*"
+    r"sygnał|sygnal|okazja|przeszacowan\w*|niedoszacowan\w*|"
+    r"undervalued|overvalued|buying|selling|sprzedaż|kupno"
     r")\b",
     re.IGNORECASE,
 )
@@ -237,13 +239,14 @@ async def test_stock_section_shows_the_hand_worked_total(client):
     assert _cell(profitability, "source") == "wpis ręczny"
     roe = _row(section, "input", "roe")
     assert "ROE" in _text(roe)
-    assert _cell(roe, "value") == "0,1"
+    assert _cell(roe, "value") == "10%"
     assert _cell(roe, "normalized") == "50,00"
     assert _cell(roe, "source") == "wpis ręczny"
     assert _cell(roe, "as-of") == "31.03.2025"
     debt = _row(section, "input", "debt_to_equity")
-    assert _cell(debt, "value") == "100"
+    assert _cell(debt, "value") == "100%"
     assert _cell(debt, "normalized") == "50,00"
+    assert "niepełnym pokryciu" not in section
 
 
 @pytest.mark.asyncio
@@ -303,6 +306,7 @@ async def test_missing_component_says_no_data_and_left_out(client):
     section = _section(await _page(client, company_id))
 
     assert _field(section, "total") == "58,33"
+    assert _field(section, "sum") == "25,00 + 16,67 + 16,66 = 58,33"
     assert _field(section, "coverage") == "3 z 4 składników"
     growth = _row(section, "component", "growth")
     assert _cell(growth, "normalized") == "brak danych"
@@ -331,7 +335,7 @@ async def test_stale_figure_shows_its_date_and_the_reason(client):
     section = _section(await _page(client, company_id))
 
     roe = _row(section, "input", "roe")
-    assert _cell(roe, "value") == "0,1"
+    assert _cell(roe, "value") == "10%"
     assert _cell(roe, "normalized") == "brak danych: dane nieaktualne"
     assert _cell(roe, "as-of") == "30.03.2025"
     assert "548 dni" in section
@@ -383,6 +387,7 @@ async def test_zero_weight_component_is_shown_but_not_in_the_total(client):
         "waga 0, nie wchodzi do wyniku"
     )
     assert _field(section, "total") == "50,00"
+    assert _field(section, "sum") == "16,67 + 16,67 + 16,66 = 50,00"
     assert _field(section, "coverage") == "3 z 4 składników"
 
 
@@ -490,13 +495,51 @@ async def test_section_has_no_advice_words_or_traffic_lights(client, language):
         assert "nie jest poradą" not in section.casefold()
 
 
+# How each figure is printed next to its stored value. A fraction such
+# as ROE or volatility is a percent (``value * 100``). Debt-to-equity
+# is already stored as a percent. AUM has its currency after it. The
+# rest are plain numbers.
+_FRACTION_INPUTS = frozenset(
+    {
+        "roe",
+        "net_margin",
+        "revenue_growth",
+        "ter",
+        "volatility",
+        "max_drawdown",
+    }
+)
+_STORED_PERCENT_INPUTS = frozenset({"debt_to_equity"})
+
+
+def _shown_value(cell, name):
+    """The stored value a figure cell shows, in the API's unit."""
+    if name == "aum":
+        return _number(cell.rsplit(" ", 1)[0])
+    if name in _FRACTION_INPUTS:
+        assert cell.endswith("%"), (name, cell)
+        return _number(cell) / 100
+    if name in _STORED_PERCENT_INPUTS:
+        assert cell.endswith("%"), (name, cell)
+        return _number(cell)
+    assert not cell.endswith("%"), (name, cell)
+    return _number(cell)
+
+
 @pytest.mark.asyncio
 async def test_page_numbers_match_the_json_score(client):
-    """Same computation as the API: the total, coverage, and parts."""
-    stock_id = _hand_stock(client, revenue_growth=None)
-    fund_id = _demo_fund(client, "DEMO_ETF_GPW")
+    """Same computation as the API: totals, parts, figures, shares.
 
-    for company_id in (stock_id, fund_id):
+    The shown value of every figure, read back in the API's unit,
+    matches the API value to the four places the page prints. Dropping
+    the ``* 100`` of a percent would miss by a factor of 100.
+    """
+    stock_id = _hand_stock(client, revenue_growth=None)
+    full_id = _hand_stock(client, "FULL", roe=0.1834, net_margin=0.1217)
+    fund_id = _demo_fund(client, "DEMO_ETF_GPW")
+    world_id = _demo_fund(client, "DEMO_ETF_WORLD")
+
+    for company_id in (stock_id, full_id, fund_id, world_id):
         body = (
             await client.get(f"/api/v1/instruments/{company_id}/score")
         ).json()
@@ -511,13 +554,30 @@ async def test_page_numbers_match_the_json_score(client):
         )
         for part in body["components"]:
             row = _row(section, "component", part["name"])
+            for item in part["inputs"]:
+                cells = _row(section, "input", item["name"])
+                if item["value"] is None:
+                    assert _cell(cells, "value") == "brak danych"
+                else:
+                    shown = _shown_value(_cell(cells, "value"), item["name"])
+                    assert abs(shown - Decimal(item["value"])) <= Decimal(
+                        "0.000001"
+                    ), item["name"]
+                if item["normalized"] is not None:
+                    assert _number(_cell(cells, "normalized")) == Decimal(
+                        item["normalized"]
+                    )
             if part["contribution"] is None:
+                assert _cell(row, "share") == ""
                 continue
             assert _number(_cell(row, "contribution")) == Decimal(
                 part["contribution"]
             )
             assert _number(_cell(row, "normalized")) == Decimal(
                 part["normalized"]
+            )
+            assert _number(_cell(row, "share")) / 100 == Decimal(
+                part["effective_weight"]
             )
 
 
@@ -560,4 +620,255 @@ def test_build_returns_none_for_an_unknown_type():
         id = 1
         instrument_type = "BOND"
 
-    assert score_view.build(None, _Company(), today=date(2026, 9, 30)) is None
+    assert score_view.build(None, _Company()) is None
+
+
+@pytest.mark.asyncio
+async def test_stock_ratios_are_shown_in_their_stored_units(client):
+    """Fractions are percents, debt-to-equity is a stored percent.
+
+    ``docs/scoring.md``: ROE ``0.1`` is 10 percent, debt-to-equity
+    ``100`` is 1.0 times equity. P/E, P/B and the current ratio are
+    plain numbers.
+    """
+    company_id = _hand_stock(client)
+
+    section = _section(await _page(client, company_id))
+    english = _section(await _page(client, company_id, _ENGLISH))
+
+    expected = {
+        "roe": "10%",
+        "net_margin": "20%",
+        "revenue_growth": "5%",
+        "debt_to_equity": "100%",
+        "pe_ratio": "20",
+        "pb_ratio": "3",
+        "current_ratio": "1,25",
+    }
+    for name, shown in expected.items():
+        assert _cell(_row(section, "input", name), "value") == shown, name
+    assert _cell(_row(english, "input", "current_ratio"), "value") == "1.25"
+
+
+def _bar(day, close):
+    return PriceBarCreate(
+        date=day,
+        open=close,
+        high=close,
+        low=close,
+        close=close,
+        volume=1000,
+        currency="EUR",
+        source="fake",
+        retrieved_at=datetime(2026, 9, 30, 18, tzinfo=timezone.utc),
+    )
+
+
+def _priced_fund(client, ticker, closes):
+    """A manual ETF with no attribute row and these ``(day, close)``."""
+    session = _session(client)
+    try:
+        company = CompanyRepository(session).create(
+            CompanyCreate(
+                name=ticker,
+                ticker=ticker,
+                instrument_type="ETF",
+                currency="EUR",
+            )
+        )
+        if closes:
+            PriceBarRepository(session).upsert_many(
+                company.id, [_bar(day, close) for day, close in closes]
+            )
+        return company.id
+    finally:
+        session.close()
+
+
+def _weekly(first, last, close=100.0):
+    """Weekly closes from ``first`` to ``last``, gently moving."""
+    closes = []
+    day = first
+    step = 0
+    while day <= last:
+        closes.append((day, close + step * 0.5 + (step % 3)))
+        day += timedelta(days=7)
+        step += 1
+    return closes
+
+
+@pytest.mark.asyncio
+async def test_price_figure_with_short_history_names_the_reason(client):
+    """Three months of closes: no one-year window, so both are missing."""
+    short_id = _priced_fund(
+        client,
+        "SHORT",
+        _weekly(ON - timedelta(days=90), ON - timedelta(days=1)),
+    )
+
+    section = _section(await _page(client, short_id))
+    english = _section(await _page(client, short_id, _ENGLISH))
+
+    for name in ("volatility", "max_drawdown"):
+        row = _row(section, "input", name)
+        assert _cell(row, "value") == "brak danych"
+        assert _cell(row, "normalized") == (
+            "brak danych: za krótka historia"
+        ), name
+        assert _cell(_row(english, "input", name), "normalized") == (
+            "no data: history too short"
+        )
+
+
+@pytest.mark.asyncio
+async def test_price_figure_without_prices_names_the_reason(client):
+    empty_id = _priced_fund(client, "NOPRICE", [])
+
+    section = _section(await _page(client, empty_id))
+
+    for name in ("volatility", "max_drawdown"):
+        row = _row(section, "input", name)
+        assert _cell(row, "normalized") == "brak danych: brak notowań", name
+
+
+@pytest.mark.asyncio
+async def test_gapped_window_shows_its_real_length(client):
+    """One old close, a gap, then half a year of weekly closes.
+
+    The one-year anchor is the old close, so the window runs from
+    ``ON - 800`` to the last close. The text names that length, not
+    "longer than a year", next to the 458-day limit on the same page.
+    """
+    closes = [(ON - timedelta(days=800), 90.0)]
+    closes += _weekly(ON - timedelta(days=185), ON - timedelta(days=3))
+    last_day = closes[-1][0]
+    window = (last_day - closes[0][0]).days
+    gapped_id = _priced_fund(client, "GAPPED", closes)
+
+    section = _section(await _page(client, gapped_id))
+    english = _section(await _page(client, gapped_id, _ENGLISH))
+
+    for name in ("volatility", "max_drawdown"):
+        row = _row(section, "input", name)
+        assert _cell(row, "normalized") == (
+            f"brak danych: okno cen ma {window} dni, więcej niż 458"
+        ), name
+        assert _cell(_row(english, "input", name), "normalized") == (
+            f"no data: price window is {window} days, more than 458"
+        )
+    assert window > 458
+    assert "458 dni" in section
+    assert "dłuższe niż rok" not in section
+
+
+@pytest.mark.asyncio
+async def test_etf_page_reads_the_price_bars_once(client, monkeypatch):
+    """The price block and the score share one read and one computation."""
+    company_id = _demo_fund(client, "DEMO_ETF_WORLD")
+    reads = []
+    original = PriceBarRepository.get_range
+
+    def counting(self, *args, **kwargs):
+        reads.append(args)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(PriceBarRepository, "get_range", counting)
+
+    section = _section(await _page(client, company_id))
+
+    assert len(reads) == 1
+    assert _field(section, "coverage") == "4 z 4 składników"
+
+
+@pytest.mark.asyncio
+async def test_etc_section_names_its_type_and_price_window(client):
+    company_id = _demo_fund(client, "DEMO_ETC_GOLD")
+
+    section = _section(await _page(client, company_id))
+
+    assert _field(section, "scope").startswith("Ta ocena dotyczy typu ETC.")
+    assert "Okno cen może mieć najwyżej 458 dni." in section
+    assert _field(section, "coverage") == "4 z 4 składników"
+    assert "dane syntetyczne" in section
+
+
+def _hand_stock_with_newer_yahoo_roe(client):
+    """The hand stock plus a newer Yahoo row that only has ROE."""
+    company_id = _hand_stock(client, "MIXED")
+    session = _session(client)
+    try:
+        session.add(
+            FinancialMetricsDB(
+                company_id=company_id,
+                period_end=_midnight(STATEMENT_FRESH + timedelta(days=90)),
+                period_type="quarterly",
+                source=RECORD_SOURCE_YAHOO,
+                roe=0.15,
+            )
+        )
+        session.commit()
+    finally:
+        session.close()
+    return company_id
+
+
+@pytest.mark.parametrize("profitability_weight", [1, 0])
+@pytest.mark.asyncio
+async def test_mixed_sources_point_at_the_figure_rows(
+    client, profitability_weight
+):
+    company_id = _hand_stock_with_newer_yahoo_roe(client)
+    if profitability_weight != 1:
+        saved = await client.put(
+            "/api/v1/score-weights/STOCK",
+            json={
+                "weights": {
+                    "profitability": profitability_weight,
+                    "valuation": 1,
+                    "balance_sheet": 1,
+                    "growth": 1,
+                }
+            },
+        )
+        assert saved.status_code == 200
+
+    section = _section(await _page(client, company_id))
+    english = _section(await _page(client, company_id, _ENGLISH))
+
+    profitability = _row(section, "component", "profitability")
+    assert _cell(profitability, "source") == "różne, zobacz miary"
+    assert _cell(_row(english, "component", "profitability"), "source") == (
+        "mixed, see the measures"
+    )
+    roe = _row(section, "input", "roe")
+    assert _cell(roe, "source") == "yahoo_finance"
+    assert _cell(roe, "value") == "15%"
+    assert _cell(_row(section, "input", "net_margin"), "source") == (
+        "wpis ręczny"
+    )
+    if profitability_weight == 0:
+        assert _cell(profitability, "contribution") == (
+            "waga 0, nie wchodzi do wyniku"
+        )
+
+
+def test_build_without_price_metrics_reads_them_itself(client):
+    """A caller with only the row (the research form) gets the reasons."""
+    short_id = _priced_fund(
+        client,
+        "ALONE",
+        _weekly(ON - timedelta(days=60), ON - timedelta(days=1)),
+    )
+    session = _session(client)
+    try:
+        company = CompanyRepository(session).get_by_id(short_id)
+        view = score_view.build(session, company)
+    finally:
+        session.close()
+
+    inputs = {
+        item.name: item for part in view.components for item in part.inputs
+    }
+    assert inputs["volatility"].reason == "insufficient_history"
+    assert inputs["max_drawdown"].reason == "insufficient_history"
+    assert inputs["ter"].reason is None
