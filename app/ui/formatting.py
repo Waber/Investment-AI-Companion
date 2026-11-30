@@ -196,6 +196,28 @@ def format_price(value, language):
     return _decimal_text(value, places, _PRICE_MIN_PLACES, language)
 
 
+def format_decimal(value, language):
+    """Format a ``Decimal`` with exactly its own decimal places, or None.
+
+    A score part is already rounded by the score code (``50.00``,
+    ``0.2500``). Rounding it again here could make the page disagree
+    with the JSON score, so the digits are kept as they are, trailing
+    zeros included. ``1E+2`` is written as ``100``. ``-0.00`` is
+    ``0.00``. Anything that is not a finite ``Decimal`` is None.
+    """
+    if not isinstance(value, Decimal) or not value.is_finite():
+        return None
+    sign = "-" if value < 0 else ""
+    whole, _, fraction = format(abs(value), "f").partition(".")
+    thousands, decimal_mark = _NUMBER_SEPARATORS.get(
+        language, _NUMBER_SEPARATORS["pl"]
+    )
+    body = _group_thousands(whole, thousands)
+    if fraction:
+        body = f"{body}{decimal_mark}{fraction}"
+    return f"{sign}{body}"
+
+
 def format_change(value, language):
     """Format a percent change with a sign and two decimals.
 

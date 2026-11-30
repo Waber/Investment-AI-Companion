@@ -288,6 +288,22 @@ the price window).
 replace the weight set. The shapes, status codes, and the fixed
 error sentences are in `docs/api-demo.md`.
 
+The instrument page `/ui/instruments/{id}` shows the same score in
+the section "Ocena instrumentu" ("Instrument score").
+`app/ui/score_view.py` makes the same three calls as the JSON route
+(`ScoreWeightsRepository.load`, `load_score_inputs`,
+`score_instrument`). It does not call the API over HTTP. The section
+shows the total or "brak oceny" ("no score"), the coverage, the
+weight-set version, the score date, the oldest input date, and one
+row per component and per figure: value, 0–100 score, weight, share,
+contribution, source, and date. It also prints the sum of the
+contributions, so the total can be checked by hand. A manual row's
+source is shown as "wpis ręczny" ("entered by hand"), not as
+`manual`. A weight row that cannot be read leaves the page up with
+one sentence in the section, where the JSON route answers 500. The
+scale ends of each figure are not on the page; they are in the table
+above.
+
 `DEMO_ETF_GPW` in `fixtures/demo-v2.json` has no TER, so cost is no
 data. Its AUM is 250 million PLN, so size is `unsupported_currency`.
 The other demo funds store AUM in EUR or USD. The 2025 annual row of each demo stock except `DEMO_PL_EMPTY`

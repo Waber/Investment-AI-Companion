@@ -489,3 +489,43 @@ dl.research-fields {
 .research-closed summary {
   cursor: pointer;
 }
+
+/* Instrument score. Neutral colours only: the score is not shown as
+   good or bad. A figure row is indented under its component row. */
+.score .table-scroll {
+  overflow-x: auto;
+}
+
+.score caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 0 0 0.35rem;
+}
+
+.score-total {
+  font-size: 1.35rem;
+}
+
+.score-note {
+  display: block;
+}
+
+.score-component th[scope="row"] {
+  font-weight: 700;
+}
+
+.score-input th[scope="row"] {
+  font-weight: 400;
+  padding-left: 1.5rem;
+  background: #f7f6f3;
+}
+
+.score-input td {
+  font-size: 0.95rem;
+}
+
+.score .metric-range {
+  display: block;
+  color: #4f4a45;
+  font-size: 0.85rem;
+}

@@ -125,6 +125,82 @@ _POLISH = {
     "price.range": "Zakres",
     "price.no_prices": "brak notowań",
     "price.insufficient": "za krótka historia",
+    "score.title": "Ocena instrumentu",
+    "score.scope": (
+        "Ta ocena dotyczy typu {type}. Każdy typ ma własne składniki "
+        "i wagi, więc nie porównuj jej z oceną instrumentu innego typu."
+    ),
+    "score.unavailable": (
+        "Nie udało się odczytać zestawu wag, więc ocena jest niedostępna."
+    ),
+    "score.total": "Wynik (0–100)",
+    "score.no_score": "brak oceny",
+    "score.no_score_hint": (
+        "Żaden składnik nie ma użytecznych danych. To nie jest wynik 0."
+    ),
+    "score.coverage": "Pokrycie",
+    "score.coverage_value": "{available} z {total} składników",
+    "score.weight_set": "Zestaw wag",
+    "score.weight_set_value": "wersja {version}",
+    "score.weight_set_default": "wersja {version}, domyślne równe wagi",
+    "score.scored_on": "Obliczono na dzień",
+    "score.oldest": "Najstarsza użyta dana",
+    "score.how": (
+        "Każdy składnik ma ocenę od 0 do 100, średnią z ocen jego miar. "
+        "Udział to waga składnika podzielona przez sumę wag składników, "
+        "które weszły do wyniku. Wkład to udział razy ocena składnika. "
+        "Wynik to suma wkładów. Wkłady są zaokrąglone do setnych tak, "
+        "by ich suma była równa wynikowi. Składnik bez danych jest "
+        "pominięty, a udziały pozostałych rosną."
+    ),
+    "score.components": "Składniki oceny",
+    "score.col.component": "Składnik lub miara",
+    "score.col.value": "Wartość",
+    "score.col.normalized": "Ocena 0–100",
+    "score.col.weight": "Waga",
+    "score.col.share": "Udział",
+    "score.col.contribution": "Wkład",
+    "score.component.profitability": "Rentowność",
+    "score.component.valuation": "Wycena",
+    "score.component.balance_sheet": "Bilans",
+    "score.component.growth": "Wzrost",
+    "score.component.cost": "Koszt",
+    "score.component.size": "Wielkość",
+    "score.component.volatility": "Zmienność",
+    "score.component.max_drawdown": "Maksymalne obsunięcie",
+    "score.left_out": "pominięty w wyniku",
+    "score.unused": "waga 0, nie wchodzi do wyniku",
+    "score.reason.stale": "dane nieaktualne",
+    "score.reason.unsupported_currency": "waluta inna niż {currencies}",
+    "score.reason.window_too_long": "okno cen dłuższe niż rok",
+    "score.source_manual": "wpis ręczny",
+    "score.source_mixed": "różne, zobacz miary",
+    "score.assumptions": "Założenia i ograniczenia",
+    "score.freshness_stock": (
+        "Wskaźnik ze sprawozdania liczy się, gdy koniec okresu jest "
+        "nie starszy niż {days} dni przed dniem obliczenia."
+    ),
+    "score.freshness_fund": (
+        "TER i aktywa liczą się do {fund_days} dni, a zmienność "
+        "i obsunięcie do {price_days} dni przed dniem obliczenia. "
+        "Okno cen może mieć najwyżej {window_days} dni."
+    ),
+    "score.size_fx": (
+        "Wielkość jest oceniana tylko dla aktywów w EUR i USD, bez kursu "
+        "walut: 1 EUR liczy się jak 1 USD."
+    ),
+    "score.partial": (
+        "Przy niepełnym pokryciu wynik opiera się na mniejszej liczbie "
+        "składników i mówi mniej o instrumencie."
+    ),
+    "score.limits": (
+        "Ocena korzysta tylko z danych zapisanych w aplikacji. "
+        "Nie uwzględnia wiadomości, prognoz ani zdarzeń po dacie danych."
+    ),
+    "score.scales": (
+        "Skale miar (jaka wartość daje 0, a jaka 100) są opisane "
+        "w docs/scoring.md."
+    ),
     "not_found.title": "Nie znaleziono instrumentu",
     "not_found.body": (
         "Ten identyfikator nie wskazuje zapisanego instrumentu."
@@ -375,6 +451,84 @@ _ENGLISH = {
     "price.range": "Range",
     "price.no_prices": "no prices",
     "price.insufficient": "history too short",
+    "score.title": "Instrument score",
+    "score.scope": (
+        "This score is for the type {type}. Each type has its own "
+        "components and weights, so do not compare it with the score "
+        "of an instrument of another type."
+    ),
+    "score.unavailable": (
+        "The weight set could not be read, so the score is not available."
+    ),
+    "score.total": "Score (0–100)",
+    "score.no_score": "no score",
+    "score.no_score_hint": (
+        "No component has usable data. This is not a score of 0."
+    ),
+    "score.coverage": "Coverage",
+    "score.coverage_value": "{available} of {total} components",
+    "score.weight_set": "Weight set",
+    "score.weight_set_value": "version {version}",
+    "score.weight_set_default": "version {version}, default equal weights",
+    "score.scored_on": "Computed for",
+    "score.oldest": "Oldest input used",
+    "score.how": (
+        "Each component has a score from 0 to 100, the average of its "
+        "measures. The share is the component's weight divided by the "
+        "sum of the weights of the components in the total. The "
+        "contribution is the share times the component score. The total "
+        "is the sum of the contributions. Contributions are rounded to "
+        "hundredths so that they add up to the total. A component with "
+        "no data is left out, and the other shares grow."
+    ),
+    "score.components": "Score components",
+    "score.col.component": "Component or measure",
+    "score.col.value": "Value",
+    "score.col.normalized": "Score 0–100",
+    "score.col.weight": "Weight",
+    "score.col.share": "Share",
+    "score.col.contribution": "Contribution",
+    "score.component.profitability": "Profitability",
+    "score.component.valuation": "Valuation",
+    "score.component.balance_sheet": "Balance sheet",
+    "score.component.growth": "Growth",
+    "score.component.cost": "Cost",
+    "score.component.size": "Size",
+    "score.component.volatility": "Volatility",
+    "score.component.max_drawdown": "Maximum drawdown",
+    "score.left_out": "left out of the total",
+    "score.unused": "weight 0, not in the total",
+    "score.reason.stale": "data too old",
+    "score.reason.unsupported_currency": "currency other than {currencies}",
+    "score.reason.window_too_long": "price window longer than one year",
+    "score.source_manual": "entered by hand",
+    "score.source_mixed": "mixed, see the measures",
+    "score.assumptions": "Assumptions and limits",
+    "score.freshness_stock": (
+        "A statement ratio counts when its period ended at most {days} "
+        "days before the computation date."
+    ),
+    "score.freshness_fund": (
+        "TER and assets count for up to {fund_days} days, volatility "
+        "and drawdown for up to {price_days} days before the computation "
+        "date. The price window may be at most {window_days} days long."
+    ),
+    "score.size_fx": (
+        "Size is scored only for assets in EUR and USD, with no exchange "
+        "rate: 1 EUR counts as 1 USD."
+    ),
+    "score.partial": (
+        "With partial coverage the total rests on fewer components and "
+        "says less about the instrument."
+    ),
+    "score.limits": (
+        "The score uses only data stored in the app. It does not include "
+        "news, forecasts, or events after the data dates."
+    ),
+    "score.scales": (
+        "The scale of each measure (which value gives 0 and which gives "
+        "100) is described in docs/scoring.md."
+    ),
     "not_found.title": "Instrument not found",
     "not_found.body": "This identifier does not match a stored instrument.",
     "research_not_found.title": "Note or thesis not found",
