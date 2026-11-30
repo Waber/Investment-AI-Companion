@@ -19,7 +19,8 @@
   undated AUM); full suite 2646 passed and the two #122 float tests;
   black, isort, flake8 clean.
 - AI model: Claude Opus 5.5.
-- Time: about 15:20 to 15:40 CET on 2026-11-30.
+- Time: about 14:55 to 15:05 CET on 2026-11-30 (commit `20bcd2c`);
+  the QA follow-up test about 15:10.
 
 ## 2026-11-30 - Score section: code review round 1 (Refs #35)
 

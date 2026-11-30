@@ -1008,3 +1008,23 @@ async def test_an_undated_value_is_not_called_unscored(client):
     section = _section(await _page(client, fund_id))
 
     assert _cell(_row(section, "input", "aum"), "normalized") == "brak danych"
+
+
+@pytest.mark.asyncio
+async def test_plain_research_page_reads_the_price_bars_once(
+    client, monkeypatch
+):
+    fund_id = _demo_fund(client, "DEMO_ETF_WORLD")
+    reads = []
+    original = PriceBarRepository.get_range
+
+    def counting(self, *args, **kwargs):
+        reads.append(args)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(PriceBarRepository, "get_range", counting)
+
+    research = await client.get(f"/ui/companies/{fund_id}/research")
+
+    assert research.status_code == 200
+    assert len(reads) == 1
