@@ -230,13 +230,14 @@ def _price_reasons(price_metrics):
     }
 
 
-def build(db, company, price_metrics=None):
+def build(db, company, *, price_metrics):
     """The score section for one company row, or None for another type.
 
-    ``price_metrics`` is the ``metrics_from_bars`` result the page
-    already computed for this company. Every page that shows the
-    section passes it (``detail_page``), so this function does not
-    read the price bars itself. A stock ignores them.
+    ``price_metrics`` is required, and it is keyword-only. It is the
+    ``metrics_from_bars`` result the page already computed.
+    ``detail_page`` passes ``page.price_metrics``. A fund that omitted
+    it would read the bars again inside ``load_score_inputs`` and
+    show no price reason. This function does not read the bars.
 
     A weight row that cannot be read is a section that says so. The
     JSON route answers 500 there; the page keeps the rest of the

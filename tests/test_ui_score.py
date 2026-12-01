@@ -635,7 +635,7 @@ def test_build_returns_none_for_an_unknown_type():
         id = 1
         instrument_type = "BOND"
 
-    assert score_view.build(None, _Company()) is None
+    assert score_view.build(None, _Company(), price_metrics=None) is None
 
 
 @pytest.mark.asyncio
@@ -903,7 +903,7 @@ async def test_a_stock_score_reads_no_price_bars(client, monkeypatch):
     session = _session(client)
     try:
         company = CompanyRepository(session).get_by_id(stock_id)
-        view = score_view.build(session, company)
+        view = score_view.build(session, company, price_metrics=None)
     finally:
         session.close()
 
