@@ -110,7 +110,7 @@ async def test_an_etf_is_stored_as_etf_with_its_facts(client):
     assert (await _instrument(client, company_id))["instrument_type"] == "ETF"
     row = await _attributes(client, company_id)
     assert row["ter"] == 0.000945
-    assert row["aum"] == 796865200128.0
+    assert row["aum"] == "796865200128.00000000"
     assert row["aum_currency"] == "USD"
     assert row["aum_as_of"] == DAY.isoformat()
     assert row["issuer"] == "State Street Investment Management"

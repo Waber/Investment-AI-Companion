@@ -6,6 +6,7 @@ ones a one-character edit used to survive.
 
 import math
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from sqlalchemy.orm import sessionmaker
@@ -169,7 +170,8 @@ async def test_ter_and_aum_accept_the_cap_and_reject_the_next_float(client):
     )
     assert at_cap.status_code == 201
     assert at_cap.json()["ter"] == pytest.approx(1)
-    assert at_cap.json()["aum"] == pytest.approx(1e15)
+    assert at_cap.json()["aum"] == "1000000000000000.00000000"
+    assert Decimal(at_cap.json()["aum"]) == Decimal("1e15")
 
     over_ter = await client.post(
         "/api/v1/companies/",

@@ -11,9 +11,11 @@ its notes stay.
 
 import math
 from datetime import date, datetime, timezone
+from decimal import Decimal, InvalidOperation
 
 from sqlalchemy.exc import IntegrityError
 
+from app.models.aum_amount import quantize_aum
 from app.models.company import normalize_currency
 from app.models.database_models import (
     RECORD_SOURCE_MANUAL,
@@ -305,21 +307,57 @@ def _date(value):
 
 
 def _check_numbers(data):
-    for field in ("ter", "aum"):
-        if field not in data:
-            continue
-        value = data[field]
-        if value is None:
-            continue
+    """TER stays a float. AUM is a ``Decimal`` and is never ``float()``."""
+    if "ter" in data and data["ter"] is not None:
+        value = data["ter"]
         if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError(f"{field} must be a number")
+            raise ValueError("ter must be a number")
         if not math.isfinite(float(value)) or float(value) < 0:
-            raise ValueError(f"{field} must not be negative")
-        if field == "ter" and float(value) > TER_MAX:
+            raise ValueError("ter must not be negative")
+        if float(value) > TER_MAX:
             raise ValueError("ter is a fraction from 0 to 1; 1 is 100 percent")
-        if field == "aum" and float(value) > AUM_MAX:
-            raise ValueError("aum must not be greater than 1e15")
-        data[field] = float(value)
+        data["ter"] = float(value)
+    if "aum" in data:
+        data["aum"] = _aum_amount(data["aum"])
+
+
+def _aum_amount(value):
+    """The stored AUM, or None. No ``float()`` on this path.
+
+    An ``int`` is exact. A ``float`` is turned into ``Decimal`` through
+    ``str``, so ``0.1`` stays ``0.1``. The result is quantized to the
+    column scale. Above ``1e15`` is rejected with the same sentence
+    the write model uses.
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise ValueError("aum must be a number")
+    try:
+        if isinstance(value, Decimal):
+            number = value
+        elif isinstance(value, int):
+            number = Decimal(value)
+        elif isinstance(value, float):
+            if not math.isfinite(value):
+                raise ValueError("aum must not be negative")
+            number = Decimal(str(value))
+        elif isinstance(value, str):
+            number = Decimal(value)
+        else:
+            raise ValueError("aum must be a number")
+    except InvalidOperation as exc:
+        raise ValueError("aum must be a number") from exc
+    if not number.is_finite() or number < 0:
+        raise ValueError("aum must not be negative")
+    if number == 0:
+        number = Decimal(0)
+    quantized = quantize_aum(number)
+    if quantized == 0:
+        quantized = Decimal(0)
+    if quantized > AUM_MAX:
+        raise ValueError("aum must not be greater than 1e15")
+    return quantized
 
 
 def _check_aum(data, partial=False):
