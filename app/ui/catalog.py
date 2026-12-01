@@ -191,7 +191,7 @@ _POLISH = {
     ),
     "score.size_fx": (
         "Wielkość jest oceniana tylko dla aktywów w {currencies}, bez "
-        "kursu walut: 1 EUR liczy się jak 1 USD."
+        "kursu walut: 1 {base} liczy się jak 1 {quote}."
     ),
     "score.partial": (
         "Przy niepełnym pokryciu wynik opiera się na mniejszej liczbie "
@@ -523,7 +523,7 @@ _ENGLISH = {
     ),
     "score.size_fx": (
         "Size is scored only for assets in {currencies}, with no "
-        "exchange rate: 1 EUR counts as 1 USD."
+        "exchange rate: 1 {base} counts as 1 {quote}."
     ),
     "score.partial": (
         "With partial coverage the total rests on fewer components and "

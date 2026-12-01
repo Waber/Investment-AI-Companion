@@ -918,6 +918,131 @@ def test_compute_score_returns_the_hand_worked_total(client):
     assert computed.is_synthetic is False
 
 
+def _json_decimal(number):
+    """The API's text for a score figure: ``format(number, "f")``."""
+    if number is None:
+        return None
+    return format(number, "f")
+
+
+def _json_weight(number):
+    """A whole weight stays an int in JSON. Any other is a float."""
+    whole = int(number)
+    if number == whole:
+        return whole
+    return float(number)
+
+
+def _json_day(day):
+    return None if day is None else day.isoformat()
+
+
+def _assert_input_matches(raw, item):
+    assert set(raw) == {
+        "name",
+        "value",
+        "normalized",
+        "status",
+        "label",
+        "source",
+        "as_of",
+        "currency",
+        "start",
+    }
+    assert raw["name"] == item.name
+    assert raw["value"] == _json_decimal(item.value)
+    assert raw["normalized"] == _json_decimal(item.normalized)
+    assert raw["status"] == item.status
+    assert raw["label"] == item.label
+    assert raw["source"] == item.source
+    assert raw["as_of"] == _json_day(item.as_of)
+    assert raw["currency"] == item.currency
+    assert raw["start"] == _json_day(item.start)
+
+
+def _assert_component_matches(raw, component):
+    assert set(raw) == {
+        "name",
+        "status",
+        "label",
+        "normalized",
+        "weight",
+        "effective_weight",
+        "contribution",
+        "source",
+        "as_of",
+        "inputs",
+    }
+    assert raw["name"] == component.name
+    assert raw["status"] == component.status
+    assert raw["label"] == component.label
+    assert raw["normalized"] == _json_decimal(component.normalized)
+    assert raw["weight"] == _json_weight(component.weight)
+    assert raw["effective_weight"] == _json_decimal(component.effective_weight)
+    assert raw["contribution"] == _json_decimal(component.contribution)
+    assert raw["source"] == component.source
+    assert raw["as_of"] == _json_day(component.as_of)
+    assert len(raw["inputs"]) == len(component.inputs)
+    for raw_input, item in zip(raw["inputs"], component.inputs, strict=True):
+        _assert_input_matches(raw_input, item)
+
+
+@pytest.mark.asyncio
+async def test_compute_score_matches_the_json_field_by_field(client):
+    """Each JSON field is the helper's value for this company and day.
+
+    The route does not recompute the arithmetic. A change that formats
+    a figure differently, drops a field, or scores another day fails
+    here.
+    """
+    from app.instrument_score import compute_score
+
+    session = _session(client)
+    try:
+        company = _hand_stock(session, "PARITY")
+        company_id = company.id
+        ticker = company.ticker
+        computed = compute_score(session, company, on_date=ON)
+    finally:
+        session.close()
+
+    response = await client.get(f"/api/v1/instruments/{company_id}/score")
+    assert response.status_code == 200
+    body = response.json()
+    result = computed.result
+    assert set(body) == {
+        "instrument_id",
+        "ticker",
+        "instrument_type",
+        "is_synthetic",
+        "status",
+        "total",
+        "coverage",
+        "oldest_input_date",
+        "weight_set_version",
+        "scored_on",
+        "components",
+    }
+    assert body["instrument_id"] == company_id
+    assert body["ticker"] == ticker
+    assert body["instrument_type"] == "STOCK"
+    assert body["is_synthetic"] is computed.is_synthetic
+    assert body["status"] == result.status
+    assert body["total"] == _json_decimal(result.total)
+    assert set(body["coverage"]) == {"available", "total", "label"}
+    assert body["coverage"]["available"] == result.coverage_available
+    assert body["coverage"]["total"] == result.coverage_total
+    assert body["coverage"]["label"] == result.coverage_label
+    assert body["oldest_input_date"] == _json_day(result.oldest_input_date)
+    assert body["weight_set_version"] == computed.version
+    assert body["scored_on"] == computed.on_date.isoformat()
+    assert len(body["components"]) == len(result.components)
+    for raw, component in zip(
+        body["components"], result.components, strict=True
+    ):
+        _assert_component_matches(raw, component)
+
+
 def test_a_stored_type_outside_the_three_is_422():
     from types import SimpleNamespace
 
