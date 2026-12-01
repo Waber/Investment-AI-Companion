@@ -1,5 +1,41 @@
 # Development Journal
 
+## 2026-12-01 - Code review notes on the score follow-ups (Refs #164)
+
+- Scope: a new branch from master `86b64d4` (pull request #165).
+  That tip had not moved. Refs #164. #164 stays open. No Alembic
+  revision. No change to scoring rules, weights, normalization, or
+  the JSON response shape. Models, migrations, collectors, and AI
+  adapters were not edited.
+- M1: `score_view.build` takes `price_metrics` as a required
+  keyword-only argument. `detail_page` already passed the page's
+  metrics. The None path in `_fund_figures` stays, because the JSON
+  route has no price block and still reads the bars there. The #165
+  journal line that said build no longer reads bars when the caller
+  omits them was wrong for an ETF or an ETC. It now says build
+  stopped calling `price_metrics_for` itself, and that omitting the
+  metrics still read the bars inside `load_score_inputs`.
+- M2: `utc_today` lives in `app/instrument_score.py`.
+  `compute_score` uses it when `on_date` is None. The copies in
+  `score_view.py` and `api/scores.py` are gone. A direct test passes
+  `on_date`. An HTTP test replaces this one `utc_today`.
+- M3: the research-panel docstring says `ui.js` repeats a 404 only
+  for an element that carries `data-plain-fallback` and is still in
+  the page. The note add and the new-thesis post are not marked.
+- Nits: a stock score no longer clears `price_metrics`. Its figures
+  do not use them. The size sentence builds "1 {base} counts as
+  1 {quote}" from `SIZE_CURRENCIES`, the same way it fills
+  `{currencies}`. A test compares every JSON score field with
+  `compute_score` for the same company and day.
+- Verification: no `.env`. SQLite 3.45.1, the CI command, 2658 passed,
+  258 deselected, coverage 97.22%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  258 passed, 2658 deselected. No live market data. black, isort, and
+  flake8 clean on the changed Python files.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 17:07 to 17:15 CET on 2026-12-01.
+
 ## 2026-12-01 - Score UI follow-ups from the #163 review (Refs #164)
 
 - Scope: one branch from master `d328773`. That tip had not moved.
