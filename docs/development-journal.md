@@ -1,5 +1,31 @@
 # Development Journal
 
+## 2026-12-01 - Fund AUM stored as Decimal (Refs #142)
+
+- Scope: a fund's assets under management were a float. They are now
+  a decimal from the column through the repository, the API, the
+  collectors' integer inputs, and the `/ui` form and detail page.
+  TER, volatility, and drawdown stay floats. The single `demo`
+  label is unchanged. No live market data.
+- Decision: `PriceAmount` is `Numeric(20, 8)`, which cannot hold
+  `1e15`. AUM uses `Numeric(24, 8)`: sixteen digits before the
+  point and eight after, the same JSON spelling as a price
+  (`0.10000000`). SQLite stores that text. A float input is read
+  with `Decimal(str(value))`, so `0.1` stays `0.1`.
+- Migration: Alembic `0012`, `down_revision` `0011`, the only head.
+  PostgreSQL alters the column with `ROUND(aum::numeric, 8)` and
+  recreates `ck_fund_attributes_aum_gte_zero`. SQLite rebuilds
+  `fund_attributes` in batch mode and rewrites each amount to the
+  8-place string. Downgrade returns FLOAT. A value that does not
+  fit stops the upgrade before rows change.
+- Verification: SQLite 3.45.1, the CI command, 2658 passed, 260
+  deselected, coverage 96.64%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, 260 passed, 2658 deselected. The new tests
+  failed first (AUM was still a float, and revision `0012` did not
+  exist).
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 16:15 to 16:40 CET on 2026-12-01.
+
 ## 2026-12-01 - Code review notes on the score follow-ups (Refs #164)
 
 - Scope: a new branch from master `86b64d4` (pull request #165).

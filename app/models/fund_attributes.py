@@ -20,16 +20,24 @@ A blank string is missing data (``None``).
 """
 
 from datetime import date, datetime, timezone
-from typing import Optional
+from decimal import Decimal
+from typing import Annotated, Optional
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    PlainSerializer,
     field_validator,
     model_validator,
 )
 
+from app.models.aum_amount import (
+    AUM_LIMIT,
+    UnreadableAum,
+    aum_to_json,
+    quantize_aum,
+)
 from app.models.company import normalize_currency
 from app.validation.text import TextValidationError, clean_text
 
@@ -40,9 +48,20 @@ _PLACE = 100
 _NAME = 255
 # 1 means 100 percent on the detail page (the page shows ter * 100).
 TER_MAX = 1.0
-# One quadrillion in the AUM currency. Larger than any real fund,
-# and still a float ``format_number`` can print.
-AUM_MAX = 1e15
+# One quadrillion in the AUM currency. Larger than any real fund.
+# It fits in Numeric(24, 8). A larger amount does not.
+AUM_MAX = Decimal("1e15")
+# JSON string with 8 decimal places, the same contract as a price.
+# A JSON number or a numeric string is accepted on input.
+_AUM_JSON = (
+    "Assets under management as a JSON string with 8 decimal places. "
+    "A JSON number or a numeric string is accepted on input. "
+    "Null when unknown."
+)
+Aum = Annotated[
+    Decimal,
+    PlainSerializer(aum_to_json, return_type=str, when_used="json"),
+]
 _TEXT_LIMITS = {
     "issuer": _NAME,
     "underlying": _NAME,
@@ -99,7 +118,7 @@ class FundAttributesWrite(BaseModel):
     domicile: Optional[str] = Field(None, max_length=_PLACE)
     replication_method: Optional[str] = Field(None, max_length=_SHORT_TEXT)
     distribution_policy: Optional[str] = Field(None, max_length=_SHORT_TEXT)
-    aum: Optional[float] = Field(None, ge=0)
+    aum: Optional[Aum] = Field(None, description=_AUM_JSON)
     aum_currency: Optional[str] = None
     aum_as_of: Optional[date] = None
     as_of: Optional[date] = None
@@ -121,18 +140,61 @@ class FundAttributesWrite(BaseModel):
         """Reject a fee or an amount the page cannot mean.
 
         ``ter`` above 1 is more than 100 percent. ``aum`` above
-        ``AUM_MAX`` is not a real fund size. Both stay floats.
+        ``AUM_MAX`` is not a real fund size. TER stays a float.
+        AUM is a ``Decimal``.
         """
         if self.ter is not None and self.ter > TER_MAX:
             raise ValueError("ter is a fraction from 0 to 1; 1 is 100 percent")
-        if self.aum is not None and self.aum > AUM_MAX:
-            raise ValueError("aum must not be greater than 1e15")
         return self
 
-    @field_validator("ter", "aum", mode="before")
+    @field_validator("ter", mode="before")
     @classmethod
     def _number(cls, value):
         return _reject_bool(value)
+
+    @field_validator("aum", mode="before")
+    @classmethod
+    def _aum_in(cls, value):
+        """Accept a number or a numeric string. Do not keep a float.
+
+        ``Decimal(str(value))`` on a float keeps the short decimal
+        (``0.1``) rather than the binary expansion. A boolean is not
+        an amount. A stored cell that is not a decimal is missing
+        data, so a read does not become HTTP 500.
+        """
+        if value is None or isinstance(value, UnreadableAum):
+            return None
+        if isinstance(value, bool):
+            raise ValueError("boolean is not a number")
+        if isinstance(value, float):
+            return Decimal(str(value))
+        if isinstance(value, int):
+            return Decimal(value)
+        return value
+
+    @field_validator("aum")
+    @classmethod
+    def _quantize_aum(cls, value: Optional[Decimal]) -> Optional[Decimal]:
+        """Fit one amount into 8 decimal places and the 1e15 cap.
+
+        Negative zero, including a value that rounds to it, is stored
+        as zero. A sign on zero is not a different amount, and the
+        two databases do not keep that sign the same way.
+        """
+        if value is None:
+            return None
+        if value == 0:
+            value = Decimal(0)
+        if value < 0:
+            raise ValueError("aum must not be negative")
+        quantized = quantize_aum(value)
+        if quantized == 0:
+            quantized = Decimal(0)
+        if quantized > AUM_MAX:
+            raise ValueError("aum must not be greater than 1e15")
+        if abs(quantized) >= AUM_LIMIT:
+            raise ValueError("aum exceeds Numeric(24, 8)")
+        return quantized
 
     @field_validator("aum_currency", mode="before")
     @classmethod
@@ -177,7 +239,7 @@ class FundAttributes(BaseModel):
     domicile: Optional[str] = None
     replication_method: Optional[str] = None
     distribution_policy: Optional[str] = None
-    aum: Optional[float] = None
+    aum: Optional[Aum] = None
     aum_currency: Optional[str] = None
     aum_as_of: Optional[date] = None
     as_of: Optional[date] = None
@@ -189,3 +251,11 @@ class FundAttributes(BaseModel):
     updated_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
     )
+
+    @field_validator("aum", mode="before")
+    @classmethod
+    def _missing_when_unreadable(cls, value):
+        """A cell that is not a decimal is missing, not a 500."""
+        if isinstance(value, UnreadableAum):
+            return None
+        return value
