@@ -37,6 +37,39 @@
 - Active agents: none on this branch. Blockers: none.
 - Next action: GitHub Actions (SQLite and PostgreSQL) on this head,
   then review. Do not merge.
+## Fund AUM as Decimal (#142): 2026-12-01, in review
+
+- Branch `cursor/fund-aum-decimal-b33b`, from `origin/master`
+  `d328773`. Refs #142. One Alembic head: `0012` revises `0011`.
+- Done: `fund_attributes.aum` is a decimal end to end. PostgreSQL
+  stores `NUMERIC(24, 8)` (sixteen digits before the point, so
+  `1e15` fits; `Numeric(20, 8)` stops below one trillion). SQLite
+  stores the canonical 8-place string as TEXT, the same pattern as
+  a price. The API returns that string (`0.10000000`, not a JSON
+  number). Input still accepts a JSON number or a numeric string.
+  TER stays a float. The `/ui` form still shows the shortest exact
+  text, and the detail page and the score section format the
+  `Decimal` without passing it through `float`.
+- Migration `0012`: upgrade rewrites each stored float and keeps
+  null. A non-finite value, or one that does not fit after rounding
+  to 8 places, stops the upgrade before any row changes. Downgrade
+  returns the column to FLOAT. SQLite uses batch mode. The
+  non-negative check is recreated on PostgreSQL so it is not left
+  as a float comparison. The `demo` source label is unchanged.
+- A cell that is not a decimal (for example text `1e+308` planted
+  outside the write path) is missing data. The page and the JSON
+  read stay 200.
+- Tests: SQLite 3.45.1, the CI command, 2658 passed, 260
+  deselected, coverage 96.64%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  260 passed, 2658 deselected. No live market data.
+- Active agents: none. Blockers: none.
+- Next action: GitHub Actions (SQLite and PostgreSQL) on this head.
+  Then QA, and Security in parallel because this is a write path
+  and a migration, then Code Reviewer, then Przemek's merge
+  decision. The run id is not written here, because this file is
+  part of the commit the run tests.
 
 ## Score review notes after #165 (Refs #164): 2026-12-01, in review
 

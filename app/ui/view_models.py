@@ -15,6 +15,7 @@ import math
 import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
+from decimal import Decimal
 from urllib.parse import urlsplit
 
 from app.core.utc_datetime import as_utc
@@ -110,7 +111,7 @@ class FundAttributesView:
     domicile: str | None
     replication_method: str | None
     distribution_policy: str | None
-    aum: float | None
+    aum: Decimal | None
     aum_currency: str | None
     aum_as_of: datetime | None
     as_of: datetime | None
@@ -239,6 +240,20 @@ def _text(value):
 _DISPLAY_MAX = 1e15
 
 
+def _finite_amount(value):
+    """Keep an exact AUM. A float falls back to ``_finite_number``.
+
+    A stored amount is a ``Decimal``. Turning it into a float would
+    drop cents on a large fund. A cell that is not a finite decimal
+    is missing, the same as a non-finite float.
+    """
+    if isinstance(value, Decimal):
+        if value.is_finite():
+            return value
+        return None
+    return _finite_number(value)
+
+
 def _finite_number(value):
     """Keep a real number, including zero. Drop missing and non-finite.
 
@@ -314,7 +329,7 @@ def _fund_view(row):
         domicile=_text(row.domicile),
         replication_method=_text(row.replication_method),
         distribution_policy=_text(row.distribution_policy),
-        aum=_finite_number(row.aum),
+        aum=_finite_amount(row.aum),
         aum_currency=_text(row.aum_currency),
         aum_as_of=_midnight(row.aum_as_of),
         as_of=_midnight(row.as_of),

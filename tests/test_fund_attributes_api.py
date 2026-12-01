@@ -236,7 +236,7 @@ async def test_attributes_on_a_stock_are_rejected(client):
 
 _AUM_TRIO = ("aum", "aum_currency", "aum_as_of")
 _STORED_AUM = {
-    "aum": 1250000000,
+    "aum": "1250000000.00000000",
     "aum_currency": "EUR",
     "aum_as_of": "2026-06-30",
 }
