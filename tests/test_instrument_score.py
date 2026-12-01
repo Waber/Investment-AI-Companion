@@ -568,7 +568,7 @@ def test_the_score_clock_uses_one_frozen_instant(monkeypatch):
     Comparing ``utc_today()`` with a later ``datetime.now`` flips the
     date when the two calls fall on either side of midnight.
     """
-    from app.api import scores as scores_api
+    from app import instrument_score
 
     frozen = datetime(2026, 11, 18, 23, 59, tzinfo=timezone.utc)
 
@@ -577,8 +577,8 @@ def test_the_score_clock_uses_one_frozen_instant(monkeypatch):
         def now(tz=None):
             return frozen
 
-    monkeypatch.setattr(scores_api, "datetime", _Clock)
-    assert scores_api.utc_today() == date(2026, 11, 18)
+    monkeypatch.setattr(instrument_score, "datetime", _Clock)
+    assert instrument_score.utc_today() == date(2026, 11, 18)
 
 
 def test_collector_debt_to_equity_is_a_percent():

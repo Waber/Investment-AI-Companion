@@ -10,7 +10,7 @@ belong to ``/ui`` and to creates that record a source.
 """
 
 import json
-from datetime import date, datetime, timezone
+from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -174,11 +174,6 @@ class ScoreWeightSet(BaseModel):
     weights: dict[str, int | float]
 
 
-def utc_today():
-    """The UTC date freshness is counted back from."""
-    return datetime.now(timezone.utc).date()
-
-
 def _text(number):
     if number is None:
         return None
@@ -271,9 +266,8 @@ def get_instrument_score(instrument_id: ItemId, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
     if company.instrument_type not in _TYPES:
         raise HTTPException(status_code=422, detail=_UNKNOWN_TYPE)
-    on_date = utc_today()
     try:
-        computed = compute_score(db, company, on_date)
+        computed = compute_score(db, company)
     except ScoreWeightsReadError:
         raise HTTPException(status_code=500, detail=_UNREADABLE) from None
     return _score_body(

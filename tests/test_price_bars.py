@@ -1657,11 +1657,13 @@ async def test_one_refresh_is_enough_for_every_price_metric(
 async def test_a_refreshed_fund_scores_volatility_and_drawdown(
     client, monkeypatch
 ):
-    from app.api import scores as scores_api
+    from app import instrument_score
 
     # The fake's last bar is 2026-09-30, and prices go stale after 92
     # days, so the score date is frozen.
-    monkeypatch.setattr(scores_api, "utc_today", lambda: date(2026, 10, 1))
+    monkeypatch.setattr(
+        instrument_score, "utc_today", lambda: date(2026, 10, 1)
+    )
     created = await client.post(
         "/api/v1/companies/",
         json={

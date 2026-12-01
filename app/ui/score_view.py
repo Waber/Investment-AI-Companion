@@ -20,7 +20,7 @@ id ``manual`` is not shown; the template prints the catalog text for
 """
 
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date
 from decimal import Decimal
 
 from app.instrument_score import compute_score
@@ -64,11 +64,6 @@ _INPUT_FORMATS = {
 _PRICE_INPUTS = ("volatility", "max_drawdown")
 _HUNDRED = Decimal(100)
 _CENT = Decimal("0.01")
-
-
-def utc_today():
-    """Today's UTC date, the API's score date. Tests replace this."""
-    return datetime.now(timezone.utc).date()
 
 
 @dataclass(frozen=True)
@@ -251,11 +246,8 @@ def build(db, company, *, price_metrics):
     # a price-series reason off those rows.
     if instrument_type == "STOCK":
         price_metrics = None
-    on_date = utc_today()
     try:
-        computed = compute_score(
-            db, company, on_date, price_metrics=price_metrics
-        )
+        computed = compute_score(db, company, price_metrics=price_metrics)
     except ScoreWeightsReadError:
         return ScoreView(available=False, instrument_type=catalog_type)
     reasons = _price_reasons(price_metrics)

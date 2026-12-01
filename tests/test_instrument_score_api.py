@@ -19,7 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.datastructures import Headers
 
-import app.api.scores as scores_api
+import app.instrument_score as instrument_score
 from app.demo_seed_auth import DEMO_SEED_HEADER, demo_seed_token
 from app.models.company import CompanyCreate
 from app.models.database_models import (
@@ -160,7 +160,7 @@ def _hand_stock(session, ticker="SCORE"):
 
 
 def _freeze(monkeypatch):
-    monkeypatch.setattr(scores_api, "utc_today", lambda: ON)
+    monkeypatch.setattr(instrument_score, "utc_today", lambda: ON)
 
 
 def _part(body, name):
@@ -906,7 +906,7 @@ def test_compute_score_returns_the_hand_worked_total(client):
     session = _session(client)
     try:
         company = _hand_stock(session, "HELPER")
-        computed = compute_score(session, company, ON)
+        computed = compute_score(session, company, on_date=ON)
     finally:
         session.close()
 
@@ -1328,7 +1328,7 @@ async def test_demo_v2_scores_on_a_date_after_the_fixture(client, monkeypatch):
     inside their freshness window, so the funds are not reduced to
     cost and size alone.
     """
-    monkeypatch.setattr(scores_api, "utc_today", lambda: LIVE_ON)
+    monkeypatch.setattr(instrument_score, "utc_today", lambda: LIVE_ON)
     fixture = json.loads(
         Path("fixtures/demo-v2.json").read_text(encoding="utf-8")
     )

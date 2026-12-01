@@ -16,7 +16,7 @@ whole is synthetic when the company or its fund-attribute row is.
 
 import math
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 
 from app.core.utc_datetime import as_utc
 from app.models.database_models import RECORD_SOURCE_DEMO, FinancialMetricsDB
@@ -104,22 +104,33 @@ class ComputedScore:
     on_date: date
 
 
-def compute_score(db, company, on_date, *, price_metrics=None):
+def utc_today():
+    """Today's date in UTC. ``compute_score`` uses this when no day is passed.
+
+    The JSON route and the page share this one clock. A test that
+    calls ``compute_score`` for one company passes ``on_date``. A test
+    of an HTTP route replaces this function with the day it wants.
+    """
+    return datetime.now(timezone.utc).date()
+
+
+def compute_score(db, company, *, on_date=None, price_metrics=None):
     """Load the weights and the stored figures, then score them.
 
     This is the shared call the JSON route and the ``/ui`` page both
-    make. ``on_date`` is that caller's score day. The route and the
-    page each have a ``utc_today`` that tests replace, and they pass
-    that day in, so this function does not read the clock.
+    make. ``on_date`` None means ``utc_today``, so both callers share
+    one clock. A test that scores one stored company passes the day.
     ``price_metrics`` is the page's ``metrics_from_bars`` result when
-    the page already computed it for the price block. None reads the
-    bars here, which is what the JSON route does. A stock never reads
-    them: its figures come from stored ratios.
+    the page already computed it. None reads the bars here, which is
+    what the JSON route does. A stock never reads them: its figures
+    come from stored ratios.
 
     A weight row that is not a weight set raises
     ``ScoreWeightsReadError``. The route answers 500. The page shows
     the instrument without numbers. This function does not catch it.
     """
+    if on_date is None:
+        on_date = utc_today()
     weights, version, stored = ScoreWeightsRepository(db).load(
         company.instrument_type
     )
