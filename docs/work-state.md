@@ -1,5 +1,38 @@
 # Current Work State
 
+## Score UI follow-ups from #163 (Refs #164): 2026-12-01, in review
+
+- Branch `cursor/score-ui-followups-164-48f7`, from master `d328773`.
+  That tip had not moved. Refs #164. Refs #163. One pull request to
+  master. No Alembic revision. The agent does not merge.
+- Completed:
+  - M1: removed the dead `price_metrics is None` fallback in
+    `app/ui/score_view.py` and the test that called `build` without
+    metrics. `detail_page` is the only production caller and always
+    passes the page's metrics. A stock still ignores them.
+  - M2: `score.size_fx` in both catalogs uses `{currencies}`, filled
+    from `SIZE_CURRENCIES` on the page.
+  - M3: `compute_score` in `app/instrument_score.py` is the shared
+    call for `app/api/scores.py` and `app/ui/score_view.py`. Scoring
+    rules and the JSON shape are unchanged. The caller passes the
+    score day.
+  - QA Low, included: an HTMX research-panel request now returns the
+    instrument 404 when the company row is already gone. It returned
+    200 before. The new test failed on that 200, then passed.
+- Not done: #142, #152, and #155. This branch does not edit models,
+  migrations, collectors, or AI adapters. The weights settings page,
+  the compare view, and the scale ends on the page stay out.
+- Tests: no `.env`. SQLite 3.45.1, the CI command: 2657 passed, 258
+  deselected, coverage 97.22%. PostgreSQL 16.15, `REQUIRE_POSTGRES=1`,
+  DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  258 passed, 2657 deselected. black, isort, and flake8 passed on the
+  changed Python files. No live market-data calls.
+- Active agents: the backend Developer may still be on #142, #152,
+  and #155. This branch did not see their files. Blockers: none.
+- Next action: GitHub Actions (SQLite and PostgreSQL) on this head,
+  then review. Do not merge.
+
 ## Five years of prices for return_3y (#154): 2026-11-30, in review
 
 - Branch `feat/154-three-year-prices`, pull request #162, rebased onto

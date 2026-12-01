@@ -1,13 +1,12 @@
 """The instrument score as the detail page renders it.
 
-The numbers come from the same three calls the JSON route
-``GET /api/v1/instruments/{id}/score`` makes: the weight set from
-``ScoreWeightsRepository.load``, the stored figures from
-``load_score_inputs``, and the arithmetic from ``score_instrument``.
-The page does not call the API over HTTP and does not redo any of
-the arithmetic. This module only reshapes the result for the
-template: catalog keys for names and reasons, the share as a percent,
-and a source the page can show.
+The numbers come from ``compute_score``, the same helper the JSON
+route ``GET /api/v1/instruments/{id}/score`` calls. That helper loads
+the weight set, the stored figures, and then calls
+``score_instrument``. The page does not call the API over HTTP and
+does not redo any of the arithmetic. This module only reshapes the
+result for the template: catalog keys for names and reasons, the
+share as a percent, and a source the page can show.
 
 The detail page already computes the price metrics for its price
 block. It hands them in, so the bars are read once per page, and the
@@ -24,19 +23,15 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from app.instrument_score import load_score_inputs, price_metrics_for
+from app.instrument_score import compute_score
 from app.models.database_models import RECORD_SOURCE_MANUAL
-from app.repositories.score_weights_repository import (
-    ScoreWeightsReadError,
-    ScoreWeightsRepository,
-)
+from app.repositories.score_weights_repository import ScoreWeightsReadError
 from app.scoring import (
     FUND_FRESH_DAYS,
     PRICE_FRESH_DAYS,
     PRICE_WINDOW_MAX_DAYS,
     SIZE_CURRENCIES,
     STATEMENT_FRESH_DAYS,
-    score_instrument,
 )
 from app.ui.view_models import catalog_instrument_type
 
@@ -239,8 +234,9 @@ def build(db, company, price_metrics=None):
     """The score section for one company row, or None for another type.
 
     ``price_metrics`` is the ``metrics_from_bars`` result the page
-    already has for this company, or None to compute it here. A stock
-    does not use it.
+    already computed for this company. Every page that shows the
+    section passes it (``detail_page``), so this function does not
+    read the price bars itself. A stock ignores them.
 
     A weight row that cannot be read is a section that says so. The
     JSON route answers 500 there; the page keeps the rest of the
@@ -250,22 +246,19 @@ def build(db, company, price_metrics=None):
     if instrument_type not in _SCORED_TYPES:
         return None
     catalog_type = catalog_instrument_type(instrument_type)
+    # A stock is scored from ratios. Clearing the price metrics keeps
+    # a price-series reason off those rows.
+    if instrument_type == "STOCK":
+        price_metrics = None
     on_date = utc_today()
     try:
-        weights, version, stored = ScoreWeightsRepository(db).load(
-            instrument_type
+        computed = compute_score(
+            db, company, on_date, price_metrics=price_metrics
         )
     except ScoreWeightsReadError:
         return ScoreView(available=False, instrument_type=catalog_type)
-    if instrument_type == "STOCK":
-        price_metrics = None
-    elif price_metrics is None:
-        price_metrics = price_metrics_for(db, company.id)
-    loaded = load_score_inputs(db, company, price_metrics=price_metrics)
     reasons = _price_reasons(price_metrics)
-    result = score_instrument(
-        instrument_type, loaded.figures, weights, on_date
-    )
+    result = computed.result
     return ScoreView(
         available=True,
         instrument_type=catalog_type,
@@ -273,11 +266,11 @@ def build(db, company, price_metrics=None):
         total=result.total,
         coverage_available=result.coverage_available,
         coverage_total=result.coverage_total,
-        weight_set_version=version,
-        weight_set_stored=stored,
-        scored_on=on_date,
+        weight_set_version=computed.version,
+        weight_set_stored=computed.stored,
+        scored_on=computed.on_date,
         oldest_input_date=result.oldest_input_date,
-        is_synthetic=loaded.is_synthetic,
+        is_synthetic=computed.is_synthetic,
         components=tuple(
             _component_view(item, reasons) for item in result.components
         ),

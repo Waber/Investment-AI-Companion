@@ -33,6 +33,19 @@ def test_required_phrases_are_in_the_catalogs():
     assert CATALOGS["en"]["nav.skip"] == "Skip to main content"
 
 
+def test_size_sentence_fills_currencies_from_the_score_constant():
+    """Both catalogs name the scored currencies through one placeholder."""
+    from app.scoring import SIZE_CURRENCIES
+
+    joined = ", ".join(SIZE_CURRENCIES)
+    for language in ("pl", "en"):
+        template = CATALOGS[language]["score.size_fx"]
+        assert "{currencies}" in template
+        filled = template.format(currencies=joined)
+        assert joined in filled
+        assert "{currencies}" not in filled
+
+
 def test_missing_key_falls_back_to_polish_then_to_the_key():
     catalogs = {
         "pl": {"only_pl": "polski", "both": "po polsku"},

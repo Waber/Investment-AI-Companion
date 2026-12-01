@@ -37,6 +37,7 @@ from app.models.research import (
     ThesisUpdate,
 )
 from app.repositories.company_errors import CompanyNotFoundError
+from app.repositories.company_repository import CompanyRepository
 from app.repositories.note_repository import NoteRepository
 from app.repositories.research_store import ResearchStorageError
 from app.repositories.thesis_repository import ThesisRepository
@@ -184,6 +185,11 @@ def _panel_response(request, db, company, panel, *, status_code=200):
     inputs, set to the GET URL of this state, so PL/EN keeps it.
 
     A plain request gets the company page in the same state.
+
+    Either answer is the instrument 404 when the company row is gone.
+    Another tab can delete it after this route loaded it. HTMX does
+    not swap a 404, so ``ui.js`` repeats the request without HTMX and
+    the browser shows that page.
     """
     if not is_htmx(request):
         page = get_instrument(db, company.id)
@@ -197,6 +203,8 @@ def _panel_response(request, db, company, panel, *, status_code=200):
             research_panel=panel,
             status_code=status_code,
         )
+    if CompanyRepository(db).get_by_id(company.id) is None:
+        return not_found(request)
     if panel is None:
         count = research_count(db, company.id)
         state_path = panel_state_path(company.id, closed=True)

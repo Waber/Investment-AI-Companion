@@ -1,8 +1,9 @@
 """Load the stored figures a score needs.
 
-The arithmetic lives in ``app.scoring``. This module only reads rows
-that are already in the database. It does not call a market-data
-provider and it does not fill a missing figure with zero.
+The arithmetic lives in ``app.scoring``. This module reads rows that
+are already in the database and, in ``compute_score``, hands them to
+``score_instrument``. It does not call a market-data provider and it
+does not fill a missing figure with zero.
 
 A synthetic instrument stays synthetic after a person edits one of
 its rows. The edit sets that row's source to ``manual``, so for a
@@ -15,6 +16,7 @@ whole is synthetic when the company or its fund-attribute row is.
 
 import math
 from dataclasses import dataclass
+from datetime import date
 
 from app.core.utc_datetime import as_utc
 from app.models.database_models import RECORD_SOURCE_DEMO, FinancialMetricsDB
@@ -23,7 +25,8 @@ from app.repositories.fund_attributes_repository import (
     FundAttributesRepository,
 )
 from app.repositories.price_bar_repository import PriceBarRepository
-from app.scoring import Figure, figure_names
+from app.repositories.score_weights_repository import ScoreWeightsRepository
+from app.scoring import Figure, ScoreResult, figure_names, score_instrument
 
 # When an annual row and another row end on the same instant, the
 # annual row is the one the score uses. A later period still wins.
@@ -81,6 +84,56 @@ def load_score_inputs(db, company, price_metrics=None):
         name: found.get(name, Figure(None, None, None)) for name in names
     }
     return ScoreInputs(figures=figures, is_synthetic=synthetic)
+
+
+@dataclass(frozen=True)
+class ComputedScore:
+    """One score and the weight set and day it was computed from.
+
+    ``result`` is what ``score_instrument`` returned. ``version`` is
+    the weight-set version that total used, and ``stored`` is False
+    when that version is the built-in equal set. ``on_date`` is the
+    day the caller asked for. ``is_synthetic`` follows the loaded
+    figures: the company, or its fund-attribute row.
+    """
+
+    result: ScoreResult
+    is_synthetic: bool
+    version: int
+    stored: bool
+    on_date: date
+
+
+def compute_score(db, company, on_date, *, price_metrics=None):
+    """Load the weights and the stored figures, then score them.
+
+    This is the shared call the JSON route and the ``/ui`` page both
+    make. ``on_date`` is that caller's score day. The route and the
+    page each have a ``utc_today`` that tests replace, and they pass
+    that day in, so this function does not read the clock.
+    ``price_metrics`` is the page's ``metrics_from_bars`` result when
+    the page already computed it for the price block. None reads the
+    bars here, which is what the JSON route does. A stock never reads
+    them: its figures come from stored ratios.
+
+    A weight row that is not a weight set raises
+    ``ScoreWeightsReadError``. The route answers 500. The page shows
+    the instrument without numbers. This function does not catch it.
+    """
+    weights, version, stored = ScoreWeightsRepository(db).load(
+        company.instrument_type
+    )
+    loaded = load_score_inputs(db, company, price_metrics=price_metrics)
+    result = score_instrument(
+        company.instrument_type, loaded.figures, weights, on_date
+    )
+    return ComputedScore(
+        result=result,
+        is_synthetic=loaded.is_synthetic,
+        version=version,
+        stored=stored,
+        on_date=on_date,
+    )
 
 
 def _period_rank(period_type):

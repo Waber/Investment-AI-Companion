@@ -190,8 +190,8 @@ _POLISH = {
         "Okno cen może mieć najwyżej {window_days} dni."
     ),
     "score.size_fx": (
-        "Wielkość jest oceniana tylko dla aktywów w EUR i USD, bez kursu "
-        "walut: 1 EUR liczy się jak 1 USD."
+        "Wielkość jest oceniana tylko dla aktywów w {currencies}, bez "
+        "kursu walut: 1 EUR liczy się jak 1 USD."
     ),
     "score.partial": (
         "Przy niepełnym pokryciu wynik opiera się na mniejszej liczbie "
@@ -522,8 +522,8 @@ _ENGLISH = {
         "date. The price window may be at most {window_days} days long."
     ),
     "score.size_fx": (
-        "Size is scored only for assets in EUR and USD, with no exchange "
-        "rate: 1 EUR counts as 1 USD."
+        "Size is scored only for assets in {currencies}, with no "
+        "exchange rate: 1 EUR counts as 1 USD."
     ),
     "score.partial": (
         "With partial coverage the total rests on fewer components and "
