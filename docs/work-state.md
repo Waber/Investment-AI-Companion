@@ -27,10 +27,18 @@
   back to `1y` fails six tests.
 - Parallel: pull request #163 (the score section, #35) is merged on
   master at `3014e40`. It is not part of this branch.
+- Review notes on this head: `return_3y` start is exactly
+  `2023-09-29`, and `docs/api-demo.md` says five years is enough for
+  an instrument with at least three years of history; a shorter
+  listing stays `insufficient_history`.
+- Tests on this head: SQLite 3.45.1, the CI command, 2655 passed,
+  258 deselected, coverage 97.21%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  258 passed, 2655 deselected. No live market data. The two #122
+  float tests pass on this SQLite (3.45.1).
 - Active agents: none. Blockers: none.
-- Next action: the two open review notes (pin `return_3y` start to
-  `2023-09-29`, and say in `docs/api-demo.md` that a shorter listing
-  stays `insufficient_history`), then GitHub Actions on this head,
+- Next action: GitHub Actions (SQLite and PostgreSQL) on this head,
   then Przemek's merge decision.
 
 ## Instrument score on /ui (#35, UI part): 2026-11-30, merged

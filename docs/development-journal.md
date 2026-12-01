@@ -1,5 +1,27 @@
 # Development Journal
 
+## 2026-12-01 - Rebase onto master and two review notes (Refs #154)
+
+- Scope: rebase pull request #162 (`feat/154-three-year-prices`) onto
+  master `3014e40`, and apply the two review notes. Przemek approved
+  the rebase and the force-push on 2026-12-01 at 09:41 CET.
+- Conflicts were only `docs/work-state.md` and
+  `docs/development-journal.md`. Both sides stayed. The score-section
+  entries stay above this branch's 2026-11-30 entry, which ends
+  earlier that afternoon. Pull request #163 is recorded as merged at
+  master `3014e40`. The #154 heading now says five years. The base,
+  the parallel line, and the active agents match that master.
+- Review notes: the refresh test requires `return_3y` start to be
+  `2023-09-29` (Friday, the last session on or before Saturday
+  2023-09-30, three years before the fake as-of date). `docs/api-demo.md`
+  says five years is enough for an instrument with at least three
+  years of history; a shorter listing stays `insufficient_history`.
+- Verification: SQLite 3.45.1, the CI command, 2655 passed, 258
+  deselected, coverage 97.21%. PostgreSQL 16.15, `REQUIRE_POSTGRES=1`,
+  258 passed, 2655 deselected. No live market data.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 09:42 to 09:55 CET on 2026-12-01.
+
 ## 2026-11-30 - Score section: code review round 3 (Refs #35)
 
 - Scope: code review round 3 on PR #163 at `d1d70fa`: 0 Critical,

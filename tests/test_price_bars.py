@@ -1650,7 +1650,7 @@ async def test_one_refresh_is_enough_for_every_price_metric(
     for name in ("return_1y", "return_3y", "volatility", "max_drawdown"):
         assert metrics[name]["reason"] is None, (name, metrics[name])
         assert metrics[name]["value"] is not None
-    assert metrics["return_3y"]["start"] <= "2023-09-30"
+    assert metrics["return_3y"]["start"] == "2023-09-29"
 
 
 @pytest.mark.asyncio
