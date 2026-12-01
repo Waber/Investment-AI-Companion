@@ -6,12 +6,14 @@
   Refs #164. Refs #163. No Alembic revision. No change to scoring
   rules, weights, normalization, or the JSON response shape. Models,
   the database schema, collectors, and AI adapters were not edited.
-- M1: `score_view.build` no longer reads price bars when the caller
-  omits them. The only production caller is `detail_page`, and it
-  always passes the metrics `get_instrument` already computed. The
-  research form reaches that page the same way. The test that called
-  `build` with only the company row is removed. A stock still ignores
-  price metrics, so its score still reads no bars.
+- M1: `score_view.build` stopped calling `price_metrics_for` itself.
+  Omitting the metrics for an ETF or an ETC still read the bars
+  inside `load_score_inputs`, and the page then had no price reason.
+  The only production caller is `detail_page`, and it always passes
+  the metrics `get_instrument` already computed. The research form
+  reaches that page the same way. The test that called `build` with
+  only the company row is removed. A stock still ignores price
+  metrics, so its score still reads no bars.
 - M2: both catalogs build the size sentence with `{currencies}`. The
   page fills it from `SIZE_CURRENCIES` (`EUR, USD` today). The clause
   "1 EUR counts as 1 USD" stays. That is the exchange-rate assumption,
