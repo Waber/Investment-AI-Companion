@@ -38,12 +38,20 @@ def test_size_sentence_fills_currencies_from_the_score_constant():
     from app.scoring import SIZE_CURRENCIES
 
     joined = ", ".join(SIZE_CURRENCIES)
+    base, quote = SIZE_CURRENCIES
     for language in ("pl", "en"):
         template = CATALOGS[language]["score.size_fx"]
         assert "{currencies}" in template
-        filled = template.format(currencies=joined)
+        assert "{base}" in template
+        assert "{quote}" in template
+        assert "1 EUR" not in template
+        assert "1 USD" not in template
+        filled = template.format(currencies=joined, base=base, quote=quote)
         assert joined in filled
-        assert "{currencies}" not in filled
+        assert f"1 {base}" in filled
+        assert f"1 {quote}" in filled
+        assert "{base}" not in filled
+        assert "{quote}" not in filled
 
 
 def test_missing_key_falls_back_to_polish_then_to_the_key():

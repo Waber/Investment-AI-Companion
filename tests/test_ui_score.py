@@ -415,7 +415,8 @@ async def test_demo_fund_with_partial_coverage(client):
     assert _cell(volatility, "value").endswith("%")
     assert "Zakres" in _cell(volatility, "as-of")
     assert _cell(_row(section, "component", "volatility"), "source") == "demo"
-    assert "1 EUR liczy się jak 1 USD" in section
+    base, quote = SIZE_CURRENCIES
+    assert f"1 {base} liczy się jak 1 {quote}" in section
     assert "92 dni" in section
     assert "366 dni" in section
     joined = ", ".join(SIZE_CURRENCIES)
@@ -429,7 +430,10 @@ async def test_demo_fund_with_partial_coverage(client):
     assert "{currencies}" not in section
     english = _section(await _page(client, company_id, _ENGLISH))
     assert english_size in english
+    assert f"1 {base} counts as 1 {quote}" in english
     assert "{currencies}" not in english
+    assert "{base}" not in english
+    assert "{quote}" not in english
 
 
 @pytest.mark.asyncio

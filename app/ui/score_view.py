@@ -143,6 +143,8 @@ class ScoreView:
     price_fresh_days: int = PRICE_FRESH_DAYS
     price_window_days: int = PRICE_WINDOW_MAX_DAYS
     size_currencies: str = ", ".join(SIZE_CURRENCIES)
+    size_base_currency: str = SIZE_CURRENCIES[0]
+    size_quote_currency: str = SIZE_CURRENCIES[1]
 
     @property
     def is_fund(self):
@@ -242,10 +244,6 @@ def build(db, company, *, price_metrics):
     if instrument_type not in _SCORED_TYPES:
         return None
     catalog_type = catalog_instrument_type(instrument_type)
-    # A stock is scored from ratios. Clearing the price metrics keeps
-    # a price-series reason off those rows.
-    if instrument_type == "STOCK":
-        price_metrics = None
     try:
         computed = compute_score(db, company, price_metrics=price_metrics)
     except ScoreWeightsReadError:
