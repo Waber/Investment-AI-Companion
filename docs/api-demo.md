@@ -91,6 +91,13 @@ that refresh into 400. A discarded earlier copy is not validated, so
 a bad currency on that copy does not reject the batch when the last
 copy is valid.
 
+`aum` on a fund-attribute row is a money amount. The JSON value is a
+decimal string with 8 digits after the decimal point, the same
+contract as a price (`1250000000.00000000`, not a JSON number). A
+JSON number or a numeric string is accepted on input and stored at
+that scale. `0.1` comes back as `0.10000000`. The largest accepted
+amount is `1000000000000000` (`1e15`).
+
 Fund attributes for one instrument are
 `/api/v1/instruments/{id}/fund-attributes`, with no trailing slash.
 `GET` returns the row, or JSON `null` when the instrument exists and

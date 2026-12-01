@@ -10,6 +10,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 import pytest
+from sqlalchemy import text
 
 from app.models.database_models import FundAttributesDB, PriceBarDB
 from app.models.price_bar import PriceBarCreate
@@ -100,9 +101,19 @@ async def test_ter_above_one_is_rejected_and_a_stored_monster_does_not_500(
 
     session = client.app.state.testing_session_local()
     try:
-        row = session.get(FundAttributesDB, accepted.json()["id"])
-        row.ter = 1e308
-        row.aum = 1e308
+        # Raw SQL, not the ORM. The column refuses this amount on the
+        # way in. A cell already stored that way is missing data.
+        session.execute(
+            text(
+                "UPDATE fund_attributes SET ter = :ter, aum = :aum "
+                "WHERE id = :id"
+            ),
+            {
+                "ter": 1e308,
+                "aum": "1e+308",
+                "id": accepted.json()["id"],
+            },
+        )
         session.commit()
     finally:
         session.close()
@@ -111,6 +122,7 @@ async def test_ter_above_one_is_rejected_and_a_stored_monster_does_not_500(
     assert "brak danych" in page.text
     detail = await client.get(f"/api/v1/instruments/{company_id}")
     assert detail.status_code == 200
+    assert detail.json()["fund_attributes"]["aum"] is None
 
 
 def test_format_number_treats_an_overflowing_int_as_missing():

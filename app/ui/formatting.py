@@ -56,7 +56,15 @@ def format_number(value, language):
     None so the template can show the "no data" string instead of 0.
     Polish uses a non-breaking space between thousands and a comma as
     the decimal mark. English uses a comma and a dot.
+
+    A ``Decimal`` (an AUM) is grouped the same way and is never turned
+    into a float. Trailing zeros past the significant fraction are
+    dropped, and at most four decimal places are shown.
     """
+    if isinstance(value, Decimal):
+        if not value.is_finite():
+            return None
+        return _format_grouped(value, language, from_decimal=True)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     try:
@@ -67,15 +75,30 @@ def format_number(value, language):
         return None
     if not math.isfinite(number):
         return None
+    return _format_grouped(number, language, from_decimal=False)
+
+
+def _format_grouped(number, language, *, from_decimal):
+    """Group ``number``. A decimal stays a decimal; a float stays a float."""
     separators = _NUMBER_SEPARATORS.get(language, _NUMBER_SEPARATORS["pl"])
     thousands, decimal_mark = separators
     sign = "-" if number < 0 else ""
-    rounded = round(abs(number), 4)
-    if float(rounded).is_integer():
-        whole = str(int(rounded))
-        fraction = ""
+    if from_decimal:
+        rounded = abs(number).quantize(
+            Decimal("0.0001"), rounding=ROUND_HALF_EVEN
+        )
+        text = format(rounded, "f")
+        whole, _, fraction = text.partition(".")
+        fraction = fraction.rstrip("0")
+        if not fraction and whole in {"", "0"}:
+            return "0"
     else:
-        whole, fraction = f"{rounded:.4f}".rstrip("0").split(".")
+        rounded = round(abs(number), 4)
+        if float(rounded).is_integer():
+            whole = str(int(rounded))
+            fraction = ""
+        else:
+            whole, fraction = f"{rounded:.4f}".rstrip("0").split(".")
     groups = []
     digits = whole
     while digits:

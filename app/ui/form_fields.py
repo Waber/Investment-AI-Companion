@@ -202,9 +202,17 @@ def _input_amount(value):
 
     ``_input_number`` keeps 12 significant digits. Saving the edit
     form posts the field back, so a longer amount would be rewritten.
-    ``str`` on a float is the shortest text that reads back to the
-    same float.
+    A stored ``Decimal`` drops trailing zeros (``1000.00000000`` is
+    ``1000``) and does not go through ``float``. ``str`` on a float
+    is the shortest text that reads back to the same float.
     """
+    if isinstance(value, Decimal):
+        if not value.is_finite():
+            return ""
+        text = format(value, "f")
+        if "." in text:
+            text = text.rstrip("0").rstrip(".")
+        return text or "0"
     if isinstance(value, float) and math.isfinite(value):
         text = format(Decimal(str(value)), "f")
         if "." in text:
