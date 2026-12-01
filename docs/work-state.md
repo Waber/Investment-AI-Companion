@@ -1,5 +1,38 @@
 # Current Work State
 
+## Score review notes after #165 (Refs #164): 2026-12-01, in review
+
+- Branch `cursor/score-cr-followups-164-48f7`, from master `86b64d4`.
+  That tip had not moved. Pull request #165 is merged there. Refs
+  #164. #164 stays open until this pull request merges. No Alembic
+  revision. The agent does not merge.
+- Completed:
+  - M1: `score_view.build` requires `price_metrics` as a keyword-only
+    argument, so a fund page cannot omit it and lose the price
+    reasons or read the bars twice. The JSON route still passes None,
+    and `_fund_figures` still reads the bars in that case. The #165
+    journal line that said the opposite is corrected.
+  - M2: one `utc_today`, inside `compute_score`. `on_date` None means
+    that day. The page and the JSON route no longer keep their own
+    clocks. Direct tests pass `on_date`. HTTP tests replace the one
+    function.
+  - M3: the research-panel docstring names `data-plain-fallback` as
+    the only HTMX repeat.
+  - Nits: the dead stock `price_metrics = None` reset is gone. The
+    size sentence's "1 X counts as 1 Y" comes from `SIZE_CURRENCIES`.
+    A field-by-field test matches `compute_score` to the JSON score.
+- Not done: #142, #152, and #155. Scoring rules and the JSON shape
+  are unchanged.
+- Tests: no `.env`. SQLite 3.45.1, the CI command: 2658 passed, 258
+  deselected, coverage 97.22%. PostgreSQL 16.15, `REQUIRE_POSTGRES=1`,
+  DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  258 passed, 2658 deselected. black, isort, and flake8 passed on the
+  changed Python files. No live market-data calls.
+- Active agents: none on this branch. Blockers: none.
+- Next action: GitHub Actions (SQLite and PostgreSQL) on this head,
+  then review. Do not merge.
+
 ## Score UI follow-ups from #163 (Refs #164): 2026-12-01, in review
 
 - Branch `cursor/score-ui-followups-164-48f7`, from master `d328773`.
