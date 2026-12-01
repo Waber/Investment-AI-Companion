@@ -150,19 +150,27 @@
   text, and the detail page and the score section format the
   `Decimal` without passing it through `float`.
 - Migration `0012`: upgrade rewrites each stored float and keeps
-  null. A non-finite value, or one that does not fit after rounding
-  to 8 places, stops the upgrade before any row changes. Downgrade
-  returns the column to FLOAT. SQLite uses batch mode. The
-  non-negative check is recreated on PostgreSQL so it is not left
-  as a float comparison. The `demo` source label is unchanged.
+  null. The conversion uses the shortest exact text of the float
+  (`extra_float_digits = 3` and `aum::text::numeric` on PostgreSQL;
+  Python `repr` on SQLite). `9999999999999998` stays that integer.
+  `float8::numeric` and SQLite `CAST AS TEXT` turn it into `1e16`.
+  A non-finite value, or one that does not fit `Numeric(24, 8)`,
+  stops the upgrade before any row changes and leaves the version
+  at `0011`. Downgrade returns the column to FLOAT. SQLite uses
+  batch mode. The non-negative check is recreated on PostgreSQL so
+  it is not left as a float comparison. On SQLite that check
+  compares the text with the number 0. Ordering the text column is
+  lexical, and no query orders AUM. The `demo` source label is
+  unchanged. NaN and infinity from the repository say `aum must be
+  finite`.
 - A cell that is not a decimal (for example text `1e+308` planted
   outside the write path) is missing data. The page and the JSON
   read stay 200.
-- Tests: SQLite 3.45.1, the CI command, 2658 passed, 260
-  deselected, coverage 96.64%. PostgreSQL 16.15,
+- Tests: SQLite 3.45.1, the CI command, 2662 passed, 262
+  deselected, coverage 96.68%. PostgreSQL 16.15,
   `REQUIRE_POSTGRES=1`, DSN
   `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
-  260 passed, 2658 deselected. No live market data.
+  262 passed, 2662 deselected. No live market data.
 - Active agents: none. Blockers: none.
 - Next action: GitHub Actions (SQLite and PostgreSQL) on this head.
   Then QA, and Security in parallel because this is a write path
