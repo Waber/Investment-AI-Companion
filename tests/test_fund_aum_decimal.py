@@ -10,8 +10,16 @@ the same round trip in
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.orm import sessionmaker
 
+from app.core.database import Base, create_db_engine
+from app.models.company import CompanyCreate
 from app.models.fund_attributes import AUM_MAX
+from app.repositories.company_repository import CompanyRepository
+from app.repositories.fund_attributes_repository import (
+    FundAttributesRepository,
+)
 
 # 16 digits before the point and 8 after. Numeric(20, 8) stops at
 # 1e12, below the AUM cap of 1e15.
@@ -77,3 +85,57 @@ async def test_api_returns_an_aum_a_float_cannot_hold(client):
     cap = await client.put(url, json=_body(aum="1000000000000000"))
     assert cap.status_code == 200, cap.text
     assert cap.json()["aum"] == _CAP_JSON
+
+
+@pytest.mark.asyncio
+async def test_sqlite_stores_the_eight_place_text(client):
+    """The cell is the 8-place string, not a shortened ``normalize()``.
+
+    The ORM reads the text back as a ``Decimal``, so this check uses
+    SQL and sees the bytes SQLite stored.
+    """
+    company_id = await _fund(client)
+    url = f"/api/v1/instruments/{company_id}/fund-attributes"
+    created = await client.post(url, json=_body(aum="0.1"))
+    assert created.status_code == 201, created.text
+    session = client.app.state.testing_session_local()
+    try:
+        stored = session.execute(
+            text("SELECT aum FROM fund_attributes WHERE company_id = :id"),
+            {"id": company_id},
+        ).scalar()
+    finally:
+        session.close()
+    assert stored == "0.10000000"
+    assert type(stored) is str
+
+
+def test_non_finite_aum_is_not_reported_as_negative():
+    """NaN and infinity are not negative amounts."""
+    engine = create_db_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(bind=engine)
+    session = sessionmaker(bind=engine, autoflush=False, autocommit=False)()
+    try:
+        fund = CompanyRepository(session).create(
+            CompanyCreate(
+                name="Fund",
+                ticker="FIN",
+                instrument_type="ETF",
+                currency="EUR",
+            )
+        )
+        repo = FundAttributesRepository(session)
+        payload = {
+            "aum_currency": "EUR",
+            "aum_as_of": "2026-09-30",
+            "as_of": "2026-09-30",
+        }
+        for bad in (float("nan"), float("inf"), float("-inf"), Decimal("NaN")):
+            with pytest.raises(
+                ValueError, match="aum must be finite"
+            ) as error:
+                repo.create(fund.id, {**payload, "aum": bad})
+            assert "negative" not in str(error.value)
+    finally:
+        session.close()
+        engine.dispose()

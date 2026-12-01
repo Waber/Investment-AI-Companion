@@ -166,3 +166,123 @@ def test_0012_keeps_existing_aum_values_and_downgrade_restores_float(
     finally:
         connection.close()
         engine.dispose()
+
+
+# Exact in float64, and still inside Numeric(24, 8). A cast through
+# SQLite's own text (``1.0e+16``) would reject them.
+_SHORT_REPR = (
+    (9999999999999998, "9999999999999998.00000000"),
+    (9999999999999996, "9999999999999996.00000000"),
+    (10.25, "10.25000000"),
+    (0.1, "0.10000000"),
+)
+
+
+def _companies(connection, rows):
+    for company_id, ticker in rows:
+        connection.execute(
+            text(
+                "INSERT INTO companies (id, name, ticker, instrument_type) "
+                "VALUES (:id, 'Fund', :ticker, 'ETF')"
+            ),
+            {"id": company_id, "ticker": ticker},
+        )
+
+
+def test_0012_keeps_a_float_whose_short_repr_fits(tmp_path):
+    """``9999999999999998`` is exact in float64 and below ``1e16``.
+
+    SQLite's ``CAST(aum AS TEXT)`` prints ``1.0e+16``, which does not
+    fit. The upgrade must store the short repr, eight places after
+    the point. Ordinary fractions use that same path.
+    """
+    engine = create_db_engine(f"sqlite:///{tmp_path / 'wide.db'}")
+    with engine.begin() as connection:
+        connection.execute(text(LEGACY_COMPANIES))
+        connection.execute(text(LEGACY_METRICS))
+    connection = engine.connect()
+    try:
+        upgrade_to(connection, "0011")
+        connection.commit()
+        _companies(
+            connection,
+            [(index, f"W{index}") for index in range(1, len(_SHORT_REPR) + 1)],
+        )
+        for index, (raw, _expected) in enumerate(_SHORT_REPR, start=1):
+            connection.execute(
+                text(
+                    "INSERT INTO fund_attributes (company_id, aum) "
+                    "VALUES (:id, :aum)"
+                ),
+                {"id": index, "aum": raw},
+            )
+        connection.commit()
+        upgrade_to(connection, "0012")
+        connection.commit()
+        assert _version(connection) == "0012"
+        for index, (_raw, expected) in enumerate(_SHORT_REPR, start=1):
+            stored = connection.execute(
+                text("SELECT aum FROM fund_attributes WHERE company_id = :id"),
+                {"id": index},
+            ).scalar()
+            assert stored == expected
+    finally:
+        connection.close()
+        engine.dispose()
+
+
+def test_non_finite_and_overflow_legacy_aum_abort_sqlite(tmp_path):
+    """NaN, infinity, and a value outside Numeric(24, 8) stop 0012.
+
+    The version stays ``0011`` and the float cells are unchanged.
+    A fitting row is not named. Deleting the preflight would store
+    the overflow as text and this test would not see
+    ``OversizedAumError``.
+    """
+    engine = create_db_engine(f"sqlite:///{tmp_path / 'bad.db'}")
+    with engine.begin() as connection:
+        connection.execute(text(LEGACY_COMPANIES))
+        connection.execute(text(LEGACY_METRICS))
+    with engine.connect() as connection:
+        upgrade_to(connection, "0011")
+        connection.commit()
+        _companies(
+            connection, [(1, "GOOD"), (2, "NAN"), (3, "INF"), (4, "BIG")]
+        )
+        connection.execute(
+            text(
+                "INSERT INTO fund_attributes (id, company_id, aum) VALUES "
+                "(1, 1, 10.5), (2, 2, 'NaN'), (3, 3, 1e999), (4, 4, 1e20)"
+            )
+        )
+        connection.commit()
+        before = connection.execute(
+            text("SELECT id, aum FROM fund_attributes ORDER BY id")
+        ).all()
+
+    with pytest.raises(RuntimeError) as error:
+        with engine.connect() as connection:
+            upgrade_to(connection, "0012")
+
+    assert type(error.value).__name__ == "OversizedAumError"
+    assert str(error.value) == (
+        "fund_attributes ids 2, 3, 4 have an AUM outside "
+        "Numeric(24, 8) or an AUM that is not finite. "
+        "This upgrade did not change those rows."
+    )
+    with engine.connect() as connection:
+        assert _version(connection) == "0011"
+        kind = str(
+            {
+                column["name"]: column["type"]
+                for column in inspect(connection).get_columns(
+                    "fund_attributes"
+                )
+            }["aum"]
+        ).upper()
+        assert "FLOAT" in kind
+        after = connection.execute(
+            text("SELECT id, aum FROM fund_attributes ORDER BY id")
+        ).all()
+        assert after == before
+    engine.dispose()
