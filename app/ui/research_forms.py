@@ -188,8 +188,10 @@ def _panel_response(request, db, company, panel, *, status_code=200):
 
     Either answer is the instrument 404 when the company row is gone.
     Another tab can delete it after this route loaded it. HTMX does
-    not swap a 404, so ``ui.js`` repeats the request without HTMX and
-    the browser shows that page.
+    not swap a 404. ``ui.js`` repeats the request without HTMX only
+    for an element that carries ``data-plain-fallback`` and is still
+    in the page. The note add and the new-thesis post are not marked,
+    so a 404 there is not sent again.
     """
     if not is_htmx(request):
         page = get_instrument(db, company.id)
