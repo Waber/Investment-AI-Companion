@@ -81,7 +81,7 @@
   <ul class="score-assumptions">
     {% if score.is_fund %}
     <li>{{ t['score.freshness_fund'].format(fund_days=score.fund_fresh_days, price_days=score.price_fresh_days, window_days=score.price_window_days) }}</li>
-    <li>{{ t['score.size_fx'] }}</li>
+    <li>{{ t['score.size_fx'].format(currencies=score.size_currencies) }}</li>
     {% else %}
     <li>{{ t['score.freshness_stock'].format(days=score.statement_fresh_days) }}</li>
     {% endif %}

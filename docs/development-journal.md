@@ -1,5 +1,47 @@
 # Development Journal
 
+## 2026-12-01 - Score UI follow-ups from the #163 review (Refs #164)
+
+- Scope: one branch from master `d328773`. That tip had not moved.
+  Refs #164. Refs #163. No Alembic revision. No change to scoring
+  rules, weights, normalization, or the JSON response shape. Models,
+  the database schema, collectors, and AI adapters were not edited.
+- M1: `score_view.build` no longer reads price bars when the caller
+  omits them. The only production caller is `detail_page`, and it
+  always passes the metrics `get_instrument` already computed. The
+  research form reaches that page the same way. The test that called
+  `build` with only the company row is removed. A stock still ignores
+  price metrics, so its score still reads no bars.
+- M2: both catalogs build the size sentence with `{currencies}`. The
+  page fills it from `SIZE_CURRENCIES` (`EUR, USD` today). The clause
+  "1 EUR counts as 1 USD" stays. That is the exchange-rate assumption,
+  not the list of currencies the scale accepts.
+- M3: `compute_score` in `app/instrument_score.py` loads the weight
+  set and the stored figures, then calls `score_instrument`. The JSON
+  route and the `/ui` page both call it. The route still answers 500
+  when the weights cannot be read. The page still shows the rest of
+  the instrument. The caller passes the score day, so the existing
+  `utc_today` patches still decide freshness. A test checks the
+  hand-worked stock total `56.25`.
+- QA Low, included: an HTMX request for the research panel returned
+  200 when the company was deleted during the request. The plain page
+  already answered 404. HTMX now does too, before it renders the
+  panel. A 404 is not swapped, so `ui.js` repeats the request without
+  HTMX and the browser shows the instrument 404. The new test failed
+  with status 200 before this check.
+- Not in this change: #142 (AUM as Decimal), #152 (metrics form
+  rounding), and #155 (metrics `source` on the JSON response). No
+  open pull request for those was on master, and this branch does not
+  edit their files.
+- Verification: no `.env`. SQLite 3.45.1, the CI command, 2657 passed,
+  258 deselected, coverage 97.22%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  258 passed, 2657 deselected. No live market data. black, isort, and
+  flake8 clean on the changed Python files.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 16:16 to 16:30 CET on 2026-12-01.
+
 ## 2026-12-01 - Rebase onto master and two review notes (Refs #154)
 
 - Scope: rebase pull request #162 (`feat/154-three-year-prices`) onto

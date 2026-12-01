@@ -894,6 +894,30 @@ async def test_unreadable_weights_make_the_score_a_fixed_500(client):
     assert "{" not in response.json()["detail"]
 
 
+def test_compute_score_returns_the_hand_worked_total(client):
+    """The shared helper is what the route and the page both call.
+
+    The total, the version, and the day are the same numbers the JSON
+    body reports for this stock. The helper does not read the clock:
+    the day is the one the caller passes.
+    """
+    from app.instrument_score import compute_score
+
+    session = _session(client)
+    try:
+        company = _hand_stock(session, "HELPER")
+        computed = compute_score(session, company, ON)
+    finally:
+        session.close()
+
+    assert computed.result.status == "scored"
+    assert computed.result.total == Decimal("56.25")
+    assert computed.version == 1
+    assert computed.stored is False
+    assert computed.on_date == ON
+    assert computed.is_synthetic is False
+
+
 def test_a_stored_type_outside_the_three_is_422():
     from types import SimpleNamespace
 

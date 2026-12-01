@@ -29,6 +29,7 @@ from app.repositories.fund_attributes_repository import (
     FundAttributesRepository,
 )
 from app.repositories.price_bar_repository import PriceBarRepository
+from app.scoring import SIZE_CURRENCIES
 from app.ui import score_view
 from tests.test_instrument_score import ON, STATEMENT_FRESH, STATEMENT_STALE
 from tests.ui_html import plain
@@ -418,6 +419,18 @@ async def test_demo_fund_with_partial_coverage(client):
     assert "1 EUR liczy się jak 1 USD" in section
     assert "92 dni" in section
     assert "366 dni" in section
+    joined = ", ".join(SIZE_CURRENCIES)
+    polish_size = (
+        f"Wielkość jest oceniana tylko dla aktywów w {joined}, bez kursu"
+    )
+    english_size = (
+        f"Size is scored only for assets in {joined}, with no exchange"
+    )
+    assert polish_size in section
+    assert "{currencies}" not in section
+    english = _section(await _page(client, company_id, _ENGLISH))
+    assert english_size in english
+    assert "{currencies}" not in english
 
 
 @pytest.mark.asyncio
@@ -859,28 +872,6 @@ async def test_mixed_sources_point_at_the_figure_rows(
         )
 
 
-def test_build_without_price_metrics_reads_them_itself(client):
-    """A caller with only the row (the research form) gets the reasons."""
-    short_id = _priced_fund(
-        client,
-        "ALONE",
-        _weekly(ON - timedelta(days=60), ON - timedelta(days=1)),
-    )
-    session = _session(client)
-    try:
-        company = CompanyRepository(session).get_by_id(short_id)
-        view = score_view.build(session, company)
-    finally:
-        session.close()
-
-    inputs = {
-        item.name: item for part in view.components for item in part.inputs
-    }
-    assert inputs["volatility"].reason == "insufficient_history"
-    assert inputs["max_drawdown"].reason == "insufficient_history"
-    assert inputs["ter"].reason is None
-
-
 @pytest.mark.asyncio
 async def test_research_page_shows_the_same_score(client):
     """The research form page renders the detail page without its row."""
@@ -1054,3 +1045,37 @@ async def test_plain_research_page_is_404_when_the_company_goes(
     response = await client.get(f"/ui/companies/{stock_id}/research")
 
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_htmx_research_panel_is_404_when_the_company_goes(
+    client, monkeypatch
+):
+    """HTMX gets the instrument 404 when the row is already gone.
+
+    The plain page checks ``get_instrument`` and answers 404. An HTMX
+    request used to render the panel with status 200.
+    """
+    from app.ui import research_forms
+
+    stock_id = _hand_stock(client)
+    original = research_forms.build_panel
+
+    def delete_first(db, company_id, *args, **kwargs):
+        panel = original(db, company_id, *args, **kwargs)
+        other = _session(client)
+        try:
+            CompanyRepository(other).delete(company_id)
+        finally:
+            other.close()
+        return panel
+
+    monkeypatch.setattr(research_forms, "build_panel", delete_first)
+
+    response = await client.get(
+        f"/ui/companies/{stock_id}/research",
+        headers={"hx-request": "true"},
+    )
+
+    assert response.status_code == 404
+    assert "Nie znaleziono instrumentu" in response.text

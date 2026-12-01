@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.api.research import ItemId
 from app.core.database import get_db
-from app.instrument_score import load_score_inputs
+from app.instrument_score import compute_score
 from app.models.database_models import CompanyDB
 from app.repositories.score_weights_repository import (
     ScoreWeightsReadError,
@@ -31,7 +31,6 @@ from app.scoring import (
     component_names,
     default_weights,
     parse_weights,
-    score_instrument,
 )
 
 router = APIRouter(tags=["scores"])
@@ -274,19 +273,16 @@ def get_instrument_score(instrument_id: ItemId, db: Session = Depends(get_db)):
         raise HTTPException(status_code=422, detail=_UNKNOWN_TYPE)
     on_date = utc_today()
     try:
-        weights, version, _stored = ScoreWeightsRepository(db).load(
-            company.instrument_type
-        )
+        computed = compute_score(db, company, on_date)
     except ScoreWeightsReadError:
         raise HTTPException(status_code=500, detail=_UNREADABLE) from None
-    loaded = load_score_inputs(db, company)
-    result = score_instrument(
-        company.instrument_type,
-        loaded.figures,
-        weights,
-        on_date,
+    return _score_body(
+        company,
+        computed.result,
+        computed.is_synthetic,
+        computed.version,
+        computed.on_date,
     )
-    return _score_body(company, result, loaded.is_synthetic, version, on_date)
 
 
 @router.get(

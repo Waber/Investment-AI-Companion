@@ -10,8 +10,10 @@ A total of `null` with status `no_score` means there was nothing
 usable to add up. That is not a score of zero. A real zero is status
 `scored` and total `"0.00"`.
 
-The code is `app/scoring.py`. It does not open the database. The
-route loads the rows and then calls `score_instrument`.
+The arithmetic is `app/scoring.py`. It does not open the database.
+`compute_score` in `app/instrument_score.py` loads the weight set and
+the stored figures, then calls `score_instrument`. The JSON route and
+the `/ui` page both call `compute_score`.
 
 ## What goes in
 
