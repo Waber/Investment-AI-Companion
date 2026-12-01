@@ -564,6 +564,27 @@
 ## 2026-12-03 - Percent-encoded notice (Refs #172)
 
 - Test-only follow-up of `5d95032`: the unknown-notice test parses the PL and EN language-switch `next` values on the full page and the HTMX fragment, requires no `notice` param, rejects `%3Cscript%3E`, and keeps the other query params.
+## 2026-12-01 - Legacy AUM floats that still fit (Refs #142)
+
+- Scope: QA on pull request #167 at `a5b65e0`. A float that fits
+  `Numeric(24, 8)` was rejected. `9999999999999998` is exact in
+  float64. PostgreSQL `float8::numeric` and SQLite `CAST AS TEXT`
+  both turn it into `1e16`.
+- Change: PostgreSQL sets `extra_float_digits` to 3 and rounds
+  `aum::text::numeric`. SQLite reads the float in Python and
+  quantizes `repr`. The same preflight still stops NaN, infinity,
+  and a value outside `Numeric(24, 8)`, and those tests name
+  `OversizedAumError` with the version left at `0011`. The SQLite
+  docstring now says ordering AUM text is lexical. A new write's
+  raw SQLite cell is the 8-place text. NaN and infinity from the
+  repository say `aum must be finite`.
+- Verification: SQLite 3.45.1, the CI command, 2662 passed, 262
+  deselected, coverage 96.68%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, 262 passed, 2662 deselected. The wide-float
+  test and the finite-message test failed first.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 17:00 to 17:10 CET on 2026-12-01.
+
 ## 2026-12-01 - Fund AUM stored as Decimal (Refs #142)
 
 - Scope: a fund's assets under management were a float. They are now

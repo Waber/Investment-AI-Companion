@@ -340,7 +340,7 @@ def _aum_amount(value):
             number = Decimal(value)
         elif isinstance(value, float):
             if not math.isfinite(value):
-                raise ValueError("aum must not be negative")
+                raise ValueError("aum must be finite")
             number = Decimal(str(value))
         elif isinstance(value, str):
             number = Decimal(value)
@@ -348,7 +348,9 @@ def _aum_amount(value):
             raise ValueError("aum must be a number")
     except InvalidOperation as exc:
         raise ValueError("aum must be a number") from exc
-    if not number.is_finite() or number < 0:
+    if not number.is_finite():
+        raise ValueError("aum must be finite")
+    if number < 0:
         raise ValueError("aum must not be negative")
     if number == 0:
         number = Decimal(0)
