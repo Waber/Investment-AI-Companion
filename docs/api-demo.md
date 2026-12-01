@@ -79,10 +79,11 @@ float cannot hold every 8-place price.
 
 `POST /api/v1/instruments/{id}/prices/refresh` upserts the collector's
 bars. It asks for five years of daily bars, so one refresh is enough
-for the three-year return and the one-year volatility and drawdown
-(#154): each anchor is the last close on or before its target date, and
-a window of exactly three years starts just after it. With Yahoo a first
-refresh stores about 1,260 bars per instrument. `bar_count` is the number of stored keys (the session date and
+for an instrument with at least three years of history; shorter
+listings stay `insufficient_history` (#154). Each anchor is the last
+close on or before its target date, and a window of exactly three
+years starts just after it. With Yahoo a first refresh stores about
+1,260 bars per instrument. `bar_count` is the number of stored keys (the session date and
 the source), not the number of bars the collector returned. Two bars
 in one refresh with the same date and source count once: the later
 bar is stored and the response is 200. Prices that differ do not turn
