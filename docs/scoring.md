@@ -13,7 +13,9 @@ usable to add up. That is not a score of zero. A real zero is status
 The arithmetic is `app/scoring.py`. It does not open the database.
 `compute_score` in `app/instrument_score.py` loads the weight set and
 the stored figures, then calls `score_instrument`. The JSON route and
-the `/ui` page both call `compute_score`.
+the `/ui` page both call `compute_score`. An omitted `on_date` is
+today's UTC date, from `utc_today` in that same module. A test that
+scores one company passes the day in.
 
 ## What goes in
 

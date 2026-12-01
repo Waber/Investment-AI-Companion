@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-import app.api.scores as scores_api
+import app.instrument_score as instrument_score
 from app.models.company import CompanyCreate
 from app.models.database_models import (
     RECORD_SOURCE_DEMO,
@@ -60,8 +60,7 @@ _TRAFFIC_LIGHT = re.compile(
 
 @pytest.fixture(autouse=True)
 def _frozen_score_date(monkeypatch):
-    monkeypatch.setattr(score_view, "utc_today", lambda: ON)
-    monkeypatch.setattr(scores_api, "utc_today", lambda: ON)
+    monkeypatch.setattr(instrument_score, "utc_today", lambda: ON)
 
 
 def _session(client):
