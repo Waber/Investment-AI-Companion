@@ -27,6 +27,7 @@ from app.ui.forms import router as ui_forms_router
 from app.ui.origin import OriginRejected, forbidden_page
 from app.ui.research_forms import router as ui_research_router
 from app.ui.router import router as ui_router
+from app.ui.yahoo_import import router as ui_yahoo_router
 
 # HTMX and CSS live in the repository. The pages link to this directory
 # with root-relative paths, so the browser does not fetch a CDN.
@@ -163,6 +164,9 @@ def create_app(init_database_on_startup: bool = True) -> FastAPI:
     application.include_router(notes_router, prefix=settings.API_V1_STR)
     application.include_router(theses_router, prefix=settings.API_V1_STR)
     application.include_router(ui_router)
+    # Before the forms router: POST /ui/watchlist/{company_id} would
+    # otherwise treat "refresh" as a company id.
+    application.include_router(ui_yahoo_router)
     application.include_router(ui_forms_router)
     application.include_router(ui_research_router)
     application.mount(

@@ -342,6 +342,60 @@ _POLISH = {
     "error.forbidden_body": (
         "Zmiana danych jest możliwa tylko z tej samej strony."
     ),
+    "yahoo.import_link": "Pobierz z Yahoo",
+    "yahoo.import_title": "Pobierz instrument z Yahoo",
+    "yahoo.import_submit": "Pobierz",
+    "yahoo.refresh": "Odśwież dane z Yahoo",
+    "yahoo.refresh_prices": "Odśwież notowania",
+    "yahoo.terms": (
+        "Dane Yahoo Finance, pobierane przez yfinance, są przeznaczone "
+        "wyłącznie do użytku osobistego. Ta aplikacja ich nie "
+        "rozpowszechnia ani nie publikuje."
+    ),
+    "yahoo.hint_type": (
+        "ETC może zostać zapisany jako akcja, bo Yahoo oznacza go jako "
+        "EQUITY. Typ można potem zmienić na formularzu edycji."
+    ),
+    "yahoo.hint_aum": (
+        "Aktywa w zarządzaniu wpisuje się ręcznie, gdy Yahoo nie podaje "
+        "datowanej wartości. Brakująca liczba zostaje pusta, a nie zerem."
+    ),
+    "yahoo.imported": "Instrument został zapisany.",
+    "yahoo.refreshed": "Dane instrumentu zostały odświeżone.",
+    "yahoo.no_data": "Dostawca nie ma danych dla tego tickera.",
+    "yahoo.no_prices": "Dostawca nie ma notowań dla tego instrumentu.",
+    "yahoo.no_metrics": (
+        "Dostawca nie ma wskaźników TTM dla tej spółki. "
+        "Brakujące wartości nie zostały zapisane jako zero."
+    ),
+    "yahoo.metrics_kept": (
+        "Ręczny, demonstracyjny lub przykładowy wiersz wskaźników "
+        "pozostał bez zmian."
+    ),
+    "yahoo.fund_kept": (
+        "Ręczny, demonstracyjny lub przykładowy wiersz atrybutów "
+        "funduszu pozostał bez zmian."
+    ),
+    "yahoo.fund_unavailable": (
+        "Dostawca nie podał atrybutów funduszu. Można je wpisać ręcznie."
+    ),
+    "yahoo.fund_provider": (
+        "Atrybutów funduszu nie udało się odświeżyć. "
+        "Zapisany wiersz pozostał bez zmian."
+    ),
+    "yahoo.provider_error": (
+        "Nie udało się pobrać danych od dostawcy. Spróbuj później."
+    ),
+    "yahoo.rate_limit": (
+        "Dostawca ograniczył liczbę zapytań. Spróbuj później."
+    ),
+    "yahoo.timeout": (
+        "Zapytanie do dostawcy trwało zbyt długo. Spróbuj później."
+    ),
+    "yahoo.prices_refreshed": ("Notowania na watchliście zostały odświeżone."),
+    "yahoo.watchlist_empty": (
+        "Watchlista jest pusta, więc nie ma czego odświeżyć."
+    ),
 }
 
 _ENGLISH = {
@@ -671,6 +725,59 @@ _ENGLISH = {
     "error.method_body": "This page does not accept this method.",
     "error.forbidden_title": "Request rejected",
     "error.forbidden_body": "Changes are only accepted from this site.",
+    "yahoo.import_link": "Import from Yahoo",
+    "yahoo.import_title": "Import an instrument from Yahoo",
+    "yahoo.import_submit": "Import",
+    "yahoo.refresh": "Refresh data from Yahoo",
+    "yahoo.refresh_prices": "Refresh prices",
+    "yahoo.terms": (
+        "Yahoo Finance data, fetched through yfinance, is for personal "
+        "use only. This application does not redistribute or publish it."
+    ),
+    "yahoo.hint_type": (
+        "An ETC may be stored as a stock, because Yahoo labels it "
+        "EQUITY. You can change the type on the edit form."
+    ),
+    "yahoo.hint_aum": (
+        "Assets under management are entered by hand when Yahoo has "
+        "no dated value. A missing number stays empty, and is not "
+        "stored as zero."
+    ),
+    "yahoo.imported": "The instrument was saved.",
+    "yahoo.refreshed": "The instrument data was refreshed.",
+    "yahoo.no_data": "The data provider has no data for this ticker.",
+    "yahoo.no_prices": "The data provider has no prices for this instrument.",
+    "yahoo.no_metrics": (
+        "The data provider has no TTM metrics for this stock. "
+        "Missing values were not stored as zero."
+    ),
+    "yahoo.metrics_kept": (
+        "A manual, demo, or fixture metrics row was left unchanged."
+    ),
+    "yahoo.fund_kept": (
+        "A manual, demo, or fixture fund-attribute row was left " "unchanged."
+    ),
+    "yahoo.fund_unavailable": (
+        "The data provider did not return fund attributes. "
+        "You can enter them by hand."
+    ),
+    "yahoo.fund_provider": (
+        "Fund attributes could not be refreshed. "
+        "The stored row was left unchanged."
+    ),
+    "yahoo.provider_error": (
+        "The data provider could not be reached. Try again later."
+    ),
+    "yahoo.rate_limit": (
+        "The data provider is limiting requests. Try again later."
+    ),
+    "yahoo.timeout": (
+        "The data provider took too long to answer. Try again later."
+    ),
+    "yahoo.prices_refreshed": "Watchlist prices were refreshed.",
+    "yahoo.watchlist_empty": (
+        "The watchlist is empty, so there is nothing to refresh."
+    ),
 }
 
 CATALOGS = {"pl": _POLISH, "en": _ENGLISH}

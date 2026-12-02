@@ -193,6 +193,17 @@ def instrument_id(value):
     return parsed
 
 
+def _yahoo_notice(code):
+    """Catalog key and error flag for a ``notice`` query code.
+
+    Imported lazily. This module is loaded before the import routes,
+    and those routes import this module for the shared page helpers.
+    """
+    from app.ui.yahoo_import import notice_context
+
+    return notice_context(code)
+
+
 @router.get("", include_in_schema=False)
 @router.get("/", include_in_schema=False)
 def instrument_list(
@@ -201,6 +212,7 @@ def instrument_list(
     instrument_type: str = Query("", alias="type"),
     exchange: str = "",
     currency: str = "",
+    notice: str = "",
     db: Session = Depends(get_db),
 ):
     """List instruments. HTMX swaps only the results region.
@@ -214,6 +226,7 @@ def instrument_list(
         exchange=exchange.strip(),
         currency=currency.strip(),
     )
+    notice_key, notice_error = _yahoo_notice(notice)
     instruments, instrument_types, exchanges, currencies = list_instruments(
         db, filters
     )
@@ -232,11 +245,22 @@ def instrument_list(
             currencies=currencies,
             oob_language_next=is_htmx(request),
             filters=filters,
+            notice_key=notice_key,
+            notice_error=notice_error,
         )
     )
 
 
-def detail_page(request, db, page, *, research_panel=None, status_code=200):
+def detail_page(
+    request,
+    db,
+    page,
+    *,
+    research_panel=None,
+    status_code=200,
+    notice_key=None,
+    notice_error=False,
+):
     """The company page, with the research panel open or closed.
 
     ``research_panel`` is a ``ResearchPanel`` for an open panel, or
@@ -268,6 +292,8 @@ def detail_page(request, db, page, *, research_panel=None, status_code=200):
             score=score_view.build(
                 db, page.company, price_metrics=page.price_metrics
             ),
+            notice_key=notice_key,
+            notice_error=notice_error,
         )
     )
 
@@ -277,6 +303,7 @@ def instrument_detail(
     request: Request,
     raw_id: str,
     research: str = "",
+    notice: str = "",
     db: Session = Depends(get_db),
 ):
     """One instrument, or a translated HTML 404.
@@ -298,16 +325,29 @@ def instrument_detail(
     panel = None
     if research == "open":
         panel = research_view.build_panel(db, page.instrument.id)
-    return detail_page(request, db, page, research_panel=panel)
+    notice_key, notice_error = _yahoo_notice(notice)
+    return detail_page(
+        request,
+        db,
+        page,
+        research_panel=panel,
+        notice_key=notice_key,
+        notice_error=notice_error,
+    )
 
 
 @router.get("/watchlist", include_in_schema=False)
-def watchlist(request: Request, db: Session = Depends(get_db)):
+def watchlist(
+    request: Request,
+    notice: str = "",
+    db: Session = Depends(get_db),
+):
     """The single watchlist as a table, oldest addition first.
 
     Freshness counts from today's UTC date, so a series that stopped
     more than ``WATCHLIST_STALE_PRICE_DAYS`` days ago is marked stale.
     """
+    notice_key, notice_error = _yahoo_notice(notice)
     return with_ui_headers(
         render(
             request,
@@ -315,6 +355,8 @@ def watchlist(request: Request, db: Session = Depends(get_db)):
             entries=watchlist_view.list_entries(db),
             stale_days=settings.WATCHLIST_STALE_PRICE_DAYS,
             focus_index=None,
+            notice_key=notice_key,
+            notice_error=notice_error,
         )
     )
 

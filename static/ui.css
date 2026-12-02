@@ -248,6 +248,18 @@ textarea[aria-invalid="true"] {
   max-width: 40rem;
 }
 
+.notice {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid #1f4b3a;
+  background: #fff;
+  max-width: 40rem;
+}
+
+.notice-error {
+  border-color: #8a1f11;
+}
+
 .form-actions {
   display: flex;
   flex-wrap: wrap;

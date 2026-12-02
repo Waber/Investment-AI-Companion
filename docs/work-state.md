@@ -1,5 +1,35 @@
 # Current Work State
 
+## Yahoo import in /ui (#172): 2026-12-02, in review
+
+- Branch `cursor/yahoo-import-ui-172-eade`, from master `71ec7d5`.
+  Refs #172. Refs #54. No Alembic revision. The agent does not merge.
+- Completed: `GET`/`POST /ui/import`, a refresh on the instrument
+  page, and a prices-only watchlist refresh. They call
+  `fetch_company_data`, `fetch_financial_metrics` (stocks), and
+  `refresh_prices`. Invalid tickers are 422. No data is 404. A
+  provider failure, rate limit, or deadline is 502 with a catalog
+  sentence. Provider text is not shown. Manual, demo, and fixture
+  metrics and fund rows stay. PL and EN. Yahoo personal-use terms
+  are on the import form.
+- Not done: no change to models, schema, collectors, collector
+  routes, scoring, or AI adapters. The HTTP routes still collapse
+  rate limit and deadline into `Data provider error`; the page
+  reads the guard's fixed sentences before that. fetch-company
+  still stores the company as `manual` and does not set
+  `is_synthetic` from the collector. An ETC Yahoo calls `EQUITY`
+  is still created as `STOCK`. AUM is still hand-entered when
+  Yahoo has no dated value. No scheduled refresh.
+- Tests: no `.env`. SQLite 3.45.1, the CI command: 2688 passed,
+  258 deselected, coverage 96.80%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  258 passed, 2688 deselected. black, isort, and flake8 passed on
+  the changed Python files. No live market-data calls.
+- Active agents: none on this branch. Blockers: none.
+- Next action: GitHub Actions (SQLite and PostgreSQL) on this head,
+  then review. Do not merge.
+
 ## Score review notes after #165 (Refs #164): 2026-12-01, in review
 
 - Branch `cursor/score-cr-followups-164-48f7`, from master `86b64d4`.

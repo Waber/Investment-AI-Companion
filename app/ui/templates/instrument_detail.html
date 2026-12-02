@@ -2,11 +2,16 @@
 {% block content %}
 <p><a href="/ui">{{ t['nav.instruments'] }}</a></p>
 <h1>{{ t['page.detail_title'] }}</h1>
+{% include "partials/yahoo_notice.html" %}
 <p class="form-actions">
   <a href="/ui/companies/{{ instrument.id }}/edit">{{ t['action.edit_company'] }}</a>
   <a href="/ui/companies/{{ instrument.id }}/delete">{{ t['action.delete_company'] }}</a>
   <a href="/ui/companies/{{ instrument.id }}/metrics/new">{{ t['action.add_metrics'] }}</a>
 </p>
+<form method="post" action="/ui/instruments/{{ instrument.id }}/refresh" class="form-actions">
+  <input type="hidden" name="next" value="/ui/instruments/{{ instrument.id }}">
+  <button type="submit">{{ t['yahoo.refresh'] }}</button>
+</form>
 {# A div, not a p: a form inside a p would close the p and push the
    heart and the sticky note onto their own line. #}
 <div class="instrument-name">

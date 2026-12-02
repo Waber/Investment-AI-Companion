@@ -93,6 +93,7 @@ _FUND_FORM = re.compile(
     r"^/ui/companies/(?P<company_id>[^/]+)/fund-attributes/"
     r"(?:new|edit|delete)$"
 )
+_IMPORT_REFRESH = re.compile(r"^/ui/instruments/(?P<raw_id>[^/]+)/refresh$")
 
 
 def _path_with_query(path, query):
@@ -116,6 +117,16 @@ def _get_form_for_post(path):
     """
     if path == "/ui/companies":
         return "/ui/companies/new"
+    # The import form is the same path for GET and POST. A failed
+    # import must not send the language switch to a URL that only
+    # accepts POST. A refresh returns to the page that shows the row.
+    if path == "/ui/import":
+        return path
+    if path == "/ui/watchlist/refresh":
+        return "/ui/watchlist"
+    refreshed = _IMPORT_REFRESH.match(path)
+    if refreshed is not None:
+        return f"/ui/instruments/{refreshed.group('raw_id')}"
     created = _METRICS_CREATE.match(path)
     if created is not None:
         company_id = created.group("company_id")
