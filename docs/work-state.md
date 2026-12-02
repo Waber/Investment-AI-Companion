@@ -162,7 +162,8 @@
   at `0011`. Downgrade returns the column to FLOAT. SQLite uses
   batch mode. The non-negative check is recreated on PostgreSQL so
   it is not left as a float comparison. On SQLite that check
-  compares the text with the number 0. Ordering the text column is
+  compares the text with the text `'0'`: a leading `-` is refused,
+  other non-numeric text is not. Ordering the text column is
   lexical, and no query orders AUM. The `demo` source label is
   unchanged. NaN and infinity from the repository say `aum must be
   finite`.
@@ -179,12 +180,17 @@
   failures are the #122 float-boundary tests in
   `tests/test_price_bar_migration.py`, which fail the same way on
   clean master on this machine. PostgreSQL not run locally.
+- QA and Security on `174ef70` (CI green there): the edit form
+  showed `UnreadableAum()`, a stored tiny exponent was not rounded,
+  non-ASCII digits were accepted, and the SQLite check sentence was
+  wrong. All fixed with tests that failed first; see the journal.
+  After the fixes: 2682 passed, the same 2 #122 failures, coverage
+  96.88%.
 - Active agents: none. Blockers: none.
-- Next action: GitHub Actions (SQLite and PostgreSQL) on this head.
-  Then QA, and Security in parallel because this is a write path
-  and a migration, then Code Reviewer, then Przemek's merge
-  decision. The run id is not written here, because this file is
-  part of the commit the run tests.
+- Next action: GitHub Actions on the fix head, then Code Reviewer
+  (`/review-pr 167`), then Przemek's merge decision. #169 has the
+  same commits and only exists to start CI; close it, do not merge
+  both.
 
 ## Score review notes after #165 (Refs #164): 2026-12-01, in review
 

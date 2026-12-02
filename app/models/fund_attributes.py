@@ -170,6 +170,10 @@ class FundAttributesWrite(BaseModel):
             return Decimal(str(value))
         if isinstance(value, int):
             return Decimal(value)
+        if isinstance(value, str) and not value.isascii():
+            # Decimal reads Arabic-Indic and full-width digits. The
+            # float field before #142 did not, and TER still does not.
+            raise ValueError("aum must use ASCII digits")
         return value
 
     @field_validator("aum")

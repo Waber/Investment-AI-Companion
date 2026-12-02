@@ -113,8 +113,9 @@ class AumAmount(TypeDecorator):
                 return UnreadableAum()
             # A finite decimal that does not fit the column (``1e308``)
             # cannot be shown. Treat it as missing instead of failing
-            # the whole response.
-            quantize_aum(number)
-            return number
+            # the whole response. A cell written outside the app can
+            # hold ``1e-50000000``; rounding keeps the edit form from
+            # printing it digit by digit.
+            return quantize_aum(number)
         except (InvalidOperation, ValueError, ArithmeticError):
             return UnreadableAum()
