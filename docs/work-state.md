@@ -38,6 +38,11 @@
   `REQUIRE_POSTGRES=1`, DSN
   `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
   262 passed, 2662 deselected. No live market data.
+- After the rebase onto `71ec7d5` (macOS, the CI SQLite command):
+  2663 passed, 2 failed, 262 deselected, coverage 96.68%. The two
+  failures are the #122 float-boundary tests in
+  `tests/test_price_bar_migration.py`, which fail the same way on
+  clean master on this machine. PostgreSQL not run locally.
 - Active agents: none. Blockers: none.
 - Next action: GitHub Actions (SQLite and PostgreSQL) on this head.
   Then QA, and Security in parallel because this is a write path
