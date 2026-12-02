@@ -1,5 +1,36 @@
 # Development Journal
 
+## 2026-12-02 - Code review round 1 on the fund AUM branch (Refs #142)
+
+- Scope: `/review-pr 167` on `d5aa770` (CI green, SQLite and
+  PostgreSQL). 1 Critical, 3 Minor. All four fixed.
+- F1 (Critical, docs lie): `_cap_amounts` said it capped AUM, and
+  `_fund_error_field` said the AUM cap error had an empty `loc`. The
+  AUM cap is a field validator now. The model validator is renamed
+  `_cap_ter`, and the form helper no longer guesses `aum` from the
+  sentence.
+- F2: a finite AUM of `1e20` or more answered "aum is not a finite
+  decimal", because quantizing it to 8 places overflows the 28-digit
+  context. The write model and the repository now check
+  `>= AUM_LIMIT` before quantizing, so every amount above the cap,
+  `1e16` included, gets "aum must not be greater than 1e15". The
+  old "exceeds Numeric(24, 8)" branch after it could not run and is
+  removed.
+- F3: a test posts `"aum": true` and expects 422. Deleting the
+  boolean check makes it fail.
+- F4: the PR body now has an Undo section: downgrade to `0011`
+  before reverting, or Alembic on master cannot find `0012`.
+- Verification: the six cap tests failed first (the "finite"
+  sentence). No `.env`. macOS, the CI SQLite command: 2689 passed,
+  2 failed (#122, as on master), 262 deselected, coverage 96.97%.
+  black, isort, and flake8 clean on the changed Python files.
+- Open for Przemek: whether this closes #142 (the body says Refs),
+  and whether `docs/api-demo.md` should mention that the score API
+  prints AUM with 8 places.
+- AI model: Claude Opus 5.5 (Claude Code); Code Reviewer subagent on
+  the same model.
+- Time: about 14:35 to 14:55 CET on 2026-12-02.
+
 ## 2026-12-02 - QA and Security notes on the fund AUM branch (Refs #142)
 
 - Scope: QA and the Security Engineer reviewed pull request #167 at
@@ -31,9 +62,7 @@
 - Not changed: the `/score` value text for AUM is now
   `250000000.00000000` (it was `250000000.0`); the field was already
   a decimal string. An unreadable AUM is still shown as missing
-  without a log line (Security Low 2, a server-phase concern). The
-  error sentence for `1e16` names the column type rather than the
-  `1e15` cap (Security nit).
+  without a log line (Security Low 2, a server-phase concern).
 - Verification: the four new behaviour tests failed first
   (`UnreadableAum()` in the form, a 50,004,294-character page, two
   201s). No `.env`. macOS, the CI SQLite command: 2682 passed,
