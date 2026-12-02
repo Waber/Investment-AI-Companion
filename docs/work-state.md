@@ -3,7 +3,10 @@
 ## Fund AUM as Decimal (#142): 2026-12-01, in review
 
 - Branch `cursor/fund-aum-decimal-b33b`, from `origin/master`
-  `d328773`. Refs #142. One Alembic head: `0012` revises `0011`.
+  `d328773`, rebased onto master `71ec7d5` on 2026-12-02 (Przemek
+  asked for the conflicts to be resolved). Pull request #167; #169
+  points at the same commits only to start CI. Refs #142. One
+  Alembic head: `0012` revises `0011`.
 - Done: `fund_attributes.aum` is a decimal end to end. PostgreSQL
   stores `NUMERIC(24, 8)` (sixteen digits before the point, so
   `1e15` fits; `Numeric(20, 8)` stops below one trillion). SQLite

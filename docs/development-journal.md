@@ -1,5 +1,27 @@
 # Development Journal
 
+## 2026-12-02 - Rebase the fund AUM branch onto master (Refs #142)
+
+- Scope: rebase pull request #167 (`cursor/fund-aum-decimal-b33b`)
+  from `d328773` onto master `71ec7d5`, which holds the #164 score
+  follow-ups. Przemek asked for the conflicts to be resolved. #169
+  carries the same commits.
+- Conflicts: only `docs/development-journal.md` and
+  `docs/work-state.md`. Both sides added entries at the top; both are
+  kept, the #142 entries above the #164 ones. `app/ui/score_view.py`
+  and `docs/scoring.md` merged without a conflict. `git range-diff`
+  shows no code change in the three commits. Alembic still has one
+  head: `0012` revises `0011`.
+- Verification: no `.env`. macOS, the CI SQLite command on the
+  rebased head: 2663 passed, 2 failed, 262 deselected, coverage
+  96.68%. The two failures are
+  `tests/test_price_bar_migration.py` float-boundary tests (#122);
+  they fail the same way on clean master `71ec7d5` on this machine.
+  PostgreSQL is not installed locally; the GitHub Actions PostgreSQL
+  job checks it.
+- AI model: Claude Opus 5.5 (Claude Code).
+- Time: about 14:00 to 14:20 CET on 2026-12-02.
+
 ## 2026-12-01 - Legacy AUM floats that still fit (Refs #142)
 
 - Scope: QA on pull request #167 at `a5b65e0`. A float that fits
