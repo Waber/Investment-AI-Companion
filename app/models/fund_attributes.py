@@ -136,12 +136,11 @@ class FundAttributesWrite(BaseModel):
         return _clean_optional(value, info.field_name)
 
     @model_validator(mode="after")
-    def _cap_amounts(self):
-        """Reject a fee or an amount the page cannot mean.
+    def _cap_ter(self):
+        """Reject a fee above 100 percent: ``ter`` is a fraction.
 
-        ``ter`` above 1 is more than 100 percent. ``aum`` above
-        ``AUM_MAX`` is not a real fund size. TER stays a float.
-        AUM is a ``Decimal``.
+        The AUM cap is in ``_quantize_aum``, so its error carries the
+        ``aum`` location.
         """
         if self.ter is not None and self.ter > TER_MAX:
             raise ValueError("ter is a fraction from 0 to 1; 1 is 100 percent")
@@ -191,13 +190,16 @@ class FundAttributesWrite(BaseModel):
             value = Decimal(0)
         if value < 0:
             raise ValueError("aum must not be negative")
+        # Checked before quantizing: from 1e20 up, 8 places need more
+        # than the 28 digits of the default context, and quantize
+        # would call a finite amount "not a finite decimal".
+        if value >= AUM_LIMIT:
+            raise ValueError("aum must not be greater than 1e15")
         quantized = quantize_aum(value)
         if quantized == 0:
             quantized = Decimal(0)
         if quantized > AUM_MAX:
             raise ValueError("aum must not be greater than 1e15")
-        if abs(quantized) >= AUM_LIMIT:
-            raise ValueError("aum exceeds Numeric(24, 8)")
         return quantized
 
     @field_validator("aum_currency", mode="before")

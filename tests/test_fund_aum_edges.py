@@ -348,3 +348,67 @@ def test_downgrade_keeps_the_nearest_float(tmp_path):
         assert types == {1: "real", 2: "real", 3: "null"}
     finally:
         engine.dispose()
+
+
+async def _post_aum(client, ticker, aum):
+    created = await client.post(
+        "/api/v1/companies/",
+        json={"name": "Fund", "ticker": ticker, "instrument_type": "ETF"},
+    )
+    company_id = created.json()["id"]
+    return await client.post(
+        f"/api/v1/instruments/{company_id}/fund-attributes",
+        json={
+            "aum": aum,
+            "aum_currency": "EUR",
+            "aum_as_of": "2026-09-30",
+            "as_of": "2026-09-30",
+        },
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "aum",
+    ["1e16", 1e20, 10**20, "1e30"],
+    ids=["text-1e16", "float-1e20", "int-1e20", "text-1e30"],
+)
+async def test_api_names_the_cap_for_any_finite_amount_above_it(client, aum):
+    """Above 1e20 quantizing to 8 places overflows the 28-digit context.
+
+    The answer is still the cap, not "not a finite decimal".
+    """
+    response = await _post_aum(client, f"QCAP{len(str(aum))}", aum)
+    assert response.status_code == 422, response.text
+    assert "aum must not be greater than 1e15" in response.text
+    assert "finite" not in response.text
+
+
+@pytest.mark.asyncio
+async def test_api_refuses_a_boolean_aum(client):
+    """``True`` is an ``int``; without the check it is stored as 1."""
+    response = await _post_aum(client, "QBOOL", True)
+    assert response.status_code == 422, response.text
+
+
+@pytest.mark.parametrize(
+    "bad", [Decimal("1e20"), "1e30"], ids=["decimal-1e20", "text-1e30"]
+)
+def test_repository_names_the_cap_for_any_finite_amount_above_it(
+    tmp_path, bad
+):
+    engine, session, fund = _repo_fund(tmp_path)
+    try:
+        with pytest.raises(ValueError, match="greater than 1e15"):
+            FundAttributesRepository(session).create(
+                fund.id,
+                {
+                    "aum": bad,
+                    "aum_currency": "EUR",
+                    "aum_as_of": "2026-09-30",
+                    "as_of": "2026-09-30",
+                },
+            )
+    finally:
+        session.close()
+        engine.dispose()

@@ -15,7 +15,7 @@ from decimal import Decimal, InvalidOperation
 
 from sqlalchemy.exc import IntegrityError
 
-from app.models.aum_amount import quantize_aum
+from app.models.aum_amount import AUM_LIMIT, quantize_aum
 from app.models.company import normalize_currency
 from app.models.database_models import (
     RECORD_SOURCE_MANUAL,
@@ -354,6 +354,8 @@ def _aum_amount(value):
         raise ValueError("aum must not be negative")
     if number == 0:
         number = Decimal(0)
+    if number >= AUM_LIMIT:
+        raise ValueError("aum must not be greater than 1e15")
     quantized = quantize_aum(number)
     if quantized == 0:
         quantized = Decimal(0)
