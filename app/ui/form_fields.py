@@ -804,21 +804,19 @@ def fund_catalog_key(field, kind, message):
 def _fund_error_field(error):
     """The form field for one Pydantic error.
 
-    The TER and AUM caps are model validators, so ``loc`` is empty.
-    The sentence names the field. Any other model-level error stays
-    on the summary.
+    A field validator error carries the field in ``loc``. The TER
+    cap is a model validator, so its ``loc`` is empty and the
+    sentence names the field. Any other model-level error stays on
+    the summary.
     """
     loc = error.get("loc") or ()
     if loc and isinstance(loc[-1], str):
         return loc[-1]
     message = str(error.get("msg") or "").casefold()
-    # Word match. ``ter`` is inside ``greater``, and that sentence
-    # is the AUM cap, so a substring check would mark the TER field.
-    padded = f" {message} "
-    if " ter " in padded:
+    # Word match, so ``ter`` inside another word such as ``greater``
+    # does not mark the TER field.
+    if " ter " in f" {message} ":
         return "ter"
-    if " aum " in padded and " currency " not in padded:
-        return "aum"
     return None
 
 
