@@ -1,5 +1,44 @@
 # Development Journal
 
+## 2026-12-02 - Import and refresh an instrument from Yahoo in /ui (Refs #172)
+
+- Scope: one branch from master `71ec7d5`. Refs #172. Refs #54.
+  No Alembic revision. Models, the database schema, collector
+  routes, data collectors, scoring, and AI adapters were not edited.
+  The pages call `fetch_company_data`, `fetch_financial_metrics`, and
+  `refresh_prices` in process. They do not HTTP-call this app.
+- What the pages do: `GET` and `POST /ui/import` take a ticker
+  (strip, length, allowed characters, plus `clean_text`). A stock
+  then gets TTM metrics, and every import refreshes five years of
+  prices. The detail page has a refresh of the same three steps.
+  The watchlist has a prices-only refresh. Polish is the default;
+  English uses the same keys. The import form states Yahoo's
+  personal-use terms. There is no schedule and no new provider.
+- Errors: no data is 404, a provider failure is 502, and a rate
+  limit or a deadline is 502 with its own sentence. The HTTP routes
+  already fold all three into `Data provider error`. The page tells
+  them apart only when the exception text is one of the guard's
+  fixed sentences (`Local rate limit reached`, the two in-flight
+  sentences, `Collector deadline reached`). Any other text, including
+  a provider body, is the generic sentence and is not stored or
+  shown. A missing number stays missing.
+- Provenance stays with the existing routes. A manual, demo, or
+  fixture metrics row and fund-attribute row are left as stored.
+  fetch-company still writes the company row as `manual` and does
+  not copy the collector's synthetic flag. That was already the
+  route. An ETC that Yahoo labels `EQUITY` is still created as
+  `STOCK`; the form says to change the type. AUM is still entered
+  by hand when the provider has no dated value.
+- Verification: no `.env`. SQLite 3.45.1, the CI command, 2688
+  passed, 258 deselected, coverage 96.80%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  258 passed, 2688 deselected. No live market data. black, isort,
+  and flake8 clean on the changed Python files. The new tests are
+  `tests/test_ui_yahoo_import.py` (30 passed).
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 17:52 to 18:15 CET on 2026-12-02.
+
 ## 2026-12-01 - Code review notes on the score follow-ups (Refs #164)
 
 - Scope: a new branch from master `86b64d4` (pull request #165).

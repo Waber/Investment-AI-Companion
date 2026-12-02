@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="/ui">{{ t['nav.instruments'] }}</a></p>
+<h1>{{ t['yahoo.import_title'] }}</h1>
+{% include "partials/yahoo_notice.html" %}
+<form method="post" action="/ui/import" class="stacked-form">
+  <div class="form-field">
+    <label for="field-ticker">{{ t['field.ticker'] }}</label>
+    <input
+      id="field-ticker"
+      name="ticker"
+      type="text"
+      value="{{ ticker }}"
+      maxlength="20"
+      autocomplete="off"
+      autocapitalize="characters"
+      spellcheck="false"
+      {% if ticker_error %}aria-invalid="true" {% endif %}
+      aria-describedby="{% if ticker_error %}field-ticker-error {% endif %}yahoo-terms"
+    >
+    {% if ticker_error %}
+    <p id="field-ticker-error" class="field-error">{{ t[ticker_error] }}</p>
+    {% endif %}
+  </div>
+  <div class="form-actions">
+    <button type="submit">{{ t['yahoo.import_submit'] }}</button>
+    <a href="/ui">{{ t['action.cancel'] }}</a>
+  </div>
+</form>
+<p id="yahoo-terms" class="hint">{{ t['yahoo.terms'] }}</p>
+<p class="hint">{{ t['yahoo.hint_type'] }}</p>
+<p class="hint">{{ t['yahoo.hint_aum'] }}</p>
+{% endblock %}

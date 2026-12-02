@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
 <h1>{{ t['page.watchlist_title'] }}</h1>
+{% include "partials/yahoo_notice.html" %}
+<form method="post" action="/ui/watchlist/refresh" class="form-actions">
+  <input type="hidden" name="next" value="/ui/watchlist">
+  <button type="submit">{{ t['yahoo.refresh_prices'] }}</button>
+</form>
 {% include "partials/watchlist_table.html" %}
 {% endblock %}

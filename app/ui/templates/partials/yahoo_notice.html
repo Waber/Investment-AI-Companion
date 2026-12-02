@@ -1,0 +1,8 @@
+<div
+  id="yahoo-result"
+  role="{{ 'alert' if notice_error else 'status' }}"
+  aria-live="{{ 'assertive' if notice_error else 'polite' }}"
+  {% if notice_key %}tabindex="-1" autofocus class="notice{% if notice_error %} notice-error{% endif %}"{% endif %}
+>
+  {% if notice_key %}{{ t[notice_key] }}{% endif %}
+</div>
