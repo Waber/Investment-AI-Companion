@@ -35,6 +35,7 @@ from decimal import Decimal, InvalidOperation
 from pydantic import ValidationError
 
 from app.core.utc_datetime import as_utc
+from app.models.aum_amount import UnreadableAum
 from app.models.company import (
     COMPANY_NAME_MAX,
     CompanyCreate,
@@ -206,6 +207,8 @@ def _input_amount(value):
     ``1000``) and does not go through ``float``. ``str`` on a float
     is the shortest text that reads back to the same float.
     """
+    if isinstance(value, UnreadableAum):
+        return ""
     if isinstance(value, Decimal):
         if not value.is_finite():
             return ""

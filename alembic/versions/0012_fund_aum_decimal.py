@@ -14,8 +14,10 @@ amount that was written.
 The non-negative check is dropped and created again on PostgreSQL.
 PostgreSQL would otherwise keep the float comparison it recorded
 when revision 0010 created the check. On SQLite the check text
-stays ``aum >= 0``. That comparison is against the number 0, so
-SQLite converts the text for this check only. Ordering the column,
+stays ``aum >= 0``. The column has TEXT affinity, so SQLite compares
+the cell with the text ``'0'``, not with a number. A leading ``-``
+still sorts below ``'0'``, so a negative amount is refused; text such
+as ``'abc'`` is not. The app writes only canonical digits. Ordering the column,
 or comparing two AUM texts, is lexical (``'10.25' < '100' < '9.5'``).
 No query orders or compares AUM. The price checks use
 ``CAST(... AS REAL)`` because they compare two text columns with
