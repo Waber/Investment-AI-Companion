@@ -88,8 +88,13 @@
   After the fixes: 2682 passed, the same 2 #122 failures, coverage
   96.88%.
 - Active agents: none. Blockers: none.
-- Next action: GitHub Actions on the fix head, then Code Reviewer
-  (`/review-pr 167`), then Przemek's merge decision. #169 has the
+- Code review round 1 (`/review-pr 167`, terminal only) on
+  `d5aa770`: 1 Critical (stale docstrings on the AUM cap), 3 Minor
+  (wrong 422 sentence from `1e20`, an untested boolean check, no undo
+  steps in the body). All fixed; 2689 passed, the same 2 #122
+  failures, coverage 96.97%.
+- Next action: GitHub Actions on this head, then Przemek's merge
+  decision. #169 has the
   same commits and only exists to start CI; close it, do not merge
   both.
 
