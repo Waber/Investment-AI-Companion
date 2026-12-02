@@ -1,5 +1,66 @@
 # Current Work State
 
+## Fund AUM as Decimal (#142): 2026-12-01, in review
+
+- Branch `cursor/fund-aum-decimal-b33b`, from `origin/master`
+  `d328773`, rebased onto master `71ec7d5` on 2026-12-02 (Przemek
+  asked for the conflicts to be resolved). Pull request #167; #169
+  points at the same commits only to start CI. Refs #142. One
+  Alembic head: `0012` revises `0011`.
+- Done: `fund_attributes.aum` is a decimal end to end. PostgreSQL
+  stores `NUMERIC(24, 8)` (sixteen digits before the point, so
+  `1e15` fits; `Numeric(20, 8)` stops below one trillion). SQLite
+  stores the canonical 8-place string as TEXT, the same pattern as
+  a price. The API returns that string (`0.10000000`, not a JSON
+  number). Input still accepts a JSON number or a numeric string.
+  TER stays a float. The `/ui` form still shows the shortest exact
+  text, and the detail page and the score section format the
+  `Decimal` without passing it through `float`.
+- Migration `0012`: upgrade rewrites each stored float and keeps
+  null. The conversion uses the shortest exact text of the float
+  (`extra_float_digits = 3` and `aum::text::numeric` on PostgreSQL;
+  Python `repr` on SQLite). `9999999999999998` stays that integer.
+  `float8::numeric` and SQLite `CAST AS TEXT` turn it into `1e16`.
+  A non-finite value, or one that does not fit `Numeric(24, 8)`,
+  stops the upgrade before any row changes and leaves the version
+  at `0011`. Downgrade returns the column to FLOAT. SQLite uses
+  batch mode. The non-negative check is recreated on PostgreSQL so
+  it is not left as a float comparison. On SQLite that check
+  compares the text with the text `'0'`: a leading `-` is refused,
+  other non-numeric text is not. Ordering the text column is
+  lexical, and no query orders AUM. The `demo` source label is
+  unchanged. NaN and infinity from the repository say `aum must be
+  finite`.
+- A cell that is not a decimal (for example text `1e+308` planted
+  outside the write path) is missing data. The page and the JSON
+  read stay 200.
+- Tests: SQLite 3.45.1, the CI command, 2662 passed, 262
+  deselected, coverage 96.68%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  262 passed, 2662 deselected. No live market data.
+- After the rebase onto `71ec7d5` (macOS, the CI SQLite command):
+  2663 passed, 2 failed, 262 deselected, coverage 96.68%. The two
+  failures are the #122 float-boundary tests in
+  `tests/test_price_bar_migration.py`, which fail the same way on
+  clean master on this machine. PostgreSQL not run locally.
+- QA and Security on `174ef70` (CI green there): the edit form
+  showed `UnreadableAum()`, a stored tiny exponent was not rounded,
+  non-ASCII digits were accepted, and the SQLite check sentence was
+  wrong. All fixed with tests that failed first; see the journal.
+  After the fixes: 2682 passed, the same 2 #122 failures, coverage
+  96.88%.
+- Active agents: none. Blockers: none.
+- Code review round 1 (`/review-pr 167`, terminal only) on
+  `d5aa770`: 1 Critical (stale docstrings on the AUM cap), 3 Minor
+  (wrong 422 sentence from `1e20`, an untested boolean check, no undo
+  steps in the body). All fixed; 2689 passed, the same 2 #122
+  failures, coverage 96.97%.
+- Next action: GitHub Actions on this head, then Przemek's merge
+  decision. #169 has the
+  same commits and only exists to start CI; close it, do not merge
+  both.
+
 ## Score review notes after #165 (Refs #164): 2026-12-01, in review
 
 - Branch `cursor/score-cr-followups-164-48f7`, from master `86b64d4`.

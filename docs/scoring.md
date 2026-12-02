@@ -96,8 +96,10 @@ gives 50 for P/B 3, debt-to-equity 100 (1.0 times equity), current
 ratio 1.25, and revenue growth 0.05. Debt-to-equity 45, the figure
 stored for `DEMO_PL_TECH`, scores 77.50.
 
-AUM uses a logarithm, because a fund ten times larger is the step
-that matters, not a fixed amount of currency. `log10` of the AUM is
+AUM is stored as an exact decimal (16 digits before the point and 8
+after), not a binary float. The score still takes `log10` of that
+amount. AUM uses a logarithm, because a fund ten times larger is the
+step that matters, not a fixed amount of currency. `log10` of the AUM is
 mapped from 7 to 11. 7 is 10 million and scores 0. 11 is 100 billion
 and scores 100. 1 billion is `log10` 9, which is halfway, so 50.
 

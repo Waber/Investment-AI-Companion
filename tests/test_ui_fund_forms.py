@@ -1169,7 +1169,7 @@ async def test_an_issuer_edit_keeps_an_aum_with_more_than_12_digits(client):
     )
 
     assert changed.status_code == 303, changed.text
-    assert _facts(client, company_id)["aum"] == 1234567890123.45
+    assert _facts(client, company_id)["aum"] == Decimal("1234567890123.45")
 
 
 @pytest.mark.asyncio
@@ -1246,4 +1246,4 @@ def test_an_aum_comma_with_more_than_three_integer_digits_is_a_decimal():
         update=False,
     )
     assert errors == {}
-    assert model.aum == 1234.567
+    assert model.aum == Decimal("1234.567")

@@ -82,7 +82,7 @@ class ScoreInputView:
 
     name: str
     label_key: str
-    value: float | None
+    value: float | Decimal | None
     value_format: str
     currency: str | None
     normalized: Decimal | None
@@ -160,8 +160,17 @@ class ScoreView:
         ]
 
 
-def _float(value):
-    return None if value is None else float(value)
+def _shown_amount(value, name):
+    """The figure the page prints.
+
+    AUM stays a ``Decimal`` so the money formatter does not pass it
+    through ``float``. Every other figure is a ratio and stays a float.
+    """
+    if value is None:
+        return None
+    if name == "aum":
+        return value
+    return float(value)
 
 
 def _source(source):
@@ -182,7 +191,7 @@ def _input_view(item, reasons):
     return ScoreInputView(
         name=item.name,
         label_key=_INPUT_LABELS.get(item.name, f"metric.{item.name}"),
-        value=_float(item.value),
+        value=_shown_amount(item.value, item.name),
         value_format=_INPUT_FORMATS.get(item.name, "number"),
         currency=item.currency,
         normalized=item.normalized,
