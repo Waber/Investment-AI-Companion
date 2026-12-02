@@ -1,7 +1,7 @@
 """Revision 0012 on SQLite: AUM moves from FLOAT to exact text.
 
 PostgreSQL runs the same steps in
-``tests/integration/test_postgres_fund_aum_migration.py``.
+``tests/integration/test_postgres_fund_aum_decimal.py``.
 
 A stored float is rewritten to the canonical 8-place string. Null
 stays null. Downgrade returns the column to FLOAT. The company row

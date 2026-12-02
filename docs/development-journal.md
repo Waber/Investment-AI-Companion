@@ -1,5 +1,49 @@
 # Development Journal
 
+## 2026-12-02 - QA and Security notes on the fund AUM branch (Refs #142)
+
+- Scope: QA and the Security Engineer reviewed pull request #167 at
+  `174ef70` in parallel, as AGENTS.md "Team agents" orders. CI on
+  that head was green (SQLite and PostgreSQL 16.15).
+- Fixed:
+  - QA I1: the `/ui` edit form printed `UnreadableAum()` as the
+    amount when the stored cell was not a decimal. `_input_amount`
+    now treats it as missing, like the API and the detail page.
+  - Security Low 1: `AumAmount.process_result_value` checked that a
+    stored value fits but returned it unrounded. A SQLite cell
+    `1e-50000000` became a 50 MB edit form. It now returns the value
+    rounded to 8 places.
+  - QA M1: `Decimal` reads Arabic-Indic and full-width digits, so
+    `"١٢٣"` was stored as 123. The float field before this change
+    answered 422, and TER still does. The write model and the
+    repository now refuse a non-ASCII string.
+  - QA C1 (wording): the 0012 docstring and the work state said the
+    SQLite check `aum >= 0` compares numbers. It compares text with
+    `'0'`. A leading `-` is still refused.
+  - QA M3: a test docstring named a PostgreSQL file that does not
+    exist.
+  - QA I2 to I4: `tests/test_fund_aum_edges.py` pins the `1e16`
+    upgrade abort, half-even rounding of a ninth decimal, the exact
+    text on the score section and the detail page
+    (`1234567890123.4567`), zero as `0.00000000`, and each repository
+    rejection on the seed path. QA showed these tests kill mutants
+    that the existing tests let survive.
+- Not changed: the `/score` value text for AUM is now
+  `250000000.00000000` (it was `250000000.0`); the field was already
+  a decimal string. An unreadable AUM is still shown as missing
+  without a log line (Security Low 2, a server-phase concern). The
+  error sentence for `1e16` names the column type rather than the
+  `1e15` cap (Security nit).
+- Verification: the four new behaviour tests failed first
+  (`UnreadableAum()` in the form, a 50,004,294-character page, two
+  201s). No `.env`. macOS, the CI SQLite command: 2682 passed,
+  2 failed (#122, as on master), 262 deselected, coverage 96.88%.
+  black, isort, and flake8 clean on the changed Python files.
+  PostgreSQL runs in GitHub Actions.
+- AI model: Claude Opus 5.5 (Claude Code); QA Engineer and Security
+  Engineer subagents on the same model.
+- Time: about 14:20 to 14:35 CET on 2026-12-02.
+
 ## 2026-12-02 - Rebase the fund AUM branch onto master (Refs #142)
 
 - Scope: rebase pull request #167 (`cursor/fund-aum-decimal-b33b`)
