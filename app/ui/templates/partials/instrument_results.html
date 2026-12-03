@@ -1,4 +1,8 @@
 <div id="instrument-results">
+  {# The notice lives in this region so an HTMX swap of the list
+     still announces it. The full page includes this partial, so the
+     notice is not repeated above the filter. #}
+  {% include "partials/yahoo_notice.html" %}
   {# A filter pushes a new URL and swaps only this region. These
      inputs replace the header's hidden next fields, so PL/EN return
      to the filtered list. No inline script: the page CSP is 'self'. #}

@@ -386,6 +386,9 @@ _POLISH = {
     "yahoo.provider_error": (
         "Nie udało się pobrać danych od dostawcy. Spróbuj później."
     ),
+    "yahoo.partial": (
+        "Zapisano częściowo: nie udało się pobrać części danych."
+    ),
     "yahoo.rate_limit": (
         "Dostawca ograniczył liczbę zapytań. Spróbuj później."
     ),
@@ -768,6 +771,7 @@ _ENGLISH = {
     "yahoo.provider_error": (
         "The data provider could not be reached. Try again later."
     ),
+    "yahoo.partial": ("Saved partially: some data could not be fetched."),
     "yahoo.rate_limit": (
         "The data provider is limiting requests. Try again later."
     ),
