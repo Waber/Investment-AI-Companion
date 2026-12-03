@@ -1,5 +1,44 @@
 # Current Work State
 
+## Local PostgreSQL backup and restore (Refs #170): 2026-12-03, in review
+
+- Branch `cursor/postgres-backup-restore-c3ac`, from master
+  `71ec7d5`. That tip had not moved. One pull request to master.
+  Refs #170. #170 stays open. No Alembic revision. The agent does
+  not merge.
+- Completed:
+  - `scripts/postgres_backup.py` backs up with `pg_dump -Fc` and
+    restores with `pg_restore` into a different empty database.
+    The password comes from `DATABASE_URL` (environment, then
+    `.env`) and is passed as `PGPASSWORD`. It is not on the
+    command line and it is not printed. `RESTORE_DATABASE_URL`
+    may also be in `.env`.
+  - Default dump path on macOS:
+    `~/Library/Application Support/Investment-AI-Companion/backups/`,
+    timestamped, mode `0600`, directory mode `0700`. A path inside
+    the repository is refused. An existing dump is not overwritten.
+    `*.dump` is gitignored.
+  - Restore refuses the live database named by `DATABASE_URL`
+    (loopback aliases, a different role, and the same name and
+    port when one URL is local). A non-empty target needs
+    `--allow-non-empty`, which does not drop objects. A failed
+    dump removes the partial file. Exit 2 is a refusal. Exit 1 is
+    a tool failure.
+  - `docs/postgres-backup.md` documents the macOS commands, a
+    sample path, and a retention habit. `README.md` links to it.
+    `docs/RUN_V1_LOCAL.md` was not added (issue #173).
+  - PostgreSQL integration test: one known row is dumped and
+    restored into a new empty database, then a second restore is
+    refused. The CI PostgreSQL job installs `postgresql-client-16`.
+- Not done: off-site copies and encryption (issue #56). Server
+  backups. The local v1.0 setup note (issue #173).
+- Tests: no `.env`. SQLite 3.45.1, the CI command: 2691 passed,
+  260 deselected, coverage 96.86%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  260 passed, 2691 deselected. black, isort, and flake8 passed on
+  the changed Python files. No live market-data calls.
+
 ## Yahoo import in /ui (#172): 2026-12-02, in review
 
 - Branch `cursor/yahoo-import-ui-172-eade`, from master `71ec7d5`.
