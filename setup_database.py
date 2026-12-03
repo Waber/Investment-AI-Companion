@@ -4,19 +4,18 @@ Database setup script for Investment AI Companion.
 This script initializes the database and optionally seeds it with sample data.
 
 Usage:
-    python setup_database.py          # Just create tables
-    python setup_database.py --seed   # Create tables and add sample data
+    python setup_database.py          # Migrate an empty database to head
+    python setup_database.py --seed   # Migrate, then add sample data
+    python setup_database.py --adopt-existing
 """
 
 import argparse
 import sys
 
-from sqlalchemy.orm import Session
-
 # Add the project root to Python path
 sys.path.append(".")
 
-from app.core.database import SessionLocal, engine
+from app.core.database import SessionLocal
 from app.core.init_db import init_db, seed_sample_data
 
 
@@ -27,14 +26,22 @@ def main():
     parser.add_argument(
         "--seed", action="store_true", help="Seed database with sample data"
     )
+    parser.add_argument(
+        "--adopt-existing",
+        action="store_true",
+        help=(
+            "Record an unversioned database whose tables already match "
+            "this version. Refuses a database that does not match."
+        ),
+    )
     args = parser.parse_args()
 
     print("🚀 Setting up database for Investment AI Companion...")
 
     try:
-        # Initialize database (create tables)
+        # Migrate to head, or stamp head when --adopt-existing matches.
         print("📋 Creating database tables...")
-        init_db()
+        init_db(adopt_existing=args.adopt_existing)
         print("✅ Database tables created successfully!")
 
         if args.seed:

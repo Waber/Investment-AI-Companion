@@ -1,0 +1,186 @@
+"""Build or record the schema with Alembic.
+
+An empty database runs ``upgrade head``. Revisions ``0001`` through
+``0011`` create the tables the models describe.
+
+A database that already has ``alembic_version`` also runs
+``upgrade head``.
+
+Tables without ``alembic_version`` are not migrated on their own.
+Replaying ``0001`` would alter tables that ``create_all`` already
+built in their final shape, and later revisions rebuild some of
+those tables. ``adopt_existing`` compares the live schema with the
+models. A match runs ``stamp head`` and leaves every row in place.
+A mismatch changes nothing. Stamping ``0001`` and upgrading would
+be the wrong record: the tables are already at head.
+"""
+
+import warnings
+from pathlib import Path
+
+from sqlalchemy import inspect, text
+from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.exc import SAWarning
+
+from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from app.models.database_models import Base
+
+ROOT = Path(__file__).resolve().parents[2]
+
+_REFLECTION_SKIPPED = (
+    "Skipped unsupported reflection of "
+    "expression-based index uq_companies_ticker"
+)
+_AUTOGENERATE_SKIPPED = (
+    "autogenerate skipping metadata-specified "
+    "expression-based index 'uq_companies_ticker'"
+)
+
+UNVERSIONED_MESSAGE = (
+    "This database has tables and no alembic_version. Nothing was "
+    "changed. An empty database is built with `alembic upgrade head`. "
+    "A database whose tables already match this version is recorded "
+    "with `python setup_database.py --adopt-existing`. That command "
+    "checks columns, types, nullability, keys, and constraints, then "
+    "runs `alembic stamp head` and keeps the existing rows. A mismatch "
+    "is refused and nothing is changed. Do not add instrument_type or "
+    "isin by hand: that skips the ck_companies_instrument_type CHECK, "
+    "the uq_companies_isin unique index, and `alembic stamp head`. "
+    "Do not run `alembic upgrade head` on a database that already has "
+    "the current tables."
+)
+
+MISMATCH_MESSAGE = (
+    "This database has tables and no alembic_version, and those tables "
+    "do not match the current models. Nothing was changed. "
+    "`python setup_database.py --adopt-existing` runs `alembic stamp "
+    "head` only when columns, types, nullability, keys, and constraints "
+    "already match. An older database is not adopted by this command."
+)
+
+
+class UnversionedDatabaseError(RuntimeError):
+    """Tables exist and ``alembic_version`` does not.
+
+    Startup raises this instead of guessing which revision the tables
+    came from. The database is left as it was.
+    """
+
+
+class SchemaMismatchError(RuntimeError):
+    """Adoption was requested and the tables are not the current models.
+
+    Nothing was stamped and no revision ran.
+    """
+
+
+def prepare_database(bind, *, adopt_existing=False):
+    """Upgrade ``bind`` to head, or stamp head when adoption matches.
+
+    ``bind`` is an Engine, or a Connection that has no open
+    transaction. A connection is used as it is, including its
+    ``search_path``, and it is not closed here.
+    """
+    if isinstance(bind, Connection):
+        _prepare_connection(bind, adopt_existing=adopt_existing)
+        return
+    if not isinstance(bind, Engine):
+        raise TypeError("prepare_database expects an Engine or a Connection")
+    with bind.connect() as connection:
+        _prepare_connection(connection, adopt_existing=adopt_existing)
+
+
+def _prepare_connection(connection, *, adopt_existing):
+    names = set(inspect(connection).get_table_names())
+    _end_read(connection)
+    user_tables = names - {"alembic_version"}
+    if user_tables and "alembic_version" not in names:
+        if not adopt_existing:
+            raise UnversionedDatabaseError(UNVERSIONED_MESSAGE)
+        if not _schema_matches_models(connection):
+            raise SchemaMismatchError(MISMATCH_MESSAGE)
+        command.stamp(_config(connection), "head")
+        return
+    command.upgrade(_config(connection), "head")
+
+
+def _config(connection):
+    config = Config(str(ROOT / "alembic.ini"))
+    config.attributes["connection"] = connection
+    return config
+
+
+def _end_read(connection):
+    """Close the transaction a catalog read opened.
+
+    Revision 0007 refuses to rebuild ``companies`` when the caller
+    still has a transaction open. The read above is finished, so it
+    is rolled back before Alembic starts its own transaction.
+    """
+    if connection.in_transaction():
+        connection.rollback()
+
+
+def _schema_matches_models(connection):
+    try:
+        diff = _metadata_diff(connection)
+        index_present = _upper_ticker_index_present(connection)
+    finally:
+        _end_read(connection)
+    return diff == [] and index_present
+
+
+def _metadata_diff(connection):
+    """Autogenerate operations that would make the database match.
+
+    SQLite cannot reflect ``uq_companies_ticker``. That warning is
+    hidden here, and ``_upper_ticker_index_present`` checks the
+    catalog instead. Any other warning still surfaces.
+    """
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            message=_REFLECTION_SKIPPED,
+            category=SAWarning,
+        )
+        warnings.filterwarnings(
+            "ignore",
+            message=_AUTOGENERATE_SKIPPED,
+            category=UserWarning,
+        )
+        context = MigrationContext.configure(connection)
+        return compare_metadata(context, Base.metadata)
+
+
+def _upper_ticker_index_present(connection):
+    """True when ``uq_companies_ticker`` is unique on ``upper(ticker)``.
+
+    The autogenerate diff does not include this index on SQLite.
+    A database that is missing it must not be stamped as head.
+    """
+    if connection.dialect.name == "sqlite":
+        sql = connection.execute(
+            text(
+                "SELECT sql FROM sqlite_master "
+                "WHERE type = 'index' AND name = 'uq_companies_ticker'"
+            )
+        ).scalar()
+        if not sql:
+            return False
+        compact = "".join(sql.split()).lower()
+        return "unique" in compact and "upper(ticker)" in compact
+    indexdef = connection.execute(
+        text(
+            "SELECT indexdef FROM pg_indexes "
+            "WHERE schemaname = current_schema() "
+            "AND tablename = 'companies' "
+            "AND indexname = 'uq_companies_ticker'"
+        )
+    ).scalar()
+    if not indexdef:
+        return False
+    folded = "".join(indexdef.split()).lower()
+    return "unique" in folded and "upper(" in folded and "ticker" in folded

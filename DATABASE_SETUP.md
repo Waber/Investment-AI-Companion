@@ -12,24 +12,41 @@ This guide explains how to set up the PostgreSQL database for the Investment AI 
 
 ## Quick Setup
 
-### Option 1: Automatic Setup (Recommended)
+Create an empty database, then build the schema with migrations.
+`setup_database.py` and application startup both run
+`alembic upgrade head`. They do not call `create_all`.
 
 ```bash
-# Create tables and seed with sample data
-python setup_database.py --seed
-
-# Or just create tables without sample data
-python setup_database.py
-```
-
-### Option 2: Manual Setup
-
-```bash
-# 1. Create database
+# 1. Create an empty database
 createdb investment_ai
 
-# 2. Run the application (tables will be created automatically)
+# 2. Build the current schema
+python setup_database.py
+
+# 3. Start the application
 python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Startup on an empty database runs the same upgrade. A database that
+already has an Alembic version is upgraded to head.
+
+`--seed` still loads the sample companies after the schema exists.
+Use it only on a disposable database.
+
+```bash
+python setup_database.py --seed
+```
+
+A database that already has tables and no `alembic_version` is left
+unchanged. `--adopt-existing` checks columns, types, nullability,
+keys, and constraints against the current models. When they match, it
+records the current revision with `alembic stamp head` and keeps the
+rows. A mismatch stops with no changes. Do not run
+`alembic upgrade head` on that database: the upgrade alters tables
+that already have the current columns and fails.
+
+```bash
+python setup_database.py --adopt-existing
 ```
 
 ## Database Configuration
@@ -141,13 +158,13 @@ GRANT ALL PRIVILEGES ON DATABASE investment_ai TO username;
 ## Development vs Production
 
 ### Development
-- Use `setup_database.py` for quick setup
-- Sample data included
+- Use `setup_database.py`, which runs `alembic upgrade head`
+- Sample data only when you pass `--seed` on a disposable database
 - Debug mode enabled
 - Local PostgreSQL instance
 
 ### Production
-- Use Alembic migrations for schema changes
+- Alembic migrations are the schema path here too
 - No sample data
 - Debug mode disabled
 - Managed PostgreSQL service (e.g., AWS RDS, Google Cloud SQL)
@@ -163,18 +180,25 @@ After database setup:
 
 ## Alembic Migrations
 
-For future schema changes:
+`alembic upgrade head` on an empty database builds the current schema.
+The same command applies later revisions to a database that already
+has `alembic_version`.
 
 ```bash
-# Create new migration
-alembic revision --autogenerate -m "Description of changes"
-
-# Apply migrations
+# Build or update the schema
 alembic upgrade head
 
-# Rollback migration
+# Create a new revision after a model change
+alembic revision --autogenerate -m "Description of changes"
+
+# Roll back one revision
 alembic downgrade -1
 ```
+
+`alembic stamp head` is only for a database this version already
+built, recorded with `python setup_database.py --adopt-existing` after
+the schema check passes. On a database an older version built, stamping
+head would skip revisions added since.
 
 ## Support
 

@@ -1,5 +1,56 @@
 # Development Journal
 
+## 2026-12-03 - Empty database built by alembic upgrade head (Refs #8, Refs #10)
+
+- Scope: one branch from master `71ec7d5`. That tip had not moved.
+  Refs #8. Refs #10. One pull request to master. No new Alembic
+  revision file. `0001` still has `down_revision = None`, and `0011`
+  is still the head, so a revision that revises `0011` still applies.
+- `0001` creates `companies` and `financial_metrics` when those tables
+  are missing, in the shape from before its own columns, then adds
+  `instrument_type` and `isin` as before. A database that already has
+  the tables takes only the ALTER. Later revisions are unchanged.
+  `alembic upgrade head` on an empty SQLite file and on an empty
+  PostgreSQL schema matches the models (`compare_metadata` is empty,
+  and both ticker indexes are present). Downgrade to base and upgrade
+  again keeps a company row and lands on STOCK.
+- `init_db()` runs that upgrade. Lifespan still calls it with no
+  arguments. A supplied engine is used, and `settings.DATABASE_URL`
+  is not opened on that path. Tables with no `alembic_version` raise
+  `UnversionedDatabaseError` and are not changed. `--adopt-existing`
+  on `setup_database.py` stamps head only when the live schema matches
+  the models, and the rows stay. A mismatch raises
+  `SchemaMismatchError` and changes nothing. Stamping `0001` and
+  upgrading was not used: a current `create_all` database is already
+  at head, and replaying `0002` onward would rebuild tables.
+- The `if args.seed` block in `setup_database.py` is unchanged.
+  `seed_sample_data` still skips a database that already has a company.
+  No ticker-cleanup migration: the seed tickers and `fixtures/demo-v1.json`
+  already match `^[A-Z0-9._\-^=]{1,20}$` (the existing pattern test).
+  `create_all` is gone from `app/`, `main.py`, and `setup_database.py`.
+  It remains in test fixtures and `scripts/seed_demo.py`.
+- Docs: `DATABASE_SETUP.md`, `README.md`, and `docs/ide-startup.md`
+  describe upgrade head for an empty database and `--adopt-existing`
+  for an unversioned one. `docs/api-demo.md` and `docs/HANDOFF.md`
+  say the same. `docs/RUN_V1_LOCAL.md` was not created.
+- Not done: the plan item for cleanup after a migration that fails
+  halfway. Adoption and the unversioned refusal leave the database
+  unchanged. A crash in the middle of `upgrade` is still Alembic's
+  transaction rollback.
+- Verification: no `.env`. SQLite 3.45.1, the CI command, 2669 passed,
+  264 deselected, coverage 97.10%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  264 passed, 2669 deselected. The head comparison was then pointed at
+  the script head instead of the literal `0011`, and the new SQLite
+  and PostgreSQL tests were run again (23 passed, 6 deselected, then
+  6 passed). No live market data. black, isort, and flake8 clean on
+  the new modules and tests. `setup_database.py` still imports the app
+  after `sys.path.append`, which flake8 reports as E402. Two unused
+  imports that were already there (`Session` and `engine`) are gone.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 10:54 to 11:15 CET on 2026-12-03.
+
 ## 2026-12-02 - Import and refresh an instrument from Yahoo in /ui (Refs #172)
 
 - Scope: one branch from master `71ec7d5`. Refs #172. Refs #54.

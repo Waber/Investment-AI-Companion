@@ -161,9 +161,11 @@ curl -q --noproxy '*' -fsS 'http://127.0.0.1:8082/api/v1/companies/?skip=0&limit
 ```
 
 An empty new database should return `[]`. Startup initializes tables through
-`init_db()` during the application lifespan. A database initialization failure
-aborts startup; fix the connection or permissions before restarting. Initialization
-still uses `Base.metadata.create_all`, not Alembic migrations. The root endpoint
+`init_db()` during the application lifespan, which runs `alembic upgrade head`.
+An empty database is created by that upgrade. A database with tables and no
+Alembic version stops startup until `python setup_database.py --adopt-existing`
+confirms the tables match this version. A database initialization failure
+aborts startup; fix the connection or permissions before restarting. The root endpoint
 is not a continuous database health check after startup.
 
 For debugging, set a breakpoint in a GET handler in `app/api/companies.py`, use
