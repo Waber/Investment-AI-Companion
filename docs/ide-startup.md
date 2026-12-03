@@ -99,6 +99,19 @@ commit it. Installing/initializing a PostgreSQL server is a prerequisite, not
 performed by these commands. Redis, Elasticsearch and provider keys are not
 required for the company/financial-metrics CRUD walkthrough.
 
+Do not run `python setup_database.py --seed` on the real database.
+Create the database, then create tables without sample rows:
+
+```bash
+python setup_database.py
+```
+
+Import real instruments after that. `--seed` is for an empty throwaway
+SQLite file. It refuses a PostgreSQL URL and a database that already
+has companies unless `--allow-sample-seed` is set. Do not pass that
+flag against this database. The flag is not an environment variable.
+Details are in [Database Setup](../DATABASE_SETUP.md).
+
 ## 3. Create A Run/Debug Configuration
 
 Create an empty local runtime directory outside the source checkout, for example

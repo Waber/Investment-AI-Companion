@@ -151,6 +151,13 @@ share the time the deadline has left. The limits, with their defaults:
 of http(s) origins. A JSON list works too. The code default for
 `DATABASE_URL` is
 `postgresql://investment_ai@localhost:5432/investment_ai`.
+Do not run `python setup_database.py --seed` on the real database.
+That command loads sample companies (AAPL, MSFT, TSLA). Create the
+database, run `python setup_database.py` with no `--seed`, then
+import real instruments. `--seed` still fills an empty throwaway
+SQLite file. `--allow-sample-seed` overrides the refusal; do not
+pass it against the real database. The flag is not an environment
+variable. See [Database Setup](DATABASE_SETUP.md).
 
 A local backup of that database is
 [Local PostgreSQL backup](docs/postgres-backup.md). From this
