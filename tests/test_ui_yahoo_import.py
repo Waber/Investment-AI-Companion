@@ -5,6 +5,7 @@ this file opens a socket to Yahoo. Assertions are on the HTML and on
 the rows the page stored.
 """
 
+import logging
 from datetime import date
 from urllib.parse import urlsplit
 
@@ -171,6 +172,20 @@ def test_classify_keeps_only_fixed_guard_sentences():
     assert _classify_provider_error(wrapped) == "timeout"
     leaked = ProviderError(f"Yahoo said {_SECRET}")
     assert _classify_provider_error(leaked) == "provider"
+    # Equality, not a substring. A longer sentence that merely contains
+    # a guard message is still a generic provider failure.
+    assert (
+        _classify_provider_error(
+            ProviderError("see Local rate limit reached ...")
+        )
+        == "provider"
+    )
+    assert (
+        _classify_provider_error(
+            ProviderError("prefix Collector deadline reached suffix")
+        )
+        == "provider"
+    )
     assert _classify_provider_error(ProviderError()) == "provider"
     assert notice_context("no_data") == ("yahoo.no_data", True)
     assert notice_context("imported") == ("yahoo.imported", False)
@@ -796,3 +811,274 @@ def test_language_switch_on_the_import_post_returns_to_the_get_form():
         language_next_path(_page_request("POST", "/ui/instruments/7/refresh"))
         == "/ui/instruments/7"
     )
+
+
+class _MetricsRateLimit(FakeCollector):
+    """Company data works. Metrics hit the local rate limit."""
+
+    def __init__(self):
+        super().__init__()
+        self.calls = []
+
+    def fetch_company_info(self, ticker):
+        self.calls.append("company")
+        return super().fetch_company_info(ticker)
+
+    def fetch_key_metrics(self, ticker):
+        self.calls.append("metrics")
+        raise ProviderError("Local rate limit reached")
+
+    def fetch_price_history(self, ticker, period="1y", interval="1d"):
+        self.calls.append("prices")
+        return super().fetch_price_history(
+            ticker, period=period, interval=interval
+        )
+
+
+class _FirstPriceRateLimit(FakeCollector):
+    """The first price call is a rate limit. Later calls would succeed."""
+
+    def __init__(self):
+        super().__init__()
+        self.tickers = []
+
+    def fetch_price_history(self, ticker, period="1y", interval="1d"):
+        self.tickers.append(ticker)
+        if len(self.tickers) == 1:
+            raise ProviderError("Local rate limit reached")
+        return super().fetch_price_history(
+            ticker, period=period, interval=interval
+        )
+
+
+class _NoFundFacts(FakeCollector):
+    def fetch_fund_attributes(self, ticker):
+        return None
+
+
+class _FundProviderFailure(FakeCollector):
+    def fetch_fund_attributes(self, ticker):
+        raise ProviderError("fund body SECRET-FUND")
+
+
+class _MetricsSecret(FakeCollector):
+    """Metrics fail with provider text. Prices still succeed."""
+
+    def __init__(self):
+        super().__init__()
+        self.calls = []
+
+    def fetch_key_metrics(self, ticker):
+        self.calls.append("metrics")
+        raise ProviderError("<script>alert(1)</script>SECRET")
+
+    def fetch_price_history(self, ticker, period="1y", interval="1d"):
+        self.calls.append("prices")
+        return super().fetch_price_history(
+            ticker, period=period, interval=interval
+        )
+
+
+def _add_watchlist(client, *company_ids):
+    session = _session(client)
+    try:
+        repository = WatchlistRepository(session)
+        for company_id in company_ids:
+            repository.add(company_id)
+    finally:
+        session.close()
+
+
+@pytest.mark.asyncio
+async def test_a_metrics_rate_limit_does_not_fetch_prices(client):
+    collector = _MetricsRateLimit()
+    _use(client, collector)
+    response = await _post(client, "/ui/import", {"ticker": "DEMO_PL_TECH"})
+    page = await _follow(client, response)
+    assert "notice=rate_limit" in response.headers["location"]
+    assert CATALOGS["pl"]["yahoo.rate_limit"] in page.text
+    assert CATALOGS["pl"]["yahoo.provider_error"] not in page.text
+    assert "prices" not in collector.calls
+    assert collector.calls == ["company", "metrics"]
+    session = _session(client)
+    try:
+        assert session.query(CompanyDB).count() == 1
+        assert session.query(PriceBarDB).count() == 0
+    finally:
+        session.close()
+
+
+@pytest.mark.asyncio
+async def test_watchlist_refresh_stops_after_the_first_rate_limit(client):
+    first = await _post(client, "/ui/import", {"ticker": "DEMO_PL_TECH"})
+    await _follow(client, first)
+    second = await _post(client, "/ui/import", {"ticker": "DEMO_US_GROWTH"})
+    await _follow(client, second)
+    tech = _company(client, "DEMO_PL_TECH")
+    growth = _company(client, "DEMO_US_GROWTH")
+    _add_watchlist(client, tech.id, growth.id)
+    collector = _FirstPriceRateLimit()
+    _use(client, collector)
+    response = await _post(client, "/ui/watchlist/refresh")
+    page = await _follow(client, response)
+    assert response.status_code == 303
+    assert "notice=rate_limit" in response.headers["location"]
+    assert CATALOGS["pl"]["yahoo.rate_limit"] in page.text
+    assert collector.tickers == ["DEMO_PL_TECH"]
+
+
+@pytest.mark.asyncio
+async def test_fund_unavailable_and_fund_provider_are_shown(client):
+    _use(client, _NoFundFacts())
+    missing = await _post(client, "/ui/import", {"ticker": "DEMO_ETF_WORLD"})
+    page = await _follow(client, missing)
+    assert CATALOGS["pl"]["yahoo.fund_unavailable"] in page.text
+    session = _session(client)
+    try:
+        company = (
+            session.query(CompanyDB)
+            .filter(CompanyDB.ticker == "DEMO_ETF_WORLD")
+            .one()
+        )
+        assert (
+            session.query(FundAttributesDB)
+            .filter(FundAttributesDB.company_id == company.id)
+            .count()
+            == 0
+        )
+    finally:
+        session.close()
+
+    _use(client, _FundProviderFailure())
+    failed = await _post(client, "/ui/import", {"ticker": "DEMO_ETF_GPW"})
+    page = await _follow(client, failed)
+    assert CATALOGS["pl"]["yahoo.fund_provider"] in page.text
+    assert "SECRET-FUND" not in page.text
+    assert "SECRET-FUND" not in failed.headers["location"]
+    client.cookies.set("ui_lang", "en")
+    english = await client.get(failed.headers["location"])
+    assert CATALOGS["en"]["yahoo.fund_unavailable"] not in english.text
+    assert CATALOGS["en"]["yahoo.fund_provider"] in english.text
+
+
+@pytest.mark.asyncio
+async def test_a_later_provider_failure_says_the_save_was_partial(
+    client, caplog
+):
+    secret = "<script>alert(1)</script>SECRET"
+    collector = _MetricsSecret()
+    _use(client, collector)
+    caplog.set_level(logging.DEBUG)
+    response = await _post(client, "/ui/import", {"ticker": "DEMO_PL_TECH"})
+    assert response.status_code == 303
+    location = response.headers["location"]
+    assert "notice=partial" in location
+    assert secret not in location
+    assert "<script>" not in location
+    page = await _follow(client, response)
+    assert CATALOGS["pl"]["yahoo.partial"] in page.text
+    assert CATALOGS["pl"]["yahoo.provider_error"] not in page.text
+    assert secret not in page.text
+    assert "<script>" not in page.text
+    assert "prices" in collector.calls
+    assert secret not in caplog.text
+    assert "<script>" not in caplog.text
+    session = _session(client)
+    try:
+        company = (
+            session.query(CompanyDB)
+            .filter(CompanyDB.ticker == "DEMO_PL_TECH")
+            .one()
+        )
+        assert (
+            session.query(PriceBarDB)
+            .filter(PriceBarDB.instrument_id == company.id)
+            .count()
+            == PERIOD_BARS["5y"]
+        )
+        assert (
+            session.query(FinancialMetricsDB)
+            .filter(FinancialMetricsDB.company_id == company.id)
+            .count()
+            == 0
+        )
+    finally:
+        session.close()
+    client.cookies.set("ui_lang", "en")
+    english = await client.get(location)
+    assert CATALOGS["en"]["yahoo.partial"] in english.text
+    assert secret not in english.text
+
+
+@pytest.mark.asyncio
+async def test_an_etc_import_does_not_fetch_stock_metrics(client):
+    collector = _Recording()
+    _use(client, collector)
+    response = await _post(client, "/ui/import", {"ticker": "DEMO_ETC_GOLD"})
+    page = await _follow(client, response)
+    assert "Demo Physical Gold ETC" in page.text
+    assert collector.calls == ["company", "fund", ("prices", "5y")]
+    assert "metrics" not in collector.calls
+    session = _session(client)
+    try:
+        company = (
+            session.query(CompanyDB)
+            .filter(CompanyDB.ticker == "DEMO_ETC_GOLD")
+            .one()
+        )
+        assert company.instrument_type == "ETC"
+        assert (
+            session.query(FinancialMetricsDB)
+            .filter(FinancialMetricsDB.company_id == company.id)
+            .count()
+            == 0
+        )
+    finally:
+        session.close()
+
+
+@pytest.mark.asyncio
+async def test_an_unexpected_import_error_hides_the_exception_text(
+    client, caplog, monkeypatch
+):
+    secret = "SECRET-EXC-TEXT"
+
+    def boom(*args, **kwargs):
+        raise RuntimeError(secret)
+
+    monkeypatch.setattr("app.ui.yahoo_import.fetch_company_data", boom)
+    caplog.set_level(logging.DEBUG)
+    response = await _post(client, "/ui/import", {"ticker": "DEMO_PL_TECH"})
+    assert response.status_code == 502
+    assert CATALOGS["pl"]["yahoo.provider_error"] in response.text
+    assert secret not in response.text
+    assert "RuntimeError" in caplog.text
+    assert secret not in caplog.text
+    session = _session(client)
+    try:
+        assert session.query(CompanyDB).count() == 0
+    finally:
+        session.close()
+
+
+@pytest.mark.asyncio
+async def test_htmx_list_fragment_includes_the_notice(client):
+    headers = {"HX-Request": "true"}
+    fragment = await client.get(
+        "/ui", headers=headers, params={"notice": "provider"}
+    )
+    assert fragment.status_code == 200
+    assert 'id="instrument-results"' in fragment.text
+    assert 'id="yahoo-result"' in fragment.text
+    assert 'role="alert"' in fragment.text
+    assert 'aria-live="assertive"' in fragment.text
+    assert CATALOGS["pl"]["yahoo.provider_error"] in fragment.text
+    assert "<html" not in fragment.text.casefold()
+    page = await client.get("/ui", params={"notice": "provider"})
+    assert page.text.count('id="yahoo-result"') == 1
+    client.cookies.set("ui_lang", "en")
+    english = await client.get(
+        "/ui", headers=headers, params={"notice": "partial"}
+    )
+    assert CATALOGS["en"]["yahoo.partial"] in english.text
+    assert 'id="yahoo-result"' in english.text

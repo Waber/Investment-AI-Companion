@@ -7,11 +7,16 @@
 - Completed: `GET`/`POST /ui/import`, a refresh on the instrument
   page, and a prices-only watchlist refresh. They call
   `fetch_company_data`, `fetch_financial_metrics` (stocks), and
-  `refresh_prices`. Invalid tickers are 422. No data is 404. A
-  provider failure, rate limit, or deadline is 502 with a catalog
-  sentence. Provider text is not shown. Manual, demo, and fixture
-  metrics and fund rows stay. PL and EN. Yahoo personal-use terms
-  are on the import form.
+  `refresh_prices`. Before anything is stored, an invalid ticker
+  is 422, no data is 404, and a provider failure, rate limit, or
+  deadline is 502. After the company is stored, a later failure
+  is a 303 with `?notice=`. The watchlist refresh is always a
+  303. A generic provider failure after the save says the save
+  was partial. A rate limit stops later calls. Provider text is
+  not shown. Manual, demo, and fixture metrics and fund rows stay.
+  PL and EN. Yahoo personal-use terms are on the import form.
+  The HTMX list fragment includes the notice. QA gaps from
+  `aebaa76` are tests on this branch.
 - Not done: no change to models, schema, collectors, collector
   routes, scoring, or AI adapters. The HTTP routes still collapse
   rate limit and deadline into `Data provider error`; the page
@@ -20,12 +25,13 @@
   `is_synthetic` from the collector. An ETC Yahoo calls `EQUITY`
   is still created as `STOCK`. AUM is still hand-entered when
   Yahoo has no dated value. No scheduled refresh.
-- Tests: no `.env`. SQLite 3.45.1, the CI command: 2688 passed,
-  258 deselected, coverage 96.80%. PostgreSQL 16.15,
+- Tests: no `.env`. SQLite 3.45.1, the CI command: 2695 passed,
+  258 deselected, coverage 96.98%. PostgreSQL 16.15,
   `REQUIRE_POSTGRES=1`, DSN
   `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
-  258 passed, 2688 deselected. black, isort, and flake8 passed on
+  258 passed, 2695 deselected. black, isort, and flake8 passed on
   the changed Python files. No live market-data calls.
+  `tests/test_ui_yahoo_import.py`: 37 passed.
 - Active agents: none on this branch. Blockers: none.
 - Next action: GitHub Actions (SQLite and PostgreSQL) on this head,
   then review. Do not merge.

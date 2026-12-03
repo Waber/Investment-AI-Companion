@@ -14,14 +14,20 @@
   The watchlist has a prices-only refresh. Polish is the default;
   English uses the same keys. The import form states Yahoo's
   personal-use terms. There is no schedule and no new provider.
-- Errors: no data is 404, a provider failure is 502, and a rate
-  limit or a deadline is 502 with its own sentence. The HTTP routes
-  already fold all three into `Data provider error`. The page tells
-  them apart only when the exception text is one of the guard's
-  fixed sentences (`Local rate limit reached`, the two in-flight
-  sentences, `Collector deadline reached`). Any other text, including
-  a provider body, is the generic sentence and is not stored or
-  shown. A missing number stays missing.
+- Errors before anything is stored: an invalid ticker is 422, no
+  data is 404, and a provider failure, rate limit, or deadline is
+  502, each re-rendering the form or the detail page. After the
+  company row is stored, a later failure is a 303 to the detail
+  page with `?notice=`. The watchlist refresh is always a 303,
+  including a rate limit, which stops the rest of the list. A
+  generic provider failure after the save says the save was
+  partial (`yahoo.partial`), not the total-failure sentence. The
+  HTTP routes still fold rate limit and deadline into `Data
+  provider error`. The page tells them apart only when the
+  exception text equals one of the guard's fixed sentences, not
+  when it merely contains one. Any other text, including a
+  provider body, is not stored or shown. A missing number stays
+  missing.
 - Provenance stays with the existing routes. A manual, demo, or
   fixture metrics row and fund-attribute row are left as stored.
   fetch-company still writes the company row as `manual` and does
@@ -38,6 +44,24 @@
   `tests/test_ui_yahoo_import.py` (30 passed).
 - AI model: Grok 4.7 (Cursor cloud agent).
 - Time: about 17:52 to 18:15 CET on 2026-12-02.
+
+## 2026-12-03 - QA gaps on the Yahoo import (Refs #172)
+
+- Scope: the same branch, new commits, no rebase. Still /ui only.
+  QA of `aebaa76` had no blockers. The added tests lock equality
+  for guard sentences, a metrics rate limit that skips prices, a
+  watchlist rate limit that stops after the first row, the fund
+  unavailable and fund-provider sentences, an ETC import that does
+  not fetch stock metrics, the unexpected-exception path, and the
+  HTMX list fragment carrying the notice. A provider failure after
+  the company is stored uses `yahoo.partial`.
+- Verification: no `.env`. SQLite 3.45.1, the CI command, 2695
+  passed, 258 deselected, coverage 96.98%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`: 258 passed, 2695 deselected. No live market
+  data. black, isort, and flake8 clean on the changed Python files.
+  `tests/test_ui_yahoo_import.py`: 37 passed.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 10:42 to 11:20 CET on 2026-12-03.
 
 ## 2026-12-01 - Code review notes on the score follow-ups (Refs #164)
 

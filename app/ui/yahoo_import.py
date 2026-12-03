@@ -79,6 +79,7 @@ _PRIORITY = (
     "timeout",
     "rate_limit",
     "provider",
+    "partial",
     "no_data",
     "no_prices",
     "no_metrics",
@@ -106,6 +107,7 @@ _NOTICE_TEXT = {
     "fund_unavailable": ("yahoo.fund_unavailable", False),
     "fund_provider": ("yahoo.fund_provider", True),
     "provider": ("yahoo.provider_error", True),
+    "partial": ("yahoo.partial", True),
     "rate_limit": ("yahoo.rate_limit", True),
     "timeout": ("yahoo.timeout", True),
     "prices_refreshed": ("yahoo.prices_refreshed", False),
@@ -356,6 +358,19 @@ def _stop_early(code):
     return code in {"timeout", "rate_limit"}
 
 
+def _after_save(code):
+    """Rename a generic provider failure once the company row exists.
+
+    The total-failure sentence is for a fetch that stored nothing.
+    After the company is saved, the same failure is a partial save.
+    A rate limit, a deadline, and a missing-data code keep their own
+    sentences.
+    """
+    if code == "provider":
+        return "partial"
+    return code
+
+
 def _collect(db, collector, ticker, *, company_id, prices_only, success):
     """Run the collector steps and return one ``_Result``.
 
@@ -409,6 +424,7 @@ def _collect(db, collector, ticker, *, company_id, prices_only, success):
             lambda: fetch_financial_metrics(payload, db, noted),
         )
         if metrics_code is not None:
+            metrics_code = _after_save(metrics_code)
             notices.append(metrics_code)
             if _stop_early(metrics_code):
                 return _Result(
@@ -423,7 +439,7 @@ def _collect(db, collector, ticker, *, company_id, prices_only, success):
         lambda: refresh_prices(company_id, db, noted),
     )
     if prices_code is not None:
-        notices.append(prices_code)
+        notices.append(_after_save(prices_code))
     chosen = _worst(item for item in notices if item)
     return _Result(company_id, chosen or success, 200, True)
 
@@ -499,10 +515,12 @@ def import_instrument(
     """Fetch the company, stock metrics, and prices for one ticker.
 
     An invalid ticker is 422 and the form is shown again. No data is
-    404. A provider failure, rate limit, or deadline is 502. The page
-    shows a catalog sentence and never the provider's own text. A
-    ticker that was saved is a 303 to its detail page, including when
-    a later step had nothing to store.
+    404. A provider failure, rate limit, or deadline before anything
+    is stored is 502. The page shows a catalog sentence and never the
+    provider's own text. Once the company is stored, a later failure
+    is a 303 to the detail page. A generic provider failure then says
+    the save was partial. A rate limit or a deadline still uses its
+    own sentence and stops the later calls.
     """
     normalized, error = _validated_ticker(ticker)
     if error is not None:
