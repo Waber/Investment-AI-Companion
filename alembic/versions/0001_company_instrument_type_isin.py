@@ -5,14 +5,29 @@ Revises:
 Create Date: 2026-10-20
 
 Existing rows become STOCK. The ISIN column is null until a caller
-sets one. This revision alters a companies table that already exists.
-It does not create the table. Application startup still uses
-create_all. The full baseline migration is issue #8.
+sets one.
+
+An empty database has no ``companies`` table. This revision creates
+that table, and ``financial_metrics``, in the shape they had before
+this revision's own columns. The ALTER below then adds
+``instrument_type`` and ``isin``. Later revisions add the columns and
+tables that arrived after this one. ``revision`` and ``down_revision``
+stay as they were, so a revision that revises ``0011`` still applies
+on top of this chain.
+
+A database that already has ``companies`` takes only the ALTER. That
+is the path an older ``create_all`` database uses. The new tables are
+not built again, and a short ``financial_metrics`` stub is left for
+revision ``0009`` to extend.
 
 SQLite cannot ADD CONSTRAINT, and rebuilding the table would drop
-companies while financial_metrics still points at it. The CHECK is
-therefore part of the ADD COLUMN on SQLite, and a named constraint
-on PostgreSQL. Neither path copies the table.
+``companies`` while ``financial_metrics`` still points at it. The
+CHECK is therefore part of the ADD COLUMN on SQLite, and a named
+constraint on PostgreSQL. Neither path copies the table.
+
+Downgrade removes the columns this revision added. It does not drop
+``companies`` or ``financial_metrics``: a database that already had
+those tables before ``0001`` must keep them.
 """
 
 import sqlalchemy as sa
@@ -27,8 +42,147 @@ depends_on = None
 _TYPE_CHECK = "instrument_type IN ('STOCK', 'ETF', 'ETC')"
 
 
+def _table_exists(bind, table):
+    """True when ``table`` is already in the current schema.
+
+    SQLite reads ``sqlite_master``. PostgreSQL reads
+    ``information_schema`` for the current schema, so a test schema
+    does not see another schema's table.
+    """
+    if bind.dialect.name == "sqlite":
+        row = bind.execute(
+            sa.text(
+                "SELECT 1 FROM sqlite_master "
+                "WHERE type = 'table' AND name = :table"
+            ),
+            {"table": table},
+        ).scalar()
+        return row is not None
+    row = bind.execute(
+        sa.text(
+            "SELECT 1 FROM information_schema.tables "
+            "WHERE table_schema = current_schema() "
+            "AND table_name = :table"
+        ),
+        {"table": table},
+    ).scalar()
+    return row is not None
+
+
+def _create_companies_before_this_revision() -> None:
+    """The ``companies`` columns that revisions after this one do not add.
+
+    ``instrument_type`` and ``isin`` are added below. ``is_synthetic``
+    and ``source`` are revision ``0009``. The ticker indexes are
+    revisions ``0003`` and ``0007``. ``ix_companies_id`` and
+    ``ix_companies_name`` are not created by a later revision, so they
+    are created here.
+    """
+    op.create_table(
+        "companies",
+        sa.Column("id", sa.Integer(), primary_key=True, nullable=False),
+        sa.Column("name", sa.String(length=255), nullable=False),
+        sa.Column("ticker", sa.String(length=20), nullable=False),
+        sa.Column("sector", sa.String(length=100), nullable=True),
+        sa.Column("industry", sa.String(length=100), nullable=True),
+        sa.Column("description", sa.Text(), nullable=True),
+        sa.Column("website", sa.String(length=500), nullable=True),
+        sa.Column("country", sa.String(length=100), nullable=True),
+        sa.Column("exchange", sa.String(length=50), nullable=True),
+        sa.Column("currency", sa.String(length=3), nullable=True),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+        ),
+        sa.Column("is_active", sa.Boolean(), nullable=True),
+        sa.Column(
+            "last_data_update", sa.DateTime(timezone=True), nullable=True
+        ),
+    )
+    op.create_index("ix_companies_id", "companies", ["id"])
+    op.create_index("ix_companies_name", "companies", ["name"])
+
+
+def _create_financial_metrics_before_source() -> None:
+    """``financial_metrics`` without the ``source`` column from ``0009``.
+
+    The foreign key has no ON DELETE. The application deletes metric
+    rows in the session. The unique key is one row per company, period
+    end, and period type.
+    """
+    op.create_table(
+        "financial_metrics",
+        sa.Column("id", sa.Integer(), primary_key=True, nullable=False),
+        sa.Column(
+            "company_id",
+            sa.Integer(),
+            sa.ForeignKey("companies.id"),
+            nullable=False,
+        ),
+        sa.Column("period_end", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("period_type", sa.String(length=20), nullable=False),
+        sa.Column("revenue", sa.Float(), nullable=True),
+        sa.Column("net_income", sa.Float(), nullable=True),
+        sa.Column("total_assets", sa.Float(), nullable=True),
+        sa.Column("total_liabilities", sa.Float(), nullable=True),
+        sa.Column("total_equity", sa.Float(), nullable=True),
+        sa.Column("roe", sa.Float(), nullable=True),
+        sa.Column("roa", sa.Float(), nullable=True),
+        sa.Column("gross_margin", sa.Float(), nullable=True),
+        sa.Column("net_margin", sa.Float(), nullable=True),
+        sa.Column("current_ratio", sa.Float(), nullable=True),
+        sa.Column("quick_ratio", sa.Float(), nullable=True),
+        sa.Column("debt_to_equity", sa.Float(), nullable=True),
+        sa.Column("debt_to_assets", sa.Float(), nullable=True),
+        sa.Column("asset_turnover", sa.Float(), nullable=True),
+        sa.Column("inventory_turnover", sa.Float(), nullable=True),
+        sa.Column("revenue_growth", sa.Float(), nullable=True),
+        sa.Column("net_income_growth", sa.Float(), nullable=True),
+        sa.Column("pe_ratio", sa.Float(), nullable=True),
+        sa.Column("pb_ratio", sa.Float(), nullable=True),
+        sa.Column("ev_ebitda", sa.Float(), nullable=True),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+        ),
+        sa.UniqueConstraint(
+            "company_id",
+            "period_end",
+            "period_type",
+            name="uq_metrics_company_period",
+        ),
+    )
+    op.create_index("ix_financial_metrics_id", "financial_metrics", ["id"])
+    op.create_index(
+        "ix_financial_metrics_company_id",
+        "financial_metrics",
+        ["company_id"],
+    )
+
+
+def _ensure_base_tables(bind) -> None:
+    """Create the pre-0001 tables when this database does not have them."""
+    if not _table_exists(bind, "companies"):
+        _create_companies_before_this_revision()
+    if not _table_exists(bind, "financial_metrics"):
+        _create_financial_metrics_before_source()
+
+
 def upgrade() -> None:
     bind = op.get_bind()
+    _ensure_base_tables(bind)
     if bind.dialect.name == "sqlite":
         op.execute(
             "ALTER TABLE companies ADD COLUMN instrument_type "

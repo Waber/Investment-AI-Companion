@@ -236,8 +236,12 @@ What differs from the previous write rules:
   the exception is not copied into the body.
 
 An existing database does not gain these columns by itself. Startup
-creates missing tables and then refuses to serve when `companies`
-exists without `instrument_type` or `isin`. An Alembic-managed
+runs `alembic upgrade head`. An empty database is built by that
+upgrade. A database with tables and no Alembic version is refused
+until `python setup_database.py --adopt-existing` confirms it matches.
+Startup still refuses to serve when `companies`
+exists without `instrument_type` or `isin` because the version was
+stamped without those columns. An Alembic-managed
 database runs `alembic upgrade head` (revision `0001` for these
 columns, the `ck_companies_instrument_type` CHECK, and the
 `uq_companies_isin` unique index, revision `0002` for `price_bars`,
@@ -269,8 +273,9 @@ A database that an older
 startup `create_all` built without `instrument_type` and `isin` needs
 that upgrade. Adding the columns by hand skips the CHECK, the
 `uq_companies_isin` unique index, and `alembic stamp head`.
-`alembic stamp head` is only for a fresh `create_all` database that
-the current version built. That database already has the columns, so
+`alembic stamp head` is only for a database the current version
+built. `python setup_database.py --adopt-existing` does that stamp
+after the schema check. That database already has the columns, so
 it is stamped, not upgraded. On a database an older version built,
 `alembic stamp head` would skip the revisions added since.
 
@@ -470,8 +475,8 @@ trailing slash.
 ## Stop And Restart The Isolated Runtime
 
 The coordinator provisions PostgreSQL 14.19, role `demo`, database
-`investment_demo`. Existing startup runs `Base.metadata.create_all`; this demo
-does not add or run migrations. These commands reuse the existing cluster only.
+`investment_demo`. That demo's startup ran `Base.metadata.create_all` and did
+not run migrations. These commands reuse the existing cluster only.
 Do not run `initdb`, drop databases, or delete the runtime directory.
 This block is historical. Substitute your own `$TMPDIR` path; do not reuse
 another machine's temporary directory.

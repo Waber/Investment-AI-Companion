@@ -174,11 +174,18 @@ The command reads `DATABASE_URL` from the environment or from `.env`.
 It does not print the password. The dump file is written outside
 this repository.
 
-Startup creates missing tables with `create_all`. It does not add
-columns to a table that is already there. `instrument_type` and
-`isin` on `companies` are revision `0001`. `closed_at` on `theses` is
-revision `0008`. If one of those columns is absent, the process stops
-before it serves and names the missing columns.
+Startup runs `alembic upgrade head` through `init_db()`. An empty
+database gets the current schema from that chain. A database that
+already has an Alembic version is upgraded to head. A database that
+has tables and no `alembic_version` stops startup and changes nothing.
+`python setup_database.py --adopt-existing` checks columns, types,
+nullability, keys, and constraints. When they match, it records
+`alembic stamp head` and keeps the rows. A mismatch is refused.
+`instrument_type` and `isin` on `companies` are revision `0001`, with
+the `ck_companies_instrument_type` CHECK and the `uq_companies_isin`
+unique index. `closed_at` on `theses` is revision `0008`. If one of
+those columns is absent on a database that was stamped without them,
+the process stops before it serves and names the missing columns.
 
 - An Alembic-managed database runs `alembic upgrade head`. That
   applies revision `0001` (the columns, the
@@ -223,13 +230,14 @@ before it serves and names the missing columns.
   - from 2026-10-21 19:35 until 2026-10-22 12:08: `alembic stamp 0005`;
   - from 2026-10-22 12:08 until 2026-10-23 13:02: `alembic stamp 0006`;
   - after 2026-10-23 13:02: `alembic stamp 0007`.
-- A database that this version's `create_all` just built already has
-  the columns and `uq_companies_ticker`. Record that with
-  `alembic stamp head`. Do not run `alembic upgrade head` on it: the
-  upgrade alters a table that already has the columns and fails.
-  `alembic stamp head` is only for a database the current version
-  built. On a database an older version built it would skip the
-  revisions added since, such as `0008`.
+- A database that this version's models already describe, with no
+  Alembic version, is recorded by
+  `python setup_database.py --adopt-existing`. That runs
+  `alembic stamp head` only after the schema check. Do not run
+  `alembic upgrade head` on it: the upgrade alters a table that
+  already has the columns and fails. `alembic stamp head` is only for
+  a database the current version built. On a database an older version
+  built it would skip the revisions added since, such as `0008`.
 
 4. Start the API on loopback:
 

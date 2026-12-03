@@ -1,5 +1,44 @@
 # Current Work State
 
+## Empty-database migrations (Refs #8, Refs #10): 2026-12-03, in review
+
+- Branch `cursor/migrations-from-empty-efd9`, from master `71ec7d5`.
+  That tip had not moved. One pull request to master. Refs #8. Refs
+  #10. No new Alembic revision. `0001.down_revision` is still `None`.
+  `0011` is still the head. The agent does not merge.
+- Completed:
+  - `0001` creates `companies` and `financial_metrics` when they are
+    missing, then adds `instrument_type` and `isin`. An empty SQLite
+    database and an empty PostgreSQL schema reach a schema that
+    matches the models. Downgrade to base and upgrade again keeps the
+    inserted company row.
+  - `init_db()` runs `alembic upgrade head`. Lifespan still calls it
+    with no arguments. Tables and no `alembic_version` raise, and
+    nothing is written. `--adopt-existing` stamps head only when the
+    schema matches, and the rows stay. A mismatch changes nothing.
+  - `setup_database.py` forwards that flag. The `--seed` block is
+    unchanged.
+  - Setup docs (`DATABASE_SETUP.md`, `README.md`, `docs/ide-startup.md`,
+    plus the startup notes in `docs/api-demo.md` and `docs/HANDOFF.md`)
+    describe the upgrade path. `docs/RUN_V1_LOCAL.md` was not created.
+  - No ticker-cleanup migration. Seed and demo tickers already match
+    the write pattern.
+- Not done: a test that a migration crash halfway leaves no partial
+  version beyond Alembic's own transaction. Code review. The agent
+  does not merge.
+- Tests: no `.env`. SQLite 3.45.1, the CI command: 2669 passed, 264
+  deselected, coverage 97.10%. PostgreSQL 16.15, `REQUIRE_POSTGRES=1`,
+  DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  264 passed, 2669 deselected. After that, the new tests compare the
+  version with the script head; those files passed again (SQLite 23
+  passed, 6 deselected; PostgreSQL 6 passed). black, isort, and flake8
+  passed on the new modules and tests. `setup_database.py` still
+  imports the app after `sys.path.append` (flake8 E402). No live
+  market-data calls.
+- Active agents: none on this branch. Open pull requests #167 (revision
+  `0012`, `down_revision` `0011`) and #175 (`--seed` guard in
+  `setup_database.py`) were not edited. Blockers: none.
 ## Seed guard for setup_database.py (Refs #171): 2026-12-04, in review
 
 - Branch `cursor/block-seed-on-production-db-b891`, rebased onto
