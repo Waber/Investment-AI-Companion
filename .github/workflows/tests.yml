@@ -162,6 +162,12 @@ jobs:
               connection.close()
           PY
 
+      - name: Install PostgreSQL client tools
+        # The backup test runs pg_dump and pg_restore on the runner.
+        # The service container is only the server. Ubuntu 24.04's
+        # postgresql-client-16 matches the postgres:16.15 service.
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client-16
+
       - name: Run PostgreSQL integration tests
         # -m integration replaces addopts "-m not integration".
         # No coverage flags: this job does not run the SQLite suite.

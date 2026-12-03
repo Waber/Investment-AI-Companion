@@ -1,5 +1,48 @@
 # Development Journal
 
+## 2026-12-03 - Local PostgreSQL backup and restore (Refs #170)
+
+- Scope: one branch from master `71ec7d5`. That tip had not moved.
+  Refs #170. #170 stays open. No Alembic revision. No change to
+  models, migrations, collectors, scoring, or the `/ui` pages.
+- `scripts/postgres_backup.py` writes a custom-format dump
+  (`pg_dump -Fc`) and restores it with `pg_restore` into another
+  database. The password is read from `DATABASE_URL` (the
+  environment, then `.env`) and passed as `PGPASSWORD`. It is not
+  placed on the command line and it is not printed.
+  `RESTORE_DATABASE_URL` may also live in `.env`. `--target-url`
+  overrides it.
+- The default dump path on macOS is
+  `~/Library/Application Support/Investment-AI-Companion/backups/`
+  with a UTC timestamp in the file name. The directory is mode
+  `0700` and the file is mode `0600`. An existing file is left in
+  place. A path inside the repository is refused. `*.dump` is in
+  `.gitignore`.
+- Restore refuses the database named by `DATABASE_URL`, including
+  another loopback host, a different role, or the same name and
+  port when one URL is local. A target that already has relations
+  is refused unless `--allow-non-empty` is set. That flag does not
+  drop objects. `pg_restore` runs in one transaction. A failed
+  `pg_dump` removes a partial file. Exit 2 is a refusal. Exit 1 is
+  a tool failure.
+- Docs: `docs/postgres-backup.md` (macOS commands, a sample path,
+  and a retention habit) and a short pointer in `README.md`.
+  Issue #173 can link to that page. This change does not add
+  `docs/RUN_V1_LOCAL.md`.
+- The PostgreSQL job installs `postgresql-client-16` so the
+  integration test can run `pg_dump` and `pg_restore`. The test
+  creates two databases beside `TEST_POSTGRES_DSN`, dumps one
+  known row, restores it into the empty database, and checks the
+  row. A second restore is refused and the row stays.
+- Verification: no `.env`. SQLite 3.45.1, the CI command, 2691
+  passed, 260 deselected, coverage 96.86%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  260 passed, 2691 deselected. No live market data. black, isort,
+  and flake8 clean on the changed Python files.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 10:25 to 10:50 CET on 2026-12-03.
+
 ## 2026-12-02 - Import and refresh an instrument from Yahoo in /ui (Refs #172)
 
 - Scope: one branch from master `71ec7d5`. Refs #172. Refs #54.

@@ -46,6 +46,10 @@ logs/
 *.db
 *.sqlite3
 
+# Local PostgreSQL custom-format dumps (pg_dump -Fc).
+# The backup command writes these outside the repository.
+*.dump
+
 # Disposable SQLite file created by the /ui demo commands.
 /demo/
 

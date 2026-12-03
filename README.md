@@ -152,6 +152,18 @@ of http(s) origins. A JSON list works too. The code default for
 `DATABASE_URL` is
 `postgresql://investment_ai@localhost:5432/investment_ai`.
 
+A local backup of that database is
+[Local PostgreSQL backup](docs/postgres-backup.md). From this
+repository, with the virtual environment active:
+
+```bash
+python -m scripts.postgres_backup backup
+```
+
+The command reads `DATABASE_URL` from the environment or from `.env`.
+It does not print the password. The dump file is written outside
+this repository.
+
 Startup creates missing tables with `create_all`. It does not add
 columns to a table that is already there. `instrument_type` and
 `isin` on `companies` are revision `0001`. `closed_at` on `theses` is
