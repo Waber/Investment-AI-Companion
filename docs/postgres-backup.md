@@ -73,7 +73,7 @@ On a Mac the file is written under:
 A sample name, with the database name and a UTC timestamp:
 
 ```text
-/Users/you/Library/Application Support/Investment-AI-Companion/backups/investment-ai-investment_ai-20261203T092500Z.dump
+~/Library/Application Support/Investment-AI-Companion/backups/investment-ai-investment_ai-20261203T092500Z.dump
 ```
 
 The directory is created with mode `0700` and the file with mode
@@ -111,7 +111,7 @@ RESTORE_DATABASE_URL=postgresql://investment_ai:your-password@localhost:5432/inv
 
 ```bash
 python -m scripts.postgres_backup restore \
-  "/Users/you/Library/Application Support/Investment-AI-Companion/backups/investment-ai-investment_ai-20261203T092500Z.dump"
+  "$HOME/Library/Application Support/Investment-AI-Companion/backups/investment-ai-investment_ai-20261203T092500Z.dump"
 ```
 
 The environment variable wins over the same name in `.env`.
