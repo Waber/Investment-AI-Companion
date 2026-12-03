@@ -47,7 +47,8 @@
 
 ## 2026-12-03 - QA gaps on the Yahoo import (Refs #172)
 
-- Scope: the same branch, new commits, no rebase. Still /ui only.
+- Scope: the same branch, follow-up commit `e8d2eb1`, no rebase.
+  Still /ui only.
   QA of `aebaa76` had no blockers. The added tests lock equality
   for guard sentences, a metrics rate limit that skips prices, a
   watchlist rate limit that stops after the first row, the fund
@@ -62,6 +63,24 @@
   `tests/test_ui_yahoo_import.py`: 37 passed.
 - AI model: Grok 4.7 (Cursor cloud agent).
 - Time: about 10:42 to 11:20 CET on 2026-12-03.
+
+## 2026-12-03 - QA delta on the Yahoo import (Refs #172)
+
+- Scope: one follow-up commit after `e8d2eb1`, no rebase. Still /ui
+  and tests. The ETC import already succeeded. The metrics route
+  returns 400 for a non-stock before it calls the collector, so the
+  earlier call-list assertion did not notice a widened type check.
+  The test now requires `notice=imported` and no partial sentence.
+  A price failure after stored metrics is `notice=partial`. An
+  unknown `notice` query is dropped from the language-switch field
+  and is not rendered.
+- Verification: no `.env`. SQLite 3.45.1, the CI command, 2697
+  passed, 258 deselected, coverage 96.98%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`: 258 passed, 2697 deselected. No live market
+  data. black, isort, and flake8 clean on the changed Python files.
+  `tests/test_ui_yahoo_import.py`: 39 passed.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 11:00 to 11:40 CET on 2026-12-03.
 
 ## 2026-12-01 - Code review notes on the score follow-ups (Refs #164)
 

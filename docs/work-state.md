@@ -25,13 +25,15 @@
   `is_synthetic` from the collector. An ETC Yahoo calls `EQUITY`
   is still created as `STOCK`. AUM is still hand-entered when
   Yahoo has no dated value. No scheduled refresh.
-- Tests: no `.env`. SQLite 3.45.1, the CI command: 2695 passed,
+- Tests: no `.env`. SQLite 3.45.1, the CI command: 2697 passed,
   258 deselected, coverage 96.98%. PostgreSQL 16.15,
   `REQUIRE_POSTGRES=1`, DSN
   `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
-  258 passed, 2695 deselected. black, isort, and flake8 passed on
+  258 passed, 2697 deselected. black, isort, and flake8 passed on
   the changed Python files. No live market-data calls.
-  `tests/test_ui_yahoo_import.py`: 37 passed.
+  `tests/test_ui_yahoo_import.py`: 39 passed. The ETC case requires
+  `notice=imported`. A price failure after metrics is
+  `notice=partial`. An unknown notice is not echoed.
 - Active agents: none on this branch. Blockers: none.
 - Next action: GitHub Actions (SQLite and PostgreSQL) on this head,
   then review. Do not merge.

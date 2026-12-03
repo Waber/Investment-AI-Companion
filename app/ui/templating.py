@@ -154,6 +154,32 @@ def _get_form_for_post(path):
     return None
 
 
+def _drop_unknown_notice(query):
+    """Drop a ``notice`` value the page will not render.
+
+    The language switch copies the query into a hidden field. An
+    unknown notice is not a catalog key. Leaving it there would echo
+    the caller's text, including markup. A known code stays.
+    """
+    if not query or "notice" not in query:
+        return query
+    from urllib.parse import parse_qsl, urlencode
+
+    from app.ui.yahoo_import import notice_context
+
+    pairs = parse_qsl(query, keep_blank_values=True)
+    kept = []
+    changed = False
+    for key, value in pairs:
+        if key == "notice" and notice_context(value)[0] is None:
+            changed = True
+            continue
+        kept.append((key, value))
+    if not changed:
+        return query
+    return urlencode(kept)
+
+
 def language_next_path(request):
     """Path the language buttons can open with a GET.
 
@@ -161,10 +187,11 @@ def language_next_path(request):
     A page rendered from a POST (a 422 or a 400) was built at the
     form action. Some of those actions do not accept GET, so opening
     them is a 405. The switch names the GET form instead. A POST
-    with no form to return to uses ``/ui``.
+    with no form to return to uses ``/ui``. An unknown ``notice``
+    is removed so the hidden field does not echo it.
     """
     path = request.url.path
-    query = request.url.query
+    query = _drop_unknown_notice(request.url.query)
     if request.method.upper() == "GET":
         return _path_with_query(path, query)
     form = _get_form_for_post(path)

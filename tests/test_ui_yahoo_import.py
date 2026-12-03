@@ -1012,11 +1012,23 @@ async def test_a_later_provider_failure_says_the_save_was_partial(
 
 @pytest.mark.asyncio
 async def test_an_etc_import_does_not_fetch_stock_metrics(client):
+    """A successful ETC import stores the fund and the prices only.
+
+    ``fetch_financial_metrics`` answers 400 for anything that is not a
+    stock, and it does that before it calls the collector. Widening
+    the page's type check to include ETC would therefore still leave
+    ``metrics`` off the call list. The redirect would be
+    ``notice=partial`` instead of ``notice=imported``.
+    """
     collector = _Recording()
     _use(client, collector)
     response = await _post(client, "/ui/import", {"ticker": "DEMO_ETC_GOLD"})
+    assert response.status_code == 303
+    assert "notice=imported" in response.headers["location"]
     page = await _follow(client, response)
     assert "Demo Physical Gold ETC" in page.text
+    assert CATALOGS["pl"]["yahoo.imported"] in page.text
+    assert CATALOGS["pl"]["yahoo.partial"] not in page.text
     assert collector.calls == ["company", "fund", ("prices", "5y")]
     assert "metrics" not in collector.calls
     session = _session(client)
@@ -1033,8 +1045,79 @@ async def test_an_etc_import_does_not_fetch_stock_metrics(client):
             .count()
             == 0
         )
+        assert (
+            session.query(PriceBarDB)
+            .filter(PriceBarDB.instrument_id == company.id)
+            .count()
+            == PERIOD_BARS["5y"]
+        )
     finally:
         session.close()
+
+
+class _PricesProviderFailure(FakeCollector):
+    """Metrics come from the fake. The price call is a provider failure."""
+
+    def fetch_price_history(self, ticker, period="1y", interval="1d"):
+        raise ProviderError("price SECRET-PRICE")
+
+
+@pytest.mark.asyncio
+async def test_a_price_failure_after_metrics_is_a_partial_save(client):
+    _use(client, _PricesProviderFailure())
+    response = await _post(client, "/ui/import", {"ticker": "DEMO_PL_TECH"})
+    assert response.status_code == 303
+    location = response.headers["location"]
+    assert "notice=partial" in location
+    assert "notice=provider" not in location
+    assert "SECRET-PRICE" not in location
+    page = await _follow(client, response)
+    assert CATALOGS["pl"]["yahoo.partial"] in page.text
+    assert CATALOGS["pl"]["yahoo.provider_error"] not in page.text
+    assert "SECRET-PRICE" not in page.text
+    session = _session(client)
+    try:
+        company = (
+            session.query(CompanyDB)
+            .filter(CompanyDB.ticker == "DEMO_PL_TECH")
+            .one()
+        )
+        metrics = (
+            session.query(FinancialMetricsDB)
+            .filter(FinancialMetricsDB.company_id == company.id)
+            .one()
+        )
+        assert metrics.pe_ratio == 24.5
+        assert (
+            session.query(PriceBarDB)
+            .filter(PriceBarDB.instrument_id == company.id)
+            .count()
+            == 0
+        )
+    finally:
+        session.close()
+
+
+@pytest.mark.asyncio
+async def test_an_unknown_notice_is_not_echoed(client):
+    evil = "<script>alert(1)</script>"
+    page = await client.get("/ui", params={"notice": evil})
+    assert page.status_code == 200
+    assert evil not in page.text
+    assert "alert(1)" not in page.text
+    assert page.text.count('id="yahoo-result"') == 1
+    fragment = await client.get(
+        "/ui",
+        headers={"HX-Request": "true"},
+        params={"notice": evil},
+    )
+    assert fragment.status_code == 200
+    assert evil not in fragment.text
+    assert "alert(1)" not in fragment.text
+    assert 'id="yahoo-result"' in fragment.text
+    assert 'role="status"' in fragment.text
+    assert CATALOGS["pl"]["yahoo.provider_error"] not in fragment.text
+    assert CATALOGS["pl"]["yahoo.partial"] not in fragment.text
 
 
 @pytest.mark.asyncio
