@@ -37,11 +37,18 @@ Then import real instruments through the application (the company forms, or the 
 
 ### Manual Setup
 
+Create an empty database, then build the schema with migrations.
+`setup_database.py` and application startup both run
+`alembic upgrade head`. They do not call `create_all`.
+
 ```bash
-# 1. Create database
+# 1. Create an empty database
 createdb investment_ai
 
-# 2. Run the application (tables will be created automatically)
+# 2. Build the current schema
+python setup_database.py
+
+# 3. Start the application
 python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 
 # 3. After the first start, record the Alembic revision of this version.
@@ -49,6 +56,28 @@ alembic stamp head
 ```
 
 Startup also uses `create_all`, so step 3 is needed for the same reason as in the safe path above.
+
+Startup on an empty database runs the same upgrade. A database that
+already has an Alembic version is upgraded to head.
+
+`--seed` still loads the sample companies after the schema exists.
+Use it only on a disposable database.
+
+```bash
+python setup_database.py --seed
+```
+
+A database that already has tables and no `alembic_version` is left
+unchanged. `--adopt-existing` checks columns, types, nullability,
+keys, and constraints against the current models. When they match, it
+records the current revision with `alembic stamp head` and keeps the
+rows. A mismatch stops with no changes. Do not run
+`alembic upgrade head` on that database: the upgrade alters tables
+that already have the current columns and fails.
+
+```bash
+python setup_database.py --adopt-existing
+```
 
 ## Database Configuration
 
@@ -181,18 +210,25 @@ After database setup:
 
 ## Alembic Migrations
 
-For future schema changes:
+`alembic upgrade head` on an empty database builds the current schema.
+The same command applies later revisions to a database that already
+has `alembic_version`.
 
 ```bash
-# Create new migration
-alembic revision --autogenerate -m "Description of changes"
-
-# Apply migrations
+# Build or update the schema
 alembic upgrade head
 
-# Rollback migration
+# Create a new revision after a model change
+alembic revision --autogenerate -m "Description of changes"
+
+# Roll back one revision
 alembic downgrade -1
 ```
+
+`alembic stamp head` is only for a database this version already
+built, recorded with `python setup_database.py --adopt-existing` after
+the schema check passes. On a database an older version built, stamping
+head would skip revisions added since.
 
 ## Support
 

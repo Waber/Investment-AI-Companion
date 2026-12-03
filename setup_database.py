@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Create tables, and optionally load legacy sample companies.
+"""Migrate the database to head, and optionally load sample companies.
 
-``python setup_database.py`` creates tables and does not load sample
-rows. ``python setup_database.py --seed`` loads AAPL, MSFT, and TSLA
-into an empty SQLite file. A PostgreSQL URL, any other non-SQLite
-URL, and a database that already has a company are refused unless
-``--allow-sample-seed`` is passed. The refusal exits with status 1
-and writes no sample rows.
+``python setup_database.py`` runs ``alembic upgrade head`` and does not
+load sample rows. ``python setup_database.py --adopt-existing`` records
+an unversioned database whose tables already match this version.
+``python setup_database.py --seed`` loads AAPL, MSFT, and TSLA into an
+empty SQLite file. A PostgreSQL URL, any other non-SQLite URL, and a
+database that already has a company are refused unless
+``--allow-sample-seed`` is passed. The refusal exits with status 1 and
+writes no sample rows.
 
 Do not run ``--seed`` on the real database. The override is the
 command-line flag only. An environment variable cannot turn it on.
@@ -180,6 +182,14 @@ def _parser() -> argparse.ArgumentParser:
             "company is still left unchanged."
         ),
     )
+    parser.add_argument(
+        "--adopt-existing",
+        action="store_true",
+        help=(
+            "Record an unversioned database whose tables already match "
+            "this version. Refuses a database that does not match."
+        ),
+    )
     return parser
 
 
@@ -215,8 +225,9 @@ def main(argv: list[str] | None = None) -> None:
                 _refuse(_COMPANIES_MESSAGE)
 
         print("🚀 Setting up database for Investment AI Companion...")
+        # Migrate to head, or stamp head when --adopt-existing matches.
         print("📋 Creating database tables...")
-        init_db()
+        init_db(adopt_existing=args.adopt_existing)
         print("✅ Database tables created successfully!")
 
         if args.seed:

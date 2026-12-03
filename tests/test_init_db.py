@@ -11,6 +11,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.core import init_db as database_initializer
 from app.core.database import Base
+from app.core.migrations import UnversionedDatabaseError
 from app.models.database_models import CompanyDB, FinancialMetricsDB
 
 
@@ -50,13 +51,14 @@ def test_missing_company_table_is_left_for_create_all(memory_engine):
     database_initializer.require_company_instrument_columns(memory_engine)
 
 
-def test_init_db_rejects_a_companies_table_without_the_new_columns(
+def test_init_db_rejects_an_unversioned_companies_table(
     monkeypatch, memory_engine
 ):
-    """An older create_all database has the table and not the columns.
+    """Tables without alembic_version are not upgraded automatically.
 
-    Startup must stop before it serves. The message names both
-    columns and the two Alembic commands.
+    The table is unchanged, and no version row is written. The message
+    names the adoption command and the objects a hand-added column
+    would skip.
     """
     with memory_engine.begin() as connection:
         connection.execute(
@@ -67,21 +69,32 @@ def test_init_db_rejects_a_companies_table_without_the_new_columns(
                 "ticker VARCHAR(20) NOT NULL)"
             )
         )
+        connection.execute(
+            text("INSERT INTO companies (name, ticker) VALUES ('Old', 'OLD')")
+        )
     monkeypatch.setattr(database_initializer, "engine", memory_engine)
 
-    with pytest.raises(database_initializer.CompanySchemaError) as error:
+    with pytest.raises(UnversionedDatabaseError) as error:
         database_initializer.init_db()
 
     message = str(error.value)
-    assert "instrument_type" in message
-    assert "isin" in message
-    assert "alembic upgrade head" in message
+    assert "Nothing was changed" in message
+    assert "--adopt-existing" in message
     assert "alembic stamp head" in message
-    assert "not `alembic upgrade head`" in message
     assert "ck_companies_instrument_type" in message
     assert "uq_companies_isin" in message
-    assert "or the columns added" not in message
-    assert "or add the columns" not in message
+    assert "Do not run `alembic upgrade head`" in message
+    with memory_engine.connect() as connection:
+        columns = {
+            column["name"]
+            for column in inspect(connection).get_columns("companies")
+        }
+        assert columns == {"id", "name", "ticker"}
+        assert (
+            connection.execute(text("SELECT ticker FROM companies")).scalar()
+            == "OLD"
+        )
+        assert "alembic_version" not in inspect(connection).get_table_names()
 
 
 @pytest.mark.parametrize("present", ["instrument_type", "isin"])
@@ -115,12 +128,13 @@ def test_current_theses_table_passes(memory_engine):
     database_initializer.require_thesis_closed_at_column(memory_engine)
 
 
-def test_init_db_rejects_theses_without_closed_at(monkeypatch, memory_engine):
-    """A create_all database from before revision 0008.
+def test_init_db_rejects_unversioned_theses_without_adopting(
+    monkeypatch, memory_engine
+):
+    """An old theses table is not altered when no version is recorded.
 
-    create_all leaves the old theses table as it is, so startup must
-    stop before it serves. ``alembic stamp head`` would record 0008
-    without adding the column, so the message names an older stamp.
+    ``alembic stamp head`` would record 0008 without adding the column.
+    Startup refuses the database instead, and the column stays absent.
     """
     with memory_engine.begin() as connection:
         connection.execute(
@@ -134,15 +148,17 @@ def test_init_db_rejects_theses_without_closed_at(monkeypatch, memory_engine):
         )
     monkeypatch.setattr(database_initializer, "engine", memory_engine)
 
-    with pytest.raises(database_initializer.ThesisSchemaError) as error:
+    with pytest.raises(UnversionedDatabaseError) as error:
         database_initializer.init_db()
 
-    message = str(error.value)
-    assert "theses is missing closed_at" in message
-    assert "alembic upgrade head" in message
-    assert "alembic stamp 0007" in message
-    assert "2026-10-24" in message
-    assert "alembic stamp head" not in message
+    assert "Nothing was changed" in str(error.value)
+    with memory_engine.connect() as connection:
+        columns = {
+            column["name"]
+            for column in inspect(connection).get_columns("theses")
+        }
+        assert "closed_at" not in columns
+        assert "alembic_version" not in inspect(connection).get_table_names()
 
 
 def test_init_db_is_safe_to_repeat(monkeypatch, memory_engine):
@@ -313,3 +329,16 @@ def test_a_database_error_after_the_flush_leaves_the_session_usable(
         database_initializer.seed_sample_data(session)
 
     assert session.query(CompanyDB).count() == 0
+
+
+def test_production_code_does_not_call_create_all():
+    """Schema changes in app code go through Alembic, not create_all."""
+    root = Path(__file__).resolve().parents[1]
+    paths = [root / "main.py", root / "setup_database.py"]
+    paths.extend(path for path in (root / "app").rglob("*.py"))
+    offenders = [
+        str(path.relative_to(root))
+        for path in paths
+        if ".create_all(" in path.read_text()
+    ]
+    assert offenders == []

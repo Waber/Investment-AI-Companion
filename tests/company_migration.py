@@ -14,6 +14,7 @@ from sqlalchemy.exc import SAWarning
 
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -44,6 +45,19 @@ def _config(connection):
 
 def upgrade_head(connection):
     command.upgrade(_config(connection), "head")
+
+
+def script_head():
+    """The one revision ``upgrade head`` currently applies.
+
+    Callers compare ``alembic_version`` with this value. A later
+    revision that revises the current head does not need this helper
+    to name that revision.
+    """
+    script = ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini")))
+    heads = script.get_heads()
+    assert len(heads) == 1
+    return heads[0]
 
 
 def upgrade_to(connection, revision):
