@@ -1,5 +1,36 @@
 # Current Work State
 
+## Seed guard for setup_database.py (Refs #171): 2026-12-03, in review
+
+- Branch `cursor/block-seed-on-production-db-b891`, from master
+  `71ec7d5`. That tip had not moved. One pull request to master.
+  Refs #171. No Alembic revision. The agent does not merge.
+- Completed: `python setup_database.py --seed` refuses a PostgreSQL
+  URL (including `postgres://`, a driver suffix, and the code
+  default when `DATABASE_URL` is unset), any other non-SQLite URL,
+  an unreadable URL, and a database that already has a company.
+  Exit status 1. The message is on stderr, names the reason, and
+  does not include the URL. The engine is imported only after the
+  URL check allows the command, so a refused PostgreSQL URL is not
+  contacted. An empty SQLite file can still be seeded.
+  `--allow-sample-seed` is the only override and is not an
+  environment variable. With that flag, the seeder still skips a
+  database that already has a company. A failed company check
+  refuses and does not print the driver error. Sample ratios stay
+  percents (Refs #136). `DATABASE_SETUP.md`, `README.md`,
+  `docs/ide-startup.md`, `docs/demo-data.md`, and
+  `DOCKER_INVESTIGATION.md` describe the v1.0 path: create the
+  database, create tables with no `--seed`, then import real
+  instruments.
+- Tests: no `.env`. SQLite 3.45.1, the CI command: 2688 passed,
+  258 deselected, coverage 97.22%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  258 passed, 2688 deselected. black, isort, and flake8 passed on
+  `setup_database.py` and `tests/test_setup_database_seed_guard.py`.
+  No live market-data calls. Coverage is the CI set (`app`, `main`,
+  `scripts`); `setup_database.py` is outside that set, same as
+  before.
 ## Local PostgreSQL backup and restore (Refs #170): 2026-12-04, in review
 
 - Branch `cursor/postgres-backup-restore-c3ac`, PR #176 to master,

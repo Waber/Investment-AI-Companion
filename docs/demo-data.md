@@ -239,7 +239,10 @@ an API backed by valuable data. The server process needs
 requests carry an HMAC of that key. The flag off, a different key, or a peer
 that is not loopback stores a manual company instead.
 Do not use `setup_database.py --seed` for this
-fixture: that legacy seed uses a different dataset and skips nonempty databases.
+fixture. That command loads a different dataset (AAPL, MSFT, TSLA).
+It refuses a PostgreSQL URL and a database that already has companies
+unless `--allow-sample-seed` is passed, and the seeder still skips a
+database that already has a company.
 
 ## Deploy note for the demo-seed header
 
