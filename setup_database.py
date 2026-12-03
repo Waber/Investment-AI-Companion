@@ -55,6 +55,7 @@ _CHECK_MESSAGE = (
     "Refusing to seed because the database could not be checked "
     "for existing companies. No sample rows were written."
 )
+_SETUP_FAILED_MESSAGE = "Database setup failed. No sample rows were written."
 
 
 class SeedRefused(RuntimeError):
@@ -117,7 +118,10 @@ def open_database():
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Setup database for Investment AI Companion"
+        description="Setup database for Investment AI Companion",
+        # A prefix of --allow-sample-seed must not count as the
+        # override. --a, --allow, and --allow-s are unknown arguments.
+        allow_abbrev=False,
     )
     parser.add_argument(
         "--seed",
@@ -187,13 +191,10 @@ def main(argv: list[str] | None = None) -> None:
         )
     except SeedRefused as refused:
         _refuse(str(refused))
-    except Exception as exc:
-        print(f"❌ Error setting up database: {exc}")
-        print("\n🔧 Troubleshooting tips:")
-        print("1. Make sure PostgreSQL is running")
-        print("2. Check your .env file has correct DATABASE_URL")
-        print("3. Ensure the database exists")
-        print("4. Verify your user has CREATE permissions")
+    except Exception:
+        # The driver message can include the host and a SQL statement.
+        # Keep it off the terminal. The process still exits non-zero.
+        print(_SETUP_FAILED_MESSAGE, file=sys.stderr)
         sys.exit(1)
 
 
