@@ -52,6 +52,12 @@ the shell history do not show it. The command does not print it.
 If a tool includes it in an error, the command replaces it before
 printing the error.
 
+The client process receives `PATH`, `HOME`, `LANG`, `LC_*`, and
+`TMPDIR` when those are set, plus `PGPASSWORD` and any SSL setting
+named in the URL. It does not inherit other `PG*` variables, such
+as `PGSERVICEFILE`, `PGOPTIONS`, a parent `PGSSLMODE`, or
+`PGPASSFILE`.
+
 Prefer the environment or `.env` for any URL that contains a
 password. `--target-url` overrides `RESTORE_DATABASE_URL`, but a
 URL on the command line can appear in shell history and in `ps`.
@@ -76,8 +82,11 @@ A sample name, with the database name and a UTC timestamp:
 ~/Library/Application Support/Investment-AI-Companion/backups/investment-ai-investment_ai-20261203T092500Z.dump
 ```
 
-The directory is created with mode `0700` and the file with mode
-`0600`. An existing file is left as it is: run the command again
+The directory is created with mode `0700`. The dump file is created
+with mode `0600` before `pg_dump` writes into it, so the file is
+not briefly world-readable. If the dump does not succeed, including
+when the command is interrupted, that file is removed. An existing
+file is left as it is: run the command again
 in a later second, or pass `--output` with a new path outside this
 repository. A path inside the repository is refused. `*.dump` is
 listed in `.gitignore` as a second guard.
