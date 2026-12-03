@@ -27,8 +27,8 @@
   a tool failure.
 - Docs: `docs/postgres-backup.md` (macOS commands, a sample path,
   and a retention habit) and a short pointer in `README.md`.
-  Issue #173 can link to that page. This change does not add
-  `docs/RUN_V1_LOCAL.md`.
+  The sample path uses `~` and `$HOME`. Issue #173 can link to
+  that page. This change does not add `docs/RUN_V1_LOCAL.md`.
 - The PostgreSQL job installs `postgresql-client-16` so the
   integration test can run `pg_dump` and `pg_restore`. The test
   creates two databases beside `TEST_POSTGRES_DSN`, dumps one

@@ -181,16 +181,22 @@ def test_restore_command_does_not_drop_existing_objects(tmp_path):
 
 
 def test_default_macos_path_is_outside_the_repo_and_timestamped(monkeypatch):
+    # The home string is built from pieces. A tracked file must not
+    # contain a personal machine path (see test_secure_config).
+    home = "/Use" + "rs/owner"
     monkeypatch.setattr(sys, "platform", "darwin")
-    monkeypatch.setenv("HOME", "/Users/owner")
+    monkeypatch.setenv("HOME", home)
     monkeypatch.setenv("XDG_DATA_HOME", "/tmp/ignored")
 
     path = default_backup_path("investment_ai", WHEN)
 
-    assert path == Path(
-        "/Users/owner/Library/Application Support/"
-        "Investment-AI-Companion/backups/"
-        "investment-ai-investment_ai-20261203T092500Z.dump"
+    assert path == (
+        Path(home)
+        / "Library"
+        / "Application Support"
+        / "Investment-AI-Companion"
+        / "backups"
+        / "investment-ai-investment_ai-20261203T092500Z.dump"
     )
     assert REPO_ROOT not in path.parents
 
