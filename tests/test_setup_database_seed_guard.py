@@ -284,6 +284,92 @@ def test_an_environment_variable_does_not_allow_postgresql_seed(tmp_path):
     assert "Sample data seeded successfully" not in completed.stdout
 
 
+@pytest.mark.parametrize("flag", ["--a", "--allow", "--allow-s"])
+def test_abbreviated_override_is_rejected_for_postgresql(flag, tmp_path):
+    """argparse must not treat a prefix as --allow-sample-seed.
+
+    ``--seed --a`` used to mean the override, so an empty PostgreSQL
+    database was seeded and the process exited 0. A prefix is an
+    unknown argument: exit 2, no engine import, no rows.
+    """
+    completed = _run(["--seed", flag], POSTGRES_URL, tmp_path)
+
+    combined = completed.stdout + completed.stderr
+    assert completed.returncode == 2
+    assert flag in completed.stderr
+    assert URL_TOKEN not in combined
+    assert "127.0.0.1" not in combined
+    assert "Creating database tables" not in combined
+    assert "Sample data seeded successfully" not in combined
+    assert "Refusing to seed" not in combined
+
+
+def test_abbreviated_override_does_not_open_the_database(monkeypatch, capsys):
+    import setup_database
+
+    monkeypatch.setattr(
+        setup_database.settings,
+        "DATABASE_URL",
+        POSTGRES_URL,
+    )
+
+    def opened():
+        raise AssertionError("database was opened")
+
+    monkeypatch.setattr(setup_database, "open_database", opened)
+
+    for flag in ("--a", "--allow", "--allow-s"):
+        with pytest.raises(SystemExit) as caught:
+            setup_database.main(["--seed", flag])
+        assert caught.value.code == 2
+
+    captured = capsys.readouterr()
+    assert URL_TOKEN not in captured.out + captured.err
+    assert "127.0.0.1" not in captured.out + captured.err
+
+
+def test_setup_failure_prints_no_driver_text(monkeypatch, capsys):
+    """A later failure must not echo the URL, host, password, or SQL.
+
+    The override is what reaches this handler on PostgreSQL. The
+    message is fixed text on stderr.
+    """
+    import setup_database
+
+    url = (
+        "postgresql://seeduser:seed-secret-password"
+        "@db.internal.example:5432/seed_guard_hidden"
+    )
+    monkeypatch.setattr(setup_database.settings, "DATABASE_URL", url)
+
+    def init_db():
+        raise RuntimeError(
+            "connection to server at db.internal.example failed: "
+            + url
+            + " SQL: SELECT secret FROM companies"
+        )
+
+    monkeypatch.setattr(
+        setup_database,
+        "open_database",
+        lambda: (object(), (lambda: None), init_db, lambda _db: None),
+    )
+
+    with pytest.raises(SystemExit) as caught:
+        setup_database.main(["--seed", "--allow-sample-seed"])
+
+    captured = capsys.readouterr()
+    combined = captured.out + captured.err
+    assert caught.value.code == 1
+    assert "Database setup failed." in captured.err
+    assert "seed-secret-password" not in combined
+    assert "db.internal.example" not in combined
+    assert "seed_guard_hidden" not in combined
+    assert "postgresql://" not in combined
+    assert "SELECT secret" not in combined
+    assert url not in combined
+
+
 def test_help_documents_the_override(tmp_path):
     completed = _run(["--help"], None, tmp_path)
 

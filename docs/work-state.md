@@ -3,8 +3,22 @@
 ## Seed guard for setup_database.py (Refs #171): 2026-12-03, in review
 
 - Branch `cursor/block-seed-on-production-db-b891`, from master
-  `71ec7d5`. That tip had not moved. One pull request to master.
-  Refs #171. No Alembic revision. The agent does not merge.
+  `71ec7d5`. Pull request #175. Reviewed head
+  `8314f598276cf7c7224b740b8f62b1c11a976b9d`. The follow-up commit
+  on that head is the one that contains this paragraph. Refs #171.
+  Refs #136. No Alembic revision. The agent does not merge.
+- CR follow-up: `allow_abbrev=False`, so `--a`, `--allow`, and
+  `--allow-s` are unknown arguments (exit 2) and do not open the
+  database. A setup failure prints a fixed stderr line and does
+  not print the driver text, the SQL, or the URL. The rule for a
+  companies table that already has a row is unchanged.
+- Tests on this follow-up: no `.env`. SQLite 3.45.1, the CI
+  command: 2693 passed, 258 deselected, coverage 97.22%.
+  PostgreSQL 16.15, `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  258 passed, 2693 deselected. black, isort, and flake8 passed on
+  `setup_database.py` and `tests/test_setup_database_seed_guard.py`.
+  No live market-data calls.
 - Completed: `python setup_database.py --seed` refuses a PostgreSQL
   URL (including `postgres://`, a driver suffix, and the code
   default when `DATABASE_URL` is unset), any other non-SQLite URL,
@@ -67,8 +81,7 @@
   `notice=imported`. A price failure after metrics is
   `notice=partial`. An unknown notice is not echoed.
 - Active agents: none on this branch. Blockers: none.
-- Next action: GitHub Actions (SQLite and PostgreSQL) on this head,
-  then review. Do not merge.
+- Next action: review this follow-up. Do not merge.
 
 ## Score review notes after #165 (Refs #164): 2026-12-01, in review
 

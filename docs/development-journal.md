@@ -1,5 +1,31 @@
 # Development Journal
 
+## 2026-12-03 - Seed-guard review notes (Refs #171)
+
+- Scope: a new commit on `cursor/block-seed-on-production-db-b891`,
+  on top of `8314f598276cf7c7224b740b8f62b1c11a976b9d`. No rebase and
+  no force-push. Refs #171. Refs #136. The companies-table rule is
+  unchanged: a database that already has a company is still refused,
+  and the seeder still skips that database when the override is set.
+  No Alembic revision. Sample ratios stay percents.
+- I1: `ArgumentParser` now sets `allow_abbrev=False`. `--seed --a`,
+  `--seed --allow`, and `--seed --allow-s` are unknown arguments.
+  Each exits 2, writes nothing, and does not import the engine.
+  The full flag `--allow-sample-seed` still reaches the seeder.
+- L3: the generic setup failure prints `Database setup failed. No
+  sample rows were written.` on stderr. The driver text, the SQL,
+  the host, and the URL are not printed. The exit status is 1.
+- Verification: no `.env`. SQLite 3.45.1, the CI command, 2693
+  passed, 258 deselected, coverage 97.22%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  258 passed, 2693 deselected. No live market data. black, isort,
+  and flake8 clean on `setup_database.py` and
+  `tests/test_setup_database_seed_guard.py`. The seed-guard file
+  is 35 passed.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 11:11 to 11:20 CET on 2026-12-03.
+
 ## 2026-12-03 - Keep setup_database.py --seed off a real database (Refs #171)
 
 - Scope: one branch from master `71ec7d5`. That tip had not moved.
