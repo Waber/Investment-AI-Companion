@@ -49,13 +49,18 @@ Research Docker containerization to enable:
 5. Document Docker workflow in README
 
 ## Current Manual Setup (for reference)
+
+Do not pass `--seed`. That flag loads sample companies and is refused
+when `DATABASE_URL` is PostgreSQL. Create tables, then import real
+instruments.
+
 ```bash
 # Current setup process
 brew services start postgresql@14
 createdb investment_ai
 source venv/bin/activate
 pip install -r requirements.txt
-python setup_database.py --seed
+python setup_database.py
 python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
@@ -64,7 +69,7 @@ python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 # Future Docker setup
 docker-compose up --build
 # Application available at http://localhost:8000
-# Database automatically configured and seeded
+# Database automatically configured
 ```
 
 ---

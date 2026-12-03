@@ -1,5 +1,49 @@
 # Development Journal
 
+## 2026-12-03 - Keep setup_database.py --seed off a real database (Refs #171)
+
+- Scope: one branch from master `71ec7d5`. That tip had not moved.
+  Refs #171. No Alembic revision. Sample ratio values are unchanged
+  (they stay percents; Refs #136). Models, collectors, and the score
+  were not edited.
+- `python setup_database.py --seed` now stops before it imports the
+  database engine when `DATABASE_URL` is PostgreSQL. That includes
+  the `postgres://` alias, a driver suffix such as
+  `postgresql+psycopg2`, and the code default
+  `postgresql://investment_ai@localhost:5432/investment_ai` when the
+  variable is unset. Any other non-SQLite URL is refused too, and so
+  is a URL that cannot be parsed. A SQLite file that already has a
+  company is refused as well. The message goes to stderr, says why,
+  says that no sample rows were written, and does not repeat the
+  URL. The process exits with status 1.
+- The engine import stays behind that check on purpose. Importing
+  `app.core.database` builds the engine, and creating tables then
+  connects. A refused `--seed` does neither.
+- An empty SQLite file can still be seeded. `--allow-sample-seed`
+  is the only override, and it is a command-line flag. An
+  environment variable does not unlock the command, so a forgotten
+  `.env` line cannot. With the flag, the existing seeder still
+  skips a database that already has a company, so sample rows are
+  not added beside real ones. A failure while checking for
+  companies is also a refusal. The driver error is not printed,
+  because it can contain the URL.
+- Docs: `DATABASE_SETUP.md` now leads with the v1.0 path (create
+  the database, create tables with no `--seed`, import real
+  instruments). `README.md`, `docs/ide-startup.md`, and the demo
+  and Docker notes say the same. Copy-paste shell blocks no longer
+  run `--seed`.
+- Verification: no `.env`. SQLite 3.45.1, the CI command, 2688
+  passed, 258 deselected, coverage 97.22%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  258 passed, 2688 deselected. No live market data. black, isort,
+  and flake8 clean on `setup_database.py` and
+  `tests/test_setup_database_seed_guard.py`. The new file is 30
+  passed. One Starlette deprecation warning comes from
+  `fastapi.testclient` and is not from this change.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 10:25 to 10:40 CET on 2026-12-03.
+
 ## 2026-12-02 - Import and refresh an instrument from Yahoo in /ui (Refs #172)
 
 - Scope: one branch from master `71ec7d5`. Refs #172. Refs #54.
