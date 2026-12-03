@@ -7,7 +7,8 @@ the rows the page stored.
 
 import logging
 from datetime import date
-from urllib.parse import urlsplit
+from html.parser import HTMLParser
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -1098,26 +1099,68 @@ async def test_a_price_failure_after_metrics_is_a_partial_save(client):
         session.close()
 
 
+class _LanguageNext(HTMLParser):
+    """The hidden ``next`` values on the PL and EN language switches."""
+
+    def __init__(self):
+        super().__init__()
+        self.values = {}
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "input":
+            return
+        fields = dict(attrs)
+        element_id = fields.get("id")
+        if element_id in {"language-next-pl", "language-next-en"}:
+            self.values[element_id] = fields.get("value", "")
+
+
+def _assert_next_drops_the_notice(html):
+    """The language-switch targets keep the list filters and drop notice.
+
+    ``request.url.query`` stays percent-encoded. Checking only the
+    decoded ``<script>`` text would still pass if the hidden field
+    kept ``notice=%3Cscript%3E``.
+    """
+    parser = _LanguageNext()
+    parser.feed(html)
+    assert set(parser.values) == {"language-next-pl", "language-next-en"}
+    for value in parser.values.values():
+        assert "%3Cscript%3E" not in value
+        assert "%3cscript%3e" not in value.casefold()
+        query = parse_qs(urlsplit(value).query, keep_blank_values=True)
+        assert "notice" not in query
+        assert query.get("q") == ["Lodz"]
+        assert query.get("exchange") == ["DEMO-WSE"]
+
+
 @pytest.mark.asyncio
 async def test_an_unknown_notice_is_not_echoed(client):
     evil = "<script>alert(1)</script>"
-    page = await client.get("/ui", params={"notice": evil})
+    params = {"q": "Lodz", "exchange": "DEMO-WSE", "notice": evil}
+    page = await client.get("/ui", params=params)
     assert page.status_code == 200
     assert evil not in page.text
     assert "alert(1)" not in page.text
+    assert "%3Cscript%3E" not in page.text
+    assert "%3cscript%3e" not in page.text.casefold()
     assert page.text.count('id="yahoo-result"') == 1
+    _assert_next_drops_the_notice(page.text)
     fragment = await client.get(
         "/ui",
         headers={"HX-Request": "true"},
-        params={"notice": evil},
+        params=params,
     )
     assert fragment.status_code == 200
     assert evil not in fragment.text
     assert "alert(1)" not in fragment.text
+    assert "%3Cscript%3E" not in fragment.text
+    assert "%3cscript%3e" not in fragment.text.casefold()
     assert 'id="yahoo-result"' in fragment.text
     assert 'role="status"' in fragment.text
     assert CATALOGS["pl"]["yahoo.provider_error"] not in fragment.text
     assert CATALOGS["pl"]["yahoo.partial"] not in fragment.text
+    _assert_next_drops_the_notice(fragment.text)
 
 
 @pytest.mark.asyncio

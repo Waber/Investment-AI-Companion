@@ -82,6 +82,10 @@
 - AI model: Grok 4.7 (Cursor cloud agent).
 - Time: about 11:00 to 11:40 CET on 2026-12-03.
 
+## 2026-12-03 - Percent-encoded notice (Refs #172)
+
+- Test-only follow-up of `5d95032`: the unknown-notice test parses the PL and EN language-switch `next` values on the full page and the HTMX fragment, requires no `notice` param, rejects `%3Cscript%3E`, and keeps the other query params.
+
 ## 2026-12-01 - Code review notes on the score follow-ups (Refs #164)
 
 - Scope: a new branch from master `86b64d4` (pull request #165).
