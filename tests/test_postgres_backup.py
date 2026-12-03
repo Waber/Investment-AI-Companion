@@ -111,6 +111,56 @@ def test_dump_command_omits_host_for_a_unix_socket_and_a_missing_user():
     assert "PGPASSWORD" not in env
 
 
+def test_child_environment_keeps_an_allowlist_and_drops_other_pg_variables():
+    url = "postgresql://owner:s3cret@127.0.0.1:5432/investment_ai"
+    env = child_environment(
+        url,
+        {
+            "PATH": "/bin",
+            "HOME": "/home/owner",
+            "LANG": "C.UTF-8",
+            "LC_ALL": "C.UTF-8",
+            "LC_CTYPE": "C.UTF-8",
+            "TMPDIR": "/tmp/iac-backups",
+            "PGSERVICEFILE": "/tmp/pg_service.conf",
+            "PGOPTIONS": "-c search_path=evil",
+            "PGSSLMODE": "disable",
+            "PGPASSFILE": "/tmp/pgpass",
+            "PGHOSTADDR": "203.0.113.9",
+            "SECRET_KEY": "not-for-the-child",
+            "DATABASE_URL": url,
+        },
+    )
+
+    assert env == {
+        "PATH": "/bin",
+        "HOME": "/home/owner",
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+        "LC_CTYPE": "C.UTF-8",
+        "TMPDIR": "/tmp/iac-backups",
+        "PGPASSWORD": "s3cret",
+    }
+    assert not any(key.startswith("PG") and key != "PGPASSWORD" for key in env)
+
+
+def test_child_environment_drops_pgpass_and_sslmode_without_a_password():
+    env = child_environment(
+        "postgresql:///investment_ai",
+        {
+            "PATH": "/bin",
+            "HOME": "/home/owner",
+            "PGPASSFILE": "/tmp/pgpass",
+            "PGSSLMODE": "disable",
+            "PGOPTIONS": "-c statement_timeout=1",
+            "PGSERVICEFILE": "/tmp/pg_service.conf",
+        },
+    )
+
+    assert env == {"PATH": "/bin", "HOME": "/home/owner"}
+    assert not any(key.startswith("PG") for key in env)
+
+
 def test_sslmode_is_passed_in_the_environment_not_on_the_command():
     url = "postgresql://owner:s3cret@localhost/investment_ai?sslmode=require"
     command = build_dump_command(url, Path("/tmp/out.dump"))
@@ -267,6 +317,25 @@ def test_loopback_and_case_still_mean_the_live_database():
         "postgresql://owner:s3cret@10.0.0.8:5432/investment_ai",
         "postgresql://owner:s3cret@10.0.0.9:5432/investment_ai",
     )
+    # 127.0.0.2 is loopback, and 0.0.0.0 is this machine. The same
+    # database name and port on either one is the live copy, including
+    # when the other URL is not otherwise a local name.
+    assert same_database(
+        "postgresql://owner:s3cret@127.0.0.2:5432/investment_ai",
+        "postgresql://owner:s3cret@10.1.2.3:5432/investment_ai",
+    )
+    assert same_database(
+        "postgresql://owner:s3cret@0.0.0.0:5432/investment_ai",
+        "postgresql://owner:s3cret@10.1.2.4:5432/investment_ai",
+    )
+    assert same_database(
+        LIVE,
+        "postgresql://owner:s3cret@127.0.0.2:5432/investment_ai",
+    )
+    assert same_database(
+        LIVE,
+        "postgresql://owner:s3cret@0.0.0.0:5432/investment_ai",
+    )
 
 
 def test_backup_rejects_sqlite_and_a_bad_port_without_a_traceback(capsys):
@@ -404,6 +473,70 @@ def test_backup_refuses_a_path_inside_the_repository(capsys):
     assert not target.exists()
     assert "repository" in error
     assert "s3cret" not in error
+
+
+def test_backup_creates_the_file_as_0600_before_pg_dump_runs(tmp_path):
+    destination = tmp_path / "early.dump"
+    seen = {}
+
+    def runner(command, env):
+        for item in command:
+            if item.startswith("--file="):
+                path = Path(item.split("=", 1)[1])
+                info = path.stat()
+                seen["mode"] = stat.S_IMODE(info.st_mode)
+                seen["size"] = info.st_size
+                path.write_bytes(b"PGDMP")
+        return 0, "", ""
+
+    previous = os.umask(0)
+    try:
+        code = main(
+            ["backup", "--output", str(destination)],
+            environ={"DATABASE_URL": LIVE},
+            runner=runner,
+        )
+    finally:
+        os.umask(previous)
+
+    assert code == 0
+    assert seen["mode"] == 0o600
+    assert seen["size"] == 0
+    assert stat.S_IMODE(destination.stat().st_mode) == 0o600
+
+
+def test_backup_exclusive_create_refuses_an_existing_file(tmp_path, capsys):
+    destination = tmp_path / "already.dump"
+    destination.write_bytes(b"keep")
+
+    code = main(
+        ["backup", "--output", str(destination)],
+        environ={"DATABASE_URL": LIVE},
+        runner=_fail_if_called,
+    )
+
+    assert code == 2
+    assert destination.read_bytes() == b"keep"
+    assert "s3cret" not in capsys.readouterr().err
+
+
+def test_backup_removes_the_file_when_pg_dump_is_interrupted(tmp_path):
+    destination = tmp_path / "interrupted.dump"
+
+    def runner(command, env):
+        for item in command:
+            if item.startswith("--file="):
+                Path(item.split("=", 1)[1]).write_bytes(b"partial")
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        main(
+            ["backup", "--output", str(destination)],
+            environ={"DATABASE_URL": LIVE},
+            runner=runner,
+        )
+
+    assert not destination.exists()
 
 
 def test_backup_does_not_overwrite_an_existing_dump(tmp_path, capsys):

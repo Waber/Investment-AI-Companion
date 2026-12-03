@@ -1,5 +1,31 @@
 # Development Journal
 
+## 2026-12-03 - Private dump file and client environment (Refs #170)
+
+- Scope: one new commit on `cursor/postgres-backup-restore-c3ac`,
+  after the security review of `123066b`. Refs #170. #170 stays
+  open. No Alembic revision. No force-push and no rebase.
+- The dump file is created with `os.open`
+  (`O_CREAT|O_EXCL|O_WRONLY`, mode 0600) before `pg_dump` writes it.
+  `O_EXCL` refuses an existing file. A `finally` block removes the
+  file unless the dump succeeded, including when the command is
+  interrupted.
+- The client environment is an allowlist: `PATH`, `HOME`, `LANG`,
+  `LC_*`, `TMPDIR`, and only the `PG*` variables the command sets
+  from the URL. `PGSERVICEFILE`, `PGOPTIONS`, a parent `PGSSLMODE`,
+  and `PGPASSFILE` are not passed on.
+- `127.0.0.0/8`, `::1`, `localhost`, a Unix socket, and `0.0.0.0`
+  count as this machine. The same database name and port on one of
+  those is the live database.
+- Verification: no `.env`. SQLite 3.45.1, the CI command, 2696
+  passed, 260 deselected, coverage 96.80%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  260 passed, 2696 deselected. No live market data. black, isort,
+  and flake8 clean on the changed Python files.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 11:00 to 11:10 CET on 2026-12-03.
+
 ## 2026-12-03 - Local PostgreSQL backup and restore (Refs #170)
 
 - Scope: one branch from master `71ec7d5`. That tip had not moved.

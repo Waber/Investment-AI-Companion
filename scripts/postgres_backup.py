@@ -10,6 +10,9 @@ unset. ``pg_dump`` and ``pg_restore`` receive it as ``PGPASSWORD``.
 It is not put on the command line, so ``ps`` and the shell history
 do not show it. The script does not print it. If a tool writes it
 in an error, the script replaces it before printing the error.
+The client process is given ``PATH``, ``HOME``, ``LANG``, ``LC_*``,
+and ``TMPDIR`` from the parent, plus only the ``PG*`` variables
+this command sets. Other ``PG*`` variables are not inherited.
 
 The default dump directory is outside the repository:
 
@@ -17,8 +20,10 @@ The default dump directory is outside the repository:
 - other systems: ``$XDG_DATA_HOME/investment-ai-companion/backups``,
   or ``~/.local/share/investment-ai-companion/backups``
 
-The file name ends with a UTC timestamp. An existing file is left
-as it is. A path inside this repository is refused.
+The file name ends with a UTC timestamp. The file is created with
+mode 0600 before ``pg_dump`` writes it, and it is removed unless
+the dump succeeds. An existing file is left as it is. A path
+inside this repository is refused.
 
 ``restore`` reads ``RESTORE_DATABASE_URL`` from the environment or
 from ``.env``, or ``--target-url``.
@@ -39,6 +44,7 @@ the tool ran.
 """
 
 import argparse
+import ipaddress
 import os
 import re
 import subprocess
@@ -54,7 +60,6 @@ from sqlalchemy.exc import ArgumentError
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _CUSTOM_DUMP_HEADER = b"PGDMP"
-_LOCAL_HOSTS = frozenset({"", "localhost", "127.0.0.1", "::1"})
 _FORBIDDEN_QUERY_KEYS = frozenset(
     {
         "dbname",
@@ -83,22 +88,11 @@ _QUERY_ENV = {
     "channel_binding": "PGCHANNELBINDING",
     "target_session_attrs": "PGTARGETSESSIONATTRS",
 }
-# libpq lets these override --host and --dbname. DATABASE_URL is
-# removed so the child process does not keep a second copy of the
-# password next to PGPASSWORD.
-_STRIP_FROM_CHILD = frozenset(
-    {
-        "PGHOST",
-        "PGHOSTADDR",
-        "PGPORT",
-        "PGUSER",
-        "PGDATABASE",
-        "PGSERVICE",
-        "PGPASSWORD",
-        "DATABASE_URL",
-        "RESTORE_DATABASE_URL",
-    }
-)
+# The child process is built from this allowlist, plus LC_* and the
+# PG* variables this command sets from the URL. Anything else in the
+# parent environment, including PGSERVICEFILE, PGOPTIONS, PGSSLMODE,
+# and PGPASSFILE, is not passed on.
+_KEPT_ENV_KEYS = frozenset({"PATH", "HOME", "LANG", "TMPDIR"})
 _RELATIONS_SQL = text(
     "SELECT n.nspname, c.relname "
     "FROM pg_class AS c "
@@ -274,29 +268,44 @@ def build_restore_command(url, dump_path):
 def child_environment(url, base_env):
     """Environment for the client tool.
 
-    Connection overrides in ``base_env`` are removed so ``PGHOSTADDR``
-    or ``PGSERVICE`` cannot point the tool at a different server than
-    ``url``. The password from ``url``, when there is one, is set as
-    ``PGPASSWORD``.
+    Only ``PATH``, ``HOME``, ``LANG``, ``LC_*``, and ``TMPDIR`` are
+    copied from ``base_env``. ``PGPASSWORD`` is set when the URL has
+    a password. SSL and the other known libpq settings are set only
+    when the URL's query names them. A parent ``PGSSLMODE``,
+    ``PGPASSFILE``, ``PGOPTIONS``, or ``PGSERVICEFILE`` is not copied.
     """
     target = parse_postgres_url(url)
-    env = {
-        key: value
-        for key, value in base_env.items()
-        if key not in _STRIP_FROM_CHILD
-    }
+    env = {}
+    for key, value in base_env.items():
+        if key in _KEPT_ENV_KEYS or key.startswith("LC_"):
+            env[key] = value
     if target.password:
         env["PGPASSWORD"] = target.password
-        env.pop("PGPASSFILE", None)
     env.update(target.extra_env)
     return env
+
+
+def _is_local_ip(host):
+    """Whether ``host`` is a loopback address or ``0.0.0.0``.
+
+    ``ipaddress`` treats every address in ``127.0.0.0/8`` and ``::1``
+    as loopback. ``0.0.0.0`` is not loopback, but a client that dials
+    it reaches a server on this machine.
+    """
+    if host == "0.0.0.0":
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return bool(address.is_loopback)
 
 
 def _host_key(host):
     lowered = (host or "").lower().rstrip(".")
     if lowered.startswith("[") and lowered.endswith("]"):
         lowered = lowered[1:-1]
-    if lowered in _LOCAL_HOSTS:
+    if lowered in {"", "localhost"} or _is_local_ip(lowered):
         return "local"
     return lowered
 
@@ -304,11 +313,11 @@ def _host_key(host):
 def same_database(left, right):
     """Whether restoring ``right`` would write the database ``left`` names.
 
-    Loopback names and a Unix socket are the same server. The role
-    is ignored, and the database name is compared without case.
-    The same name and port are also the live copy when either URL
-    is local: ``localhost`` and a LAN address can be one server.
-    Two non-local hosts stay different.
+    A Unix socket, ``localhost``, every loopback address
+    (``127.0.0.0/8`` and ``::1``), and ``0.0.0.0`` are this machine.
+    The role is ignored, and the database name is compared without
+    case. The same name and port are the live copy when either URL
+    is local. Two non-local hosts stay different.
     """
     first = parse_postgres_url(left)
     second = parse_postgres_url(right)
@@ -499,6 +508,30 @@ def _remove_partial(path):
         return
 
 
+def _create_private_file(path):
+    """Create an empty ``path`` with mode 0600, or raise if it exists.
+
+    ``O_EXCL`` refuses a file that is already there, so a check-then-
+    create race cannot overwrite a dump. The mode is 0600 before
+    ``pg_dump`` writes. Group and other bits are absent, so the
+    process umask cannot turn the new file into 0644.
+    """
+    descriptor = os.open(
+        path,
+        os.O_CREAT | os.O_EXCL | os.O_WRONLY,
+        0o600,
+    )
+    os.close(descriptor)
+
+
+def _is_custom_dump(path):
+    try:
+        with path.open("rb") as handle:
+            return handle.read(5) == _CUSTOM_DUMP_HEADER
+    except OSError:
+        return False
+
+
 def _print_tool_error(tool, stderr, url):
     print(f"{tool} failed.", file=sys.stderr)
     cleaned = redact(stderr or "", url).strip()
@@ -559,12 +592,6 @@ def _backup(args, source_url, now, runner):
             file=sys.stderr,
         )
         return 2
-    if destination.exists():
-        print(
-            "Refusing to overwrite an existing dump file.",
-            file=sys.stderr,
-        )
-        return 2
     try:
         destination.parent.mkdir(parents=True, exist_ok=True)
     except OSError:
@@ -572,18 +599,33 @@ def _backup(args, source_url, now, runner):
         return 1
     if args.output is None:
         os.chmod(destination.parent, 0o700)
-    command = build_dump_command(source_url, destination)
-    env = child_environment(source_url, os.environ)
-    outcome = _run_tool(runner, command, env, source_url)
-    if isinstance(outcome, int):
-        _remove_partial(destination)
-        return outcome
-    if not destination.is_file():
-        print("pg_dump did not write a dump file.", file=sys.stderr)
+    try:
+        _create_private_file(destination)
+    except FileExistsError:
+        print(
+            "Refusing to overwrite an existing dump file.",
+            file=sys.stderr,
+        )
+        return 2
+    except OSError:
+        print("Could not create the dump file.", file=sys.stderr)
         return 1
-    os.chmod(destination, 0o600)
-    print(f"Wrote {destination}")
-    return 0
+    succeeded = False
+    try:
+        command = build_dump_command(source_url, destination)
+        env = child_environment(source_url, os.environ)
+        outcome = _run_tool(runner, command, env, source_url)
+        if isinstance(outcome, int):
+            return outcome
+        if not _is_custom_dump(destination):
+            print("pg_dump did not write a dump file.", file=sys.stderr)
+            return 1
+        succeeded = True
+        print(f"Wrote {destination}")
+        return 0
+    finally:
+        if not succeeded:
+            _remove_partial(destination)
 
 
 def _target_url(args, lookup, env_file):
