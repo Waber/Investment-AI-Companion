@@ -63,7 +63,9 @@ def create_app(init_database_on_startup: bool = True) -> FastAPI:
     @asynccontextmanager
     async def lifespan(application: FastAPI):
         if init_database_on_startup:
-            init_db()
+            # An existing database is upgraded only by an explicit
+            # setup step, after a backup.
+            init_db(upgrade_versioned=False)
         yield
 
     application = FastAPI(

@@ -1,5 +1,69 @@
 # Current Work State
 
+## Empty-database migrations (Refs #8, Refs #10): 2026-12-04, in review
+
+- PR #177, branch `cursor/migrations-from-empty-efd9`. Pushed head
+  `b1532d7` on master `9062f72`; both CI jobs passed there. Code
+  review round 1 at that head: not ready. Four review-fix commits
+  after it are on the local branch `fix-177` and are not pushed yet:
+  `5127e56`, `4e5108f`, `469b753`, `a29332a`. No new Alembic
+  revision: `0011` is still the head and `0001.down_revision` is
+  still `None`. The agent does not merge.
+- What the code does now:
+  - An empty database (SQLite or PostgreSQL) is built by
+    `alembic upgrade head`. `0001` creates `companies` with
+    `instrument_type` (named, column-level
+    `ck_companies_instrument_type`), `isin`, and `uq_companies_isin`,
+    plus `financial_metrics`; later revisions add the rest. A
+    database that already has `companies` still takes `0001`'s ALTER.
+  - Startup (`main.py` lifespan) calls
+    `init_db(upgrade_versioned=False)`: it builds an empty database,
+    starts a database at head, and stops without changes on a
+    versioned database behind head (`DatabaseNotAtHeadError`), on a
+    revision this code does not have (`DatabaseAheadOfCodeError`), and
+    on tables without `alembic_version` (`UnversionedDatabaseError`).
+  - `python setup_database.py` upgrades a versioned database to head.
+    `--adopt-existing` stamps head only when the live schema matches
+    the models (autogenerate diff, server defaults, `upper(ticker)`
+    index, CHECK names and, on SQLite, CHECK SQL). On SQLite it also
+    refuses a compared table or index whose stored SQL has a `--` or
+    `/*` comment. A mismatch changes nothing.
+  - The demo seed (`scripts.seed_demo`, used by `scripts.run_demo`)
+    builds its file with the same Alembic path. A dry run does not
+    upgrade an older demo file; `--apply` does.
+  - `CompanySchemaError` now tells a database stamped past `0001`
+    without the columns to stamp the revision its tables really have
+    (`alembic stamp base` when none) before the upgrade. README and
+    `docs/api-demo.md` list the stamp revision by build date up to
+    `0011`.
+- Latest test run (local `fix-177` at `a29332a`, SQLite 3.54.1,
+  `DATABASE_URL` unset, the CI SQLite command): 2747 passed, 2 failed
+  (the known #122 float-boundary tests in
+  `tests/test_price_bar_migration.py`, which also fail on master
+  locally and pass in CI), 267 deselected, coverage 96.88%. black,
+  isort, and flake8 clean on the changed files. PostgreSQL not run
+  locally (no server on this Mac); CI runs it after the push.
+- Not done here (the coordinator does them at the rebase): the
+  `scripts.postgres_backup` references (F1), the PR body (F4), and the
+  `setup_database.py` output (F6). Owner question open: issue #10
+  says adoption stamps `0001` and upgrades and that startup runs
+  `upgrade head`; this branch stamps head and stops startup behind
+  head.
+- Dependencies: PR #176 must merge first, because
+  `NOT_AT_HEAD_MESSAGE`, README, and `DATABASE_SETUP.md` name
+  `python -m scripts.postgres_backup backup` and
+  `docs/postgres-backup.md`, which #176 adds. PR #175 rewrites
+  `setup_database.py`; the coordinator resolves that conflict at the
+  rebase and keeps `init_db(...)` on the default
+  `upgrade_versioned=True` there. PR #167 adds revision `0012` on
+  `0011`.
+- Active agents: none on this branch.
+- Next action: after #176 and #175 merge, the coordinator rebases
+  `fix-177` onto `origin/master`, resolves `setup_database.py`, does
+  F4 and F6, pushes with `--force-with-lease`, and waits for both CI
+  jobs. Then QA and Security on the new head, then code review round
+  2. Przemek decides the merge.
+
 ## Yahoo import in /ui (#172): 2026-12-02, in review
 
 - Branch `cursor/yahoo-import-ui-172-eade`, from master `71ec7d5`.

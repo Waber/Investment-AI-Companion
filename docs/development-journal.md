@@ -1,5 +1,203 @@
 # Development Journal
 
+## 2026-12-04 - Code review round 1 fixes on the empty-database migrations (Refs #8, Refs #10)
+
+- Scope: five commits on local `fix-177`, on top of the pushed PR #177
+  head `b1532d7` (base master `9062f72`). Not rebased and not pushed
+  in this session; the coordinator rebases after PRs #176 and #175
+  merge. No new Alembic revision, but `0001`'s empty-database path
+  changed (Przemek reviews `0001`). `setup_database.py` not edited.
+  F1, F4, and F6 are left for the coordinator.
+- F3: on an empty SQLite file `0001` created `companies`, then ran the
+  ALTER that adds `instrument_type` with an unnamed CHECK. It
+  reflected garbled, failed this branch's own CHECK comparison, and a
+  batch rebuild dropped it. Decision: when `0001` creates `companies`
+  itself, the table has `instrument_type` with a named, column-level
+  `ck_companies_instrument_type`, `isin`, and `uq_companies_isin`, and
+  the ALTER is skipped. Column-level, because a table-level CHECK
+  stops SQLite's `DROP COLUMN` in the downgrade. A database that
+  already has `companies` keeps the old ALTER (pre-existing
+  behaviour).
+- Security Low: SQLite reflects a CHECK out of a `--` comment in the
+  stored `CREATE TABLE`. Adoption on SQLite now stops with a fixed
+  `COMMENT_MESSAGE` (`SchemaMismatchError`) when a compared table or
+  index has `--` or `/*` outside quoted text. The index part also
+  covers the `upper(ticker)` check, which reads the stored
+  `CREATE INDEX`.
+- QA M19: a test pins that adoption accepts a CHECK that differs only
+  in keyword case and spacing outside the quotes.
+- F5: `CompanySchemaError` is reached only by a database stamped with
+  `0001` or later without the columns. The message now says to stamp
+  the revision its tables really have (`alembic stamp base` when none)
+  and then run `python setup_database.py`; a test follows that advice
+  to head.
+- Reviewer question 2: README and `docs/api-demo.md` list the stamp
+  revision by build date up to `0011`. Times come from the
+  first-parent commit that added each revision file on
+  `origin/master` (the method reproduces the existing 0005 to 0007
+  times), plus the rule for a boundary or unknown date.
+- F2: the #177 section of `docs/work-state.md` is one current
+  snapshot.
+- Verification: F3, the comment refusal, and F5 each had a test fail
+  first. SQLite CI command (`python -m pytest -q -p no:cacheprovider
+  -W error::DeprecationWarning --cov=app --cov=main --cov=scripts
+  --cov-branch --cov-report=term-missing --cov-fail-under=80`,
+  `DATABASE_URL` unset): 2747 passed, 2 failed (the known #122 tests
+  in `tests/test_price_bar_migration.py`), 267 deselected, coverage
+  96.88%. black, isort, and flake8 clean on the changed Python files.
+  PostgreSQL not run locally (no server on this Mac); CI runs it.
+- Model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: 09:24 to 09:35 CET (from `date`).
+
+## 2026-12-04 - Round-2 QA and security fixes on the empty-database migrations (Refs #8, Refs #10)
+
+- Scope: three commits on local `fix-177` after `10e261c`, for the
+  round-2 QA and Security findings on PR #177. No rebase, no push, no
+  new Alembic revision. `setup_database.py` is not edited. The
+  `scripts.postgres_backup` references stay (PR #176 lands first).
+- CHECK text: `_folded_sql` folded case and whitespace inside quoted
+  literals, so a CHECK listing `'stock'` or `'ST OCK'` was adopted and
+  then rejected `'STOCK'`. It now folds only outside single-quoted
+  literals (a doubled quote stays inside the literal).
+- Demo seed: a dry run (no `--apply`) migrated an older demo file, which
+  went against the startup ruling. Decision: the seed passes
+  `upgrade_versioned=apply`. A dry run on a file at `0008` stops with a
+  fixed `SeedError` and leaves it at `0008`. `--apply`, and so
+  `run_demo --keep`, still upgrades it, because the demo file is
+  disposable demo data; a real database keeps the backup-then-setup
+  step. `docs/RUN_DEMO.md` says both.
+- Ahead of head: a database at a revision these scripts do not have got
+  the behind-head advice, and `setup_database.py` then failed with
+  "Can't locate revision". `_at_head` now raises
+  `DatabaseAheadOfCodeError` on startup and on explicit setup, with a
+  fixed message: switch to the newer code or restore a backup. The demo
+  seed maps it to its own fixed message. `DATABASE_SETUP.md` explains
+  it. The new messages have no URL, host, path, or SQL.
+- Verification: each fix had its test fail first. SQLite CI command
+  (`python -m pytest -q -p no:cacheprovider -W error::DeprecationWarning
+  --cov=app --cov=main --cov=scripts --cov-branch
+  --cov-report=term-missing --cov-fail-under=80`, `DATABASE_URL` unset):
+  2694 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 267 deselected, coverage
+  97.12%. black, isort, and flake8 clean on the changed files.
+  PostgreSQL not run locally (no server on this Mac); CI runs it.
+- Model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: about 08:40 (start not read from the clock) to 08:55 CET.
+
+## 2026-12-04 - QA and security fixes on the empty-database migrations (Refs #8, Refs #10)
+
+- Scope: new commits on the PR #177 head `eaba23e`, for the QA and
+  Security findings. No rebase and no push here; the coordinator
+  rebases onto master. No new Alembic revision. `setup_database.py`
+  is not edited: PR #175 rewrites it, and it keeps calling
+  `init_db(adopt_existing=...)`, whose default still upgrades.
+- Demo (Critical): `python -m scripts.run_demo` did not start, because
+  `seed_sqlite_database` built the file with `create_all` and the
+  startup `init_db` refused a file with no `alembic_version`. The seed
+  now calls `prepare_database`, the Alembic path a real database
+  takes. Decision: `create_all` plus adoption was not used, because it
+  would keep a second schema path that only the demo exercises, and a
+  later revision would then be checked against `create_all` output
+  instead of the migrations. A demo file an older version built with
+  `create_all` stops with a fixed `SeedError` that says to rebuild it
+  without `--keep`. `docs/RUN_DEMO.md` says so.
+- Adoption (Medium): `--adopt-existing` now turns on Alembic's
+  `compare_server_default` and compares CHECK constraints itself, by
+  name on both dialects and by folded SQL text on SQLite. PostgreSQL
+  stores a rewritten CHECK (`IN (...)` comes back as
+  `= ANY (ARRAY[...])`), so only names are compared there; the docs
+  and refusal messages list exactly what is and is not compared
+  (primary keys are not). An unnamed or extra CHECK is a mismatch.
+  The `upper(ticker)` index check has tests for missing, raw-column,
+  and non-unique indexes. PostgreSQL integration cases drop the CHECK,
+  the ticker index, or a server default; they were not run locally.
+- `script_location` is set to the absolute `alembic/` path, so
+  `init_db()` works from any working directory.
+- `prepare_database(connection)` raises `OpenTransactionError` when the
+  connection already has a transaction open, instead of rolling back
+  the caller's work. The PostgreSQL versioned-upgrade test now commits
+  before it calls `init_db`.
+- Messages and `CompanySchemaError` warn against a manual
+  `alembic stamp head` and point at `--adopt-existing`.
+- Startup ruling (coordinator; Przemek left it to the team): lifespan
+  calls `init_db(upgrade_versioned=False)`. An empty database is built
+  to head and a database at head starts without running Alembic. A
+  versioned database behind head raises `DatabaseNotAtHeadError` with
+  a fixed message: back up first (`python -m scripts.postgres_backup
+  backup`, `docs/postgres-backup.md`, both from PR #176), then run
+  `python setup_database.py`. Explicit setup and the demo seed still
+  upgrade. `DATABASE_SETUP.md` has the steps. The backup command does
+  not exist on this branch until #176 lands.
+- The hardening plan no longer ticks the timezone, cascade, and
+  rollback item.
+- Verification: `python -m pytest -q -p no:cacheprovider -W
+  error::DeprecationWarning --cov=app --cov=main --cov=scripts
+  --cov-branch --cov-report=term-missing --cov-fail-under=80` with
+  `DATABASE_URL` unset: 2685 passed, 3 failed, 267 deselected,
+  coverage 97.11%. Two failures are the known #122 tests in
+  `tests/test_price_bar_migration.py`. The third,
+  `test_child_process_does_not_inherit_dotenv_database`, failed only
+  because the manual demo run below had left `demo/` in the worktree;
+  after removing it, `tests/test_run_demo.py` passed (42). Each
+  behaviour fix had its test fail first. `python -m scripts.run_demo
+  --port 8799` seeded the demo file, logged "Application startup
+  complete", and `/ui` returned 200; it was then stopped. black,
+  isort, and flake8 clean on the changed Python files. PostgreSQL was
+  not run: no Docker or PostgreSQL on this Mac; CI runs it.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: 08:08 to 08:22 CET on 2026-12-04.
+
+## 2026-12-03 - Empty database built by alembic upgrade head (Refs #8, Refs #10)
+
+- Scope: one branch from master `71ec7d5`. That tip had not moved.
+  Refs #8. Refs #10. One pull request to master. No new Alembic
+  revision file. `0001` still has `down_revision = None`, and `0011`
+  is still the head, so a revision that revises `0011` still applies.
+- `0001` creates `companies` and `financial_metrics` when those tables
+  are missing, in the shape from before its own columns, then adds
+  `instrument_type` and `isin` as before. A database that already has
+  the tables takes only the ALTER. Later revisions are unchanged.
+  `alembic upgrade head` on an empty SQLite file and on an empty
+  PostgreSQL schema matches the models (`compare_metadata` is empty,
+  and both ticker indexes are present). Downgrade to base and upgrade
+  again keeps a company row and lands on STOCK.
+- `init_db()` runs that upgrade. Lifespan still calls it with no
+  arguments. A supplied engine is used, and `settings.DATABASE_URL`
+  is not opened on that path. Tables with no `alembic_version` raise
+  `UnversionedDatabaseError` and are not changed. `--adopt-existing`
+  on `setup_database.py` stamps head only when the live schema matches
+  the models, and the rows stay. A mismatch raises
+  `SchemaMismatchError` and changes nothing. Stamping `0001` and
+  upgrading was not used: a current `create_all` database is already
+  at head, and replaying `0002` onward would rebuild tables.
+- The `if args.seed` block in `setup_database.py` is unchanged.
+  `seed_sample_data` still skips a database that already has a company.
+  No ticker-cleanup migration: the seed tickers and `fixtures/demo-v1.json`
+  already match `^[A-Z0-9._\-^=]{1,20}$` (the existing pattern test).
+  `create_all` is gone from `app/`, `main.py`, and `setup_database.py`.
+  It remains in test fixtures and `scripts/seed_demo.py`.
+- Docs: `DATABASE_SETUP.md`, `README.md`, and `docs/ide-startup.md`
+  describe upgrade head for an empty database and `--adopt-existing`
+  for an unversioned one. `docs/api-demo.md` and `docs/HANDOFF.md`
+  say the same. `docs/RUN_V1_LOCAL.md` was not created.
+- Not done: the plan item for cleanup after a migration that fails
+  halfway. Adoption and the unversioned refusal leave the database
+  unchanged. A crash in the middle of `upgrade` is still Alembic's
+  transaction rollback.
+- Verification: no `.env`. SQLite 3.45.1, the CI command, 2669 passed,
+  264 deselected, coverage 97.10%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  264 passed, 2669 deselected. The head comparison was then pointed at
+  the script head instead of the literal `0011`, and the new SQLite
+  and PostgreSQL tests were run again (23 passed, 6 deselected, then
+  6 passed). No live market data. black, isort, and flake8 clean on
+  the new modules and tests. `setup_database.py` still imports the app
+  after `sys.path.append`, which flake8 reports as E402. Two unused
+  imports that were already there (`Session` and `engine`) are gone.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 10:54 to 11:15 CET on 2026-12-03.
+
 ## 2026-12-02 - Import and refresh an instrument from Yahoo in /ui (Refs #172)
 
 - Scope: one branch from master `71ec7d5`. Refs #172. Refs #54.

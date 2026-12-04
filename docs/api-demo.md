@@ -229,8 +229,13 @@ What differs from the previous write rules:
   the exception is not copied into the body.
 
 An existing database does not gain these columns by itself. Startup
-creates missing tables and then refuses to serve when `companies`
-exists without `instrument_type` or `isin`. An Alembic-managed
+builds an empty database with `alembic upgrade head`. A versioned
+database behind head stops startup; after a backup,
+`python setup_database.py` upgrades it. A database with tables and no Alembic version is refused
+until `python setup_database.py --adopt-existing` confirms it matches.
+Startup still refuses to serve when `companies`
+exists without `instrument_type` or `isin` because the version was
+stamped without those columns. An Alembic-managed
 database runs `alembic upgrade head` (revision `0001` for these
 columns, the `ck_companies_instrument_type` CHECK, and the
 `uq_companies_isin` unique index, revision `0002` for `price_bars`,
@@ -262,8 +267,9 @@ A database that an older
 startup `create_all` built without `instrument_type` and `isin` needs
 that upgrade. Adding the columns by hand skips the CHECK, the
 `uq_companies_isin` unique index, and `alembic stamp head`.
-`alembic stamp head` is only for a fresh `create_all` database that
-the current version built. That database already has the columns, so
+`alembic stamp head` is only for a database the current version
+built. `python setup_database.py --adopt-existing` does that stamp
+after the schema check. That database already has the columns, so
 it is stamped, not upgraded. On a database an older version built,
 `alembic stamp head` would skip the revisions added since.
 
@@ -273,12 +279,30 @@ Startup also refuses to serve when `theses` exists without
 Alembic head of the version that built it, then runs
 `alembic upgrade head` in every case. A file from before 2026-10-21
 19:35 CEST has no `theses` table, so this check does not apply to it.
-For a file built from `master`, the head depends on when it was
-created (CEST; each time is when that revision reached `master`):
+A database built after `0008` has `closed_at` and can still lack
+later columns, so adoption refuses it; it takes the same steps. For a
+file built from `master`, the head depends on when it was created:
 
 - from 2026-10-21 19:35 until 2026-10-22 12:08: `alembic stamp 0005`;
 - from 2026-10-22 12:08 until 2026-10-23 13:02: `alembic stamp 0006`;
-- after 2026-10-23 13:02: `alembic stamp 0007`.
+- from 2026-10-23 13:02 until 2026-11-07 08:30: `alembic stamp 0007`;
+- from 2026-11-07 08:30 until 2026-11-10 10:45: `alembic stamp 0008`
+  (`theses.closed_at`);
+- from 2026-11-10 10:45 until 2026-11-12 16:20: `alembic stamp 0009`
+  (`source` and `is_synthetic` on `companies`, `source` on
+  `financial_metrics`);
+- from 2026-11-12 16:20 until 2026-11-20 14:28: `alembic stamp 0010`
+  (the `fund_attributes` table);
+- after 2026-11-20 14:28: `alembic stamp 0011` (the `score_weights`
+  table). While `0011` is the head, prefer
+  `python setup_database.py --adopt-existing`: it checks the schema
+  before that stamp.
+
+Near a boundary, or when the build date is not known, the rule is the
+same: stamp the newest revision whose tables and columns the database
+already has, then upgrade. Times are Europe/Warsaw (CEST until
+2026-10-25, CET after); each time is when that revision reached
+`master`.
 
 The same company name may be stored on two tickers, on create and on
 update. `BRK.A` and `BRK.B` can both be named Berkshire Hathaway.
@@ -463,8 +487,8 @@ trailing slash.
 ## Stop And Restart The Isolated Runtime
 
 The coordinator provisions PostgreSQL 14.19, role `demo`, database
-`investment_demo`. Existing startup runs `Base.metadata.create_all`; this demo
-does not add or run migrations. These commands reuse the existing cluster only.
+`investment_demo`. That demo's startup ran `Base.metadata.create_all` and did
+not run migrations. These commands reuse the existing cluster only.
 Do not run `initdb`, drop databases, or delete the runtime directory.
 This block is historical. Substitute your own `$TMPDIR` path; do not reuse
 another machine's temporary directory.

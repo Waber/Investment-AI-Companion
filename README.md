@@ -152,11 +152,32 @@ of http(s) origins. A JSON list works too. The code default for
 `DATABASE_URL` is
 `postgresql://investment_ai@localhost:5432/investment_ai`.
 
-Startup creates missing tables with `create_all`. It does not add
-columns to a table that is already there. `instrument_type` and
-`isin` on `companies` are revision `0001`. `closed_at` on `theses` is
-revision `0008`. If one of those columns is absent, the process stops
-before it serves and names the missing columns.
+Startup calls `init_db()`. An empty database gets the current schema
+from `alembic upgrade head`. A database at the current head starts
+normally. A database that has an Alembic version and is behind head
+stops startup and changes nothing: take a backup first
+(`python -m scripts.postgres_backup backup`, see
+`docs/postgres-backup.md`), then run `python setup_database.py`, which
+runs `alembic upgrade head`. `DATABASE_SETUP.md` has the steps. A
+database that has tables and no `alembic_version` stops startup and
+changes nothing.
+`python setup_database.py --adopt-existing` compares tables, columns,
+column types, nullability, server defaults, indexes (including the
+`upper(ticker)` index), unique constraints, foreign keys, and CHECK
+constraints with the models. CHECK constraints are compared by name;
+on SQLite the SQL text is compared too, while PostgreSQL stores a
+rewritten form, so there only the names are compared. On SQLite, a
+compared table or index whose stored SQL has a comment (`--` or
+`/*`) is refused: a comment can read like a constraint the table does
+not have. Primary keys are not compared. When everything matches, it records
+`alembic stamp head` and keeps the rows. A mismatch is refused and
+nothing is changed. Do not run `alembic stamp head` by hand on tables
+that do not match: every later upgrade would skip what it records.
+`instrument_type` and `isin` on `companies` are revision `0001`, with
+the `ck_companies_instrument_type` CHECK and the `uq_companies_isin`
+unique index. `closed_at` on `theses` is revision `0008`. If one of
+those columns is absent on a database that was stamped without them,
+the process stops before it serves and names the missing columns.
 
 - An Alembic-managed database runs `alembic upgrade head`. That
   applies revision `0001` (the columns, the
@@ -195,19 +216,38 @@ before it serves and names the missing columns.
   before 2026-10-21 19:35 CEST has no `theses` table, so this check
   does not apply to it. Stamp the database with the Alembic head of
   the version that built it, then run `alembic upgrade head` in every
-  case. For a file built from `master`, the head depends on when it
-  was created (CEST; each time is when that revision reached
-  `master`):
+  case. A database built after `0008` has `closed_at` and can still
+  lack later columns, so `--adopt-existing` refuses it; it takes the
+  same steps. For a file built from `master`, the head depends on when
+  it was created:
   - from 2026-10-21 19:35 until 2026-10-22 12:08: `alembic stamp 0005`;
   - from 2026-10-22 12:08 until 2026-10-23 13:02: `alembic stamp 0006`;
-  - after 2026-10-23 13:02: `alembic stamp 0007`.
-- A database that this version's `create_all` just built already has
-  the columns and `uq_companies_ticker`. Record that with
-  `alembic stamp head`. Do not run `alembic upgrade head` on it: the
-  upgrade alters a table that already has the columns and fails.
-  `alembic stamp head` is only for a database the current version
-  built. On a database an older version built it would skip the
-  revisions added since, such as `0008`.
+  - from 2026-10-23 13:02 until 2026-11-07 08:30: `alembic stamp 0007`;
+  - from 2026-11-07 08:30 until 2026-11-10 10:45: `alembic stamp 0008`
+    (`theses.closed_at`);
+  - from 2026-11-10 10:45 until 2026-11-12 16:20: `alembic stamp 0009`
+    (`source` and `is_synthetic` on `companies`, `source` on
+    `financial_metrics`);
+  - from 2026-11-12 16:20 until 2026-11-20 14:28: `alembic stamp 0010`
+    (the `fund_attributes` table);
+  - after 2026-11-20 14:28: `alembic stamp 0011` (the `score_weights`
+    table). While `0011` is the head, prefer
+    `python setup_database.py --adopt-existing`: it checks the schema
+    before that stamp.
+
+  Near a boundary, or when the build date is not known, the rule is the
+  same: stamp the newest revision whose tables and columns the database
+  already has, then upgrade. Times are Europe/Warsaw (CEST until
+  2026-10-25, CET after); each time is when that revision reached
+  `master`.
+- A database that this version's models already describe, with no
+  Alembic version, is recorded by
+  `python setup_database.py --adopt-existing`. That runs
+  `alembic stamp head` only after the schema check. Do not run
+  `alembic upgrade head` on it: the upgrade alters a table that
+  already has the columns and fails. `alembic stamp head` is only for
+  a database the current version built. On a database an older version
+  built it would skip the revisions added since, such as `0008`.
 
 4. Start the API on loopback:
 

@@ -120,13 +120,27 @@ That second seed also created 6 companies and 20 metric rows.
 - Pip hash mismatch: `--require-hashes` refuses a file whose hash
   is not in `requirements.lock`. Install that lock as written. Do
   not drop the flag.
-- A demo file kept with `--keep` from before revision `0008` refuses
-  to start. The seed summary prints, then uvicorn logs
-  `ThesisSchemaError: theses is missing closed_at` and
-  `Application startup failed. Exiting.` Run
-  `python -m scripts.run_demo` without `--keep`: that replaces the
-  file and seeds it again. With the manual steps, use the reset
-  above.
+- The seed builds the demo file with `alembic upgrade head`, the
+  same path as a real database, so application startup finds it at
+  the current revision. A demo file an older version built with
+  `create_all` has no `alembic_version`. `--keep` and the manual seed
+  stop on such a file with `FAIL: This SQLite file has tables and no
+  alembic_version, so an older demo built it. Nothing was changed.`
+  and do not serve. Run `python -m scripts.run_demo` without `--keep`:
+  that replaces the file and seeds it again. With the manual steps,
+  use the reset above.
+- A demo file kept with `--keep` that this version built at an older
+  revision is upgraded by the seed before the server starts. The
+  manual seed upgrades it only with `--apply`. Its dry run stops with
+  `FAIL: This SQLite file is at an older Alembic revision. A dry run
+  does not upgrade it. Nothing was changed.` and leaves the file as it
+  was. Application startup itself never upgrades a file that already
+  has a revision; only the demo seed does, because the demo file is
+  disposable.
+- A demo file at a revision this version does not have (a newer
+  branch built it) is refused by `--keep` and by the manual seed, with
+  or without `--apply`, and is not changed. Switch back to that
+  branch, or run `python -m scripts.run_demo` without `--keep`.
 
 ## Tests
 

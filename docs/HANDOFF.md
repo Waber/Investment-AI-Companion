@@ -83,12 +83,17 @@ revision `0010`), #130 (delete fund attributes), #132 and #134
 `/review-pr`, Refs #102), and #135 (the backend instrument score and
 weight sets, revision `0011`, Refs #35).
 
-`alembic/versions` on master runs `0001` to `0011` in one chain
+`alembic/versions` runs `0001` to `0011` in one chain
 (`0011_score_weights.py` is the head). Run `alembic heads` to check; a
-new revision revises the current head. The chain upgrades an existing
-database: `0001` expects `companies` to exist. A new database is built
-by `create_all` and then `alembic stamp head` (`app/core/init_db.py`).
-Issue #8 is the open baseline revision.
+new revision revises the current head. `0001` creates `companies` and
+`financial_metrics` when they are missing, then adds its columns, so
+`alembic upgrade head` on an empty database builds the current schema.
+`init_db()` uses that upgrade. At startup it builds only an empty
+database; a versioned database behind head stops startup until
+`python setup_database.py` upgrades it after a backup. An unversioned
+database is adopted with
+`python setup_database.py --adopt-existing` only when it already matches
+the models. No new baseline revision was added.
 
 #33 (notes and theses): the backend (#91) and the UI and JSON API
 (#104, merged 2026-11-07) are on `master`. The issue is still open.

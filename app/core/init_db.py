@@ -3,11 +3,13 @@ from datetime import datetime, timezone
 from sqlalchemy import inspect
 from sqlalchemy.orm import Session
 
-from app.core.database import Base, engine
+from app.core.database import engine
+from app.core.migrations import prepare_database
 from app.models.database_models import CompanyDB, FinancialMetricsDB
 
-# create_all adds a missing table. It does not add columns to one
-# that is already there. These two arrived in revision 0001.
+# These two arrived in revision 0001. An empty database gets them from
+# that revision, and an unversioned one stops before this check. The
+# check stops a database that was stamped past 0001 without them.
 _COMPANY_COLUMNS = ("instrument_type", "isin")
 
 
@@ -18,10 +20,18 @@ class CompanySchemaError(RuntimeError):
 def require_company_instrument_columns(db_engine) -> None:
     """Stop startup when an older ``companies`` table is still in use.
 
-    A missing table is left for ``create_all``. A table that is
-    present without ``instrument_type`` or ``isin`` would otherwise
-    start and fail on the first query. The message tells the
-    operator which Alembic command matches the database they have.
+    A missing table is not an error here: ``prepare_database`` has
+    already built it, or the database has not reached this check.
+    A table that is present without ``instrument_type`` or ``isin``
+    would otherwise start and fail on the first query.
+
+    ``prepare_database`` runs first, so only a versioned database
+    reaches this point: one stamped with ``0001`` or later while its
+    ``companies`` still had the older shape. ``alembic upgrade head``
+    cannot help, because Alembic counts ``0001`` as applied. The
+    message says to stamp the revision the tables really have first;
+    for a ``companies`` without these columns that is usually
+    ``base``.
     """
     inspector = inspect(db_engine)
     if "companies" not in inspector.get_table_names():
@@ -33,13 +43,16 @@ def require_company_instrument_columns(db_engine) -> None:
     raise CompanySchemaError(
         "companies is missing "
         + " and ".join(missing)
-        + ". An Alembic-managed database runs `alembic upgrade head`. "
-        "A database created by an older startup create_all needs that "
-        "upgrade. Adding the columns by hand skips the "
-        "ck_companies_instrument_type CHECK, the uq_companies_isin "
-        "unique index, and `alembic stamp head`. "
-        "A fresh create_all database built by this version already has "
-        "the columns: run `alembic stamp head`, not `alembic upgrade head`."
+        + ". This database was stamped with revision 0001 or a later "
+        "one while companies did not have these columns, so `alembic "
+        "upgrade head` skips revision 0001 and does not add them. Take "
+        "a backup, then stamp the database with the revision its tables "
+        "really have: `alembic stamp base` when no revision was ever "
+        "applied to them. Then run `python setup_database.py`, which "
+        "runs `alembic upgrade head`. Adding the columns "
+        "by hand skips the ck_companies_instrument_type CHECK and the "
+        "uq_companies_isin unique index. Do not stamp it with "
+        "`alembic stamp head`."
     )
 
 
@@ -50,9 +63,9 @@ class ThesisSchemaError(RuntimeError):
 def require_thesis_closed_at_column(db_engine) -> None:
     """Stop startup when a ``theses`` table from before 0008 is in use.
 
-    A missing table is left for ``create_all``, which builds it with
-    ``closed_at``. A table that is present without the column would
-    otherwise start and fail on the first thesis query.
+    A missing table is not an error here. A table that is present
+    without ``closed_at`` would otherwise start and fail on the
+    first thesis query.
 
     The message does not offer ``alembic stamp head``: on a database
     built before 0008 that records 0008 as applied without adding the
@@ -74,20 +87,28 @@ def require_thesis_closed_at_column(db_engine) -> None:
     )
 
 
-def init_db():
+def init_db(bind=None, *, adopt_existing=False, upgrade_versioned=True):
+    """Build the schema with Alembic, then refuse an old table.
+
+    No arguments uses the application engine. Pass an engine or a
+    connection to migrate that database instead. ``adopt_existing``
+    records an unversioned database whose tables already match the
+    models. It does not migrate a database that does not match.
+
+    ``setup_database.py`` keeps the default and upgrades a versioned
+    database. Lifespan passes ``upgrade_versioned=False``: an empty
+    database is still built, and a database behind head stops startup
+    with ``DatabaseNotAtHeadError``. A failure here propagates and the
+    application does not start serving.
     """
-    Initialize the database by creating all tables.
-    This function should be called when the application starts for the
-    first time.
-    """
-    # Create all tables defined in our models.
-    # This creates companies, financial_metrics, price_bars,
-    # watchlist_items, notes, and theses when they are missing. It
-    # does not add columns to an old table, so the two checks below
-    # stop startup when an old companies or theses table is in use.
-    Base.metadata.create_all(bind=engine)
-    require_company_instrument_columns(engine)
-    require_thesis_closed_at_column(engine)
+    target = engine if bind is None else bind
+    prepare_database(
+        target,
+        adopt_existing=adopt_existing,
+        upgrade_versioned=upgrade_versioned,
+    )
+    require_company_instrument_columns(target)
+    require_thesis_closed_at_column(target)
     print("Database tables created successfully!")  # logs instead of print?
 
 

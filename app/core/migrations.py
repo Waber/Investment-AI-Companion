@@ -1,0 +1,416 @@
+"""Build or record the schema with Alembic.
+
+An empty database runs ``upgrade head``. Revisions ``0001`` through
+``0011`` create the tables the models describe.
+
+A database that already has ``alembic_version`` and is behind head
+runs ``upgrade head`` only when the caller asks for it
+(``upgrade_versioned=True``, the default for ``setup_database.py``).
+Application startup passes ``False``: it stops with
+``DatabaseNotAtHeadError`` so the owner can take a backup and run the
+upgrade on purpose. A revision these scripts do not have raises
+``DatabaseAheadOfCodeError`` on both paths.
+
+Tables without ``alembic_version`` are not migrated on their own.
+Replaying ``0001`` would alter tables that ``create_all`` already
+built in their final shape, and later revisions rebuild some of
+those tables. ``adopt_existing`` compares the live schema with the
+models. A match runs ``stamp head`` and leaves every row in place.
+A mismatch changes nothing. Stamping ``0001`` and upgrading would
+be the wrong record: the tables are already at head.
+"""
+
+import re
+import warnings
+from pathlib import Path
+
+from sqlalchemy import CheckConstraint, bindparam, inspect, text
+from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.exc import SAWarning
+
+from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
+from app.models.database_models import Base
+
+ROOT = Path(__file__).resolve().parents[2]
+
+_REFLECTION_SKIPPED = (
+    "Skipped unsupported reflection of "
+    "expression-based index uq_companies_ticker"
+)
+_AUTOGENERATE_SKIPPED = (
+    "autogenerate skipping metadata-specified "
+    "expression-based index 'uq_companies_ticker'"
+)
+
+# A single-quoted SQL literal. A doubled quote ('') is an escaped quote.
+_SQL_LITERAL = re.compile(r"('(?:[^']|'')*')")
+
+# Quoted text SQLite allows in a CREATE statement: a literal, or an
+# identifier in double quotes or backticks. A comment marker inside
+# one of them is not a comment.
+_SQL_QUOTED = re.compile(
+    "|".join(
+        (
+            r"'(?:[^']|'')*'",
+            r'"(?:[^"]|"")*"',
+            r"`(?:[^`]|``)*`",
+        )
+    )
+)
+
+_COMPARED = (
+    "tables, columns, column types, nullability, server defaults, "
+    "indexes, unique constraints, foreign keys, and CHECK constraints "
+    "(the names, and on SQLite also the SQL text)"
+)
+
+_NO_MANUAL_STAMP = (
+    "Do not run `alembic stamp head` by hand on tables that do not "
+    "match: every later upgrade would skip the revisions that stamp "
+    "records as applied. A database an older version built is stamped "
+    "with the head of that version, then upgraded, as README describes."
+)
+
+UNVERSIONED_MESSAGE = (
+    "This database has tables and no alembic_version. Nothing was "
+    "changed. An empty database is built with `alembic upgrade head`. "
+    "A database whose tables already match this version is recorded "
+    "with `python setup_database.py --adopt-existing`. That command "
+    "compares " + _COMPARED + " with the models, then runs "
+    "`alembic stamp head` and keeps the existing rows. A mismatch "
+    "is refused and nothing is changed. Do not add instrument_type or "
+    "isin by hand: that skips the ck_companies_instrument_type CHECK, "
+    "the uq_companies_isin unique index, and `alembic stamp head`. "
+    + _NO_MANUAL_STAMP
+    + " Do not run `alembic upgrade head` on a database that already "
+    "has the current tables."
+)
+
+MISMATCH_MESSAGE = (
+    "This database has tables and no alembic_version, and those tables "
+    "do not match the current models. Nothing was changed. "
+    "`python setup_database.py --adopt-existing` runs `alembic stamp "
+    "head` only when " + _COMPARED + " already match. An older "
+    "database is not adopted by this command. " + _NO_MANUAL_STAMP
+)
+
+
+COMMENT_MESSAGE = (
+    "This database has tables and no alembic_version, and the stored "
+    "SQL of a table or index this version compares contains a SQL "
+    "comment (-- or /*). Nothing was changed. SQLite keeps the "
+    "CREATE text as written, and a comment can read like a constraint "
+    "that the table does not have, so such a database is not adopted. "
+    "Rebuild those tables without the comments, or build a new "
+    "database with `alembic upgrade head` and copy the rows into it. "
+    + _NO_MANUAL_STAMP
+)
+
+NOT_AT_HEAD_MESSAGE = (
+    "This database has an Alembic version that is not the head of this "
+    "version. Application startup does not migrate an existing "
+    "database. Nothing was changed. Take a backup first: "
+    "`python -m scripts.postgres_backup backup` for PostgreSQL (see "
+    "docs/postgres-backup.md), or a copy of the SQLite file. Then run "
+    "`python setup_database.py`, which runs `alembic upgrade head`, "
+    "and start the application again."
+)
+
+AHEAD_OF_CODE_MESSAGE = (
+    "This database records an Alembic revision that this version of the "
+    "code does not have, so a newer version of the code built or "
+    "upgraded it. Nothing was changed. Switch to that newer version of "
+    "the code, or restore a backup taken before that upgrade."
+)
+
+OPEN_TRANSACTION_MESSAGE = (
+    "prepare_database was given a connection with an open transaction. "
+    "Nothing was changed. Commit or roll back that transaction first: "
+    "the migration runs in a transaction of its own."
+)
+
+
+class DatabaseAheadOfCodeError(RuntimeError):
+    """``alembic_version`` names a revision this code does not have.
+
+    A newer version of the code applied it. Nothing ran: no revision
+    here can upgrade or downgrade from a revision it cannot find.
+    """
+
+
+class DatabaseNotAtHeadError(RuntimeError):
+    """Startup found a versioned database that is not at head.
+
+    Nothing ran. The upgrade is an explicit step after a backup.
+    """
+
+
+class OpenTransactionError(RuntimeError):
+    """The connection passed in already had a transaction open.
+
+    Rolling it back would discard the caller's uncommitted work, so
+    nothing is read or migrated.
+    """
+
+
+class UnversionedDatabaseError(RuntimeError):
+    """Tables exist and ``alembic_version`` does not.
+
+    Startup raises this instead of guessing which revision the tables
+    came from. The database is left as it was.
+    """
+
+
+class SchemaMismatchError(RuntimeError):
+    """Adoption was requested and the tables are not the current models.
+
+    Nothing was stamped and no revision ran.
+    """
+
+
+def prepare_database(bind, *, adopt_existing=False, upgrade_versioned=True):
+    """Upgrade ``bind`` to head, or stamp head when adoption matches.
+
+    ``upgrade_versioned=False`` still builds an empty database, and a
+    database at head is left alone. A versioned database behind head
+    raises ``DatabaseNotAtHeadError`` instead of being upgraded.
+
+    ``bind`` is an Engine, or a Connection that has no open
+    transaction. A connection with an open transaction raises
+    ``OpenTransactionError``. A connection is used as it is,
+    including its ``search_path``, and it is not closed here.
+    """
+    if isinstance(bind, Connection):
+        if bind.in_transaction():
+            raise OpenTransactionError(OPEN_TRANSACTION_MESSAGE)
+        _prepare_connection(
+            bind,
+            adopt_existing=adopt_existing,
+            upgrade_versioned=upgrade_versioned,
+        )
+        return
+    if not isinstance(bind, Engine):
+        raise TypeError("prepare_database expects an Engine or a Connection")
+    with bind.connect() as connection:
+        _prepare_connection(
+            connection,
+            adopt_existing=adopt_existing,
+            upgrade_versioned=upgrade_versioned,
+        )
+
+
+def _prepare_connection(connection, *, adopt_existing, upgrade_versioned):
+    names = set(inspect(connection).get_table_names())
+    _end_read(connection)
+    user_tables = names - {"alembic_version"}
+    config = _config(connection)
+    if not user_tables:
+        command.upgrade(config, "head")
+        return
+    if "alembic_version" not in names:
+        if not adopt_existing:
+            raise UnversionedDatabaseError(UNVERSIONED_MESSAGE)
+        if _sqlite_schema_has_comment(connection):
+            raise SchemaMismatchError(COMMENT_MESSAGE)
+        if not _schema_matches_models(connection):
+            raise SchemaMismatchError(MISMATCH_MESSAGE)
+        command.stamp(config, "head")
+        return
+    if _at_head(connection, config):
+        return
+    if not upgrade_versioned:
+        raise DatabaseNotAtHeadError(NOT_AT_HEAD_MESSAGE)
+    command.upgrade(config, "head")
+
+
+def _at_head(connection, config):
+    """True when ``alembic_version`` names exactly the script heads.
+
+    A revision the script directory does not know raises
+    ``DatabaseAheadOfCodeError``. Without this check the caller would
+    get the "behind head" advice, and the upgrade it suggests fails
+    with Alembic's "Can't locate revision".
+    """
+    try:
+        current = MigrationContext.configure(connection).get_current_heads()
+    finally:
+        _end_read(connection)
+    script = ScriptDirectory.from_config(config)
+    known = {revision.revision for revision in script.walk_revisions()}
+    if not set(current) <= known:
+        raise DatabaseAheadOfCodeError(AHEAD_OF_CODE_MESSAGE)
+    return set(current) == set(script.get_heads())
+
+
+def _config(connection):
+    config = Config(str(ROOT / "alembic.ini"))
+    # alembic.ini says "script_location = alembic", which Alembic
+    # resolves against the working directory, not the ini file.
+    config.set_main_option("script_location", str(ROOT / "alembic"))
+    config.attributes["connection"] = connection
+    return config
+
+
+def _end_read(connection):
+    """Close the transaction a catalog read in this module opened.
+
+    ``prepare_database`` refuses a connection that arrives with a
+    transaction open, so the only transaction here is the read's.
+    Revision 0007 refuses to rebuild ``companies`` while a transaction
+    is open, so the read is rolled back before Alembic starts its own.
+    """
+    if connection.in_transaction():
+        connection.rollback()
+
+
+def _sqlite_schema_has_comment(connection):
+    """True when a compared table or index has a comment in its SQL.
+
+    SQLite reflects CHECK constraints by reading the stored
+    ``CREATE TABLE`` text, and ``_upper_ticker_index_present`` reads
+    the stored ``CREATE INDEX`` text. Neither skips comments, so
+    ``-- CONSTRAINT ck_x CHECK (...)`` reflects as a live, named
+    CHECK. Refusing any comment is simpler and safer than parsing
+    one out. PostgreSQL rewrites the definitions it stores, so it is
+    not checked.
+    """
+    if connection.dialect.name != "sqlite":
+        return False
+    tables = [table.name for table in Base.metadata.sorted_tables]
+    try:
+        rows = connection.execute(
+            text(
+                "SELECT sql FROM sqlite_master "
+                "WHERE type IN ('table', 'index') "
+                "AND tbl_name IN :tables AND sql IS NOT NULL"
+            ).bindparams(bindparam("tables", expanding=True)),
+            {"tables": tables},
+        ).scalars()
+        return any(_has_sql_comment(sql) for sql in rows)
+    finally:
+        _end_read(connection)
+
+
+def _has_sql_comment(sql):
+    """True when ``--`` or ``/*`` appears outside quoted text."""
+    unquoted = _SQL_QUOTED.sub(" ", sql)
+    return "--" in unquoted or "/*" in unquoted
+
+
+def _schema_matches_models(connection):
+    try:
+        if _metadata_diff(connection):
+            return False
+        return _upper_ticker_index_present(
+            connection
+        ) and _check_constraints_match(connection)
+    finally:
+        _end_read(connection)
+
+
+def _metadata_diff(connection):
+    """Autogenerate operations that would make the database match.
+
+    SQLite cannot reflect ``uq_companies_ticker``. That warning is
+    hidden here, and ``_upper_ticker_index_present`` checks the
+    catalog instead. Any other warning still surfaces.
+    """
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            message=_REFLECTION_SKIPPED,
+            category=SAWarning,
+        )
+        warnings.filterwarnings(
+            "ignore",
+            message=_AUTOGENERATE_SKIPPED,
+            category=UserWarning,
+        )
+        context = MigrationContext.configure(
+            connection, opts={"compare_server_default": True}
+        )
+        return compare_metadata(context, Base.metadata)
+
+
+def _check_constraints_match(connection):
+    """True when each table has exactly the models' CHECK constraints.
+
+    Autogenerate does not compare CHECK constraints at all. The names
+    are compared on both dialects, and an unnamed or extra CHECK is a
+    mismatch. SQLite stores the ``CREATE TABLE`` text, so the SQL is
+    compared there too, with case and whitespace folded outside
+    quoted literals. PostgreSQL stores a rewritten form (``IN (...)``
+    comes back as ``= ANY (ARRAY[...])``), so on PostgreSQL only the
+    names are compared.
+    """
+    inspector = inspect(connection)
+    dialect = connection.dialect
+    for table in Base.metadata.sorted_tables:
+        expected = {
+            constraint.name: _folded_sql(
+                constraint.sqltext.compile(
+                    dialect=dialect, compile_kwargs={"literal_binds": True}
+                )
+            )
+            for constraint in table.constraints
+            if isinstance(constraint, CheckConstraint)
+        }
+        live = {
+            reflected["name"]: _folded_sql(reflected["sqltext"])
+            for reflected in inspector.get_check_constraints(table.name)
+        }
+        if dialect.name != "sqlite":
+            expected = dict.fromkeys(expected)
+            live = dict.fromkeys(live)
+        if live != expected:
+            return False
+    return True
+
+
+def _folded_sql(sql):
+    """Drop whitespace and lowercase, except inside quoted literals.
+
+    ``'STOCK'`` and ``'stock'`` are different values, so a CHECK that
+    lists one must not match a CHECK that lists the other. Splitting on
+    a capture group keeps the literals at the odd positions.
+    """
+    parts = _SQL_LITERAL.split(str(sql))
+    return "".join(
+        part if index % 2 else "".join(part.split()).lower()
+        for index, part in enumerate(parts)
+    )
+
+
+def _upper_ticker_index_present(connection):
+    """True when ``uq_companies_ticker`` is unique on ``upper(ticker)``.
+
+    The autogenerate diff does not include this index on SQLite.
+    A database that is missing it must not be stamped as head.
+    """
+    if connection.dialect.name == "sqlite":
+        sql = connection.execute(
+            text(
+                "SELECT sql FROM sqlite_master "
+                "WHERE type = 'index' AND name = 'uq_companies_ticker'"
+            )
+        ).scalar()
+        if not sql:
+            return False
+        compact = "".join(sql.split()).lower()
+        return "unique" in compact and "upper(ticker)" in compact
+    indexdef = connection.execute(
+        text(
+            "SELECT indexdef FROM pg_indexes "
+            "WHERE schemaname = current_schema() "
+            "AND tablename = 'companies' "
+            "AND indexname = 'uq_companies_ticker'"
+        )
+    ).scalar()
+    if not indexdef:
+        return False
+    folded = "".join(indexdef.split()).lower()
+    return "unique" in folded and "upper(" in folded and "ticker" in folded

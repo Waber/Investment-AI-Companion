@@ -27,10 +27,8 @@ def isolated_startup(monkeypatch):
     monkeypatch.setattr(main, "settings", Settings(_env_file=None))
     engine = object()
     monkeypatch.setattr(database_initializer, "engine", engine)
-    create_all = Mock()
-    monkeypatch.setattr(
-        database_initializer.Base.metadata, "create_all", create_all
-    )
+    prepare = Mock()
+    monkeypatch.setattr(database_initializer, "prepare_database", prepare)
     # The stand-in engine is not a SQLAlchemy engine. The column
     # checks are asserted separately; this fixture only controls
     # whether startup reaches the database.
@@ -44,47 +42,53 @@ def isolated_startup(monkeypatch):
         "require_thesis_closed_at_column",
         Mock(),
     )
-    return create_all, engine
+    return prepare, engine
 
 
 async def test_startup_initializes_database_before_serving(isolated_startup):
-    create_all, engine = isolated_startup
+    prepare, engine = isolated_startup
     application = main.create_app()
-    create_all.assert_not_called()
+    prepare.assert_not_called()
 
     async with lifespan_client(application) as client:
-        create_all.assert_called_once_with(bind=engine)
+        prepare.assert_called_once_with(
+            engine, adopt_existing=False, upgrade_versioned=False
+        )
         checked = database_initializer.require_company_instrument_columns
         checked.assert_called_once_with(engine)
         checked = database_initializer.require_thesis_closed_at_column
         checked.assert_called_once_with(engine)
         assert (await client.get("/")).status_code == 200
 
-    create_all.assert_called_once_with(bind=engine)
+    prepare.assert_called_once_with(
+        engine, adopt_existing=False, upgrade_versioned=False
+    )
 
 
 async def test_startup_database_failure_propagates(isolated_startup):
-    create_all, engine = isolated_startup
+    prepare, engine = isolated_startup
     failure = RuntimeError("database unavailable")
-    create_all.side_effect = failure
+    prepare.side_effect = failure
 
     with pytest.raises(RuntimeError) as raised:
         async with lifespan_client(main.create_app()):
             pytest.fail("Application served despite failed database startup")
 
     assert raised.value is failure
-    create_all.assert_called_once_with(bind=engine)
+    prepare.assert_called_once_with(
+        engine, adopt_existing=False, upgrade_versioned=False
+    )
 
 
 async def test_disabled_startup_does_not_initialize_database(isolated_startup):
-    create_all, _ = isolated_startup
-    create_all.side_effect = AssertionError("Database must not be touched")
+    prepare, _ = isolated_startup
+    prepare.side_effect = AssertionError("Database must not be touched")
 
     application = main.create_app(init_database_on_startup=False)
     async with lifespan_client(application) as client:
         assert (await client.get("/")).status_code == 200
 
-    create_all.assert_not_called()
+    prepare.assert_not_called()
 
 
 @pytest.mark.parametrize("method", ["GET", "OPTIONS"])
