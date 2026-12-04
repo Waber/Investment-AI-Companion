@@ -230,12 +230,24 @@ def parse_postgres_url(url):
     # database name, or the query, and from there in argv, the dump
     # file name, and messages. Only the text after "@" is looked at
     # in the parsed fields, so a "%40" in the role or password is fine.
-    if raw.count("@") > 1 or "@" in host or "@" in database:
+    # make_url reads the text before "@" as role and password only
+    # when the role has no "/". With "me/x:pw@host" or a ":///" typo,
+    # it leaves the username unset and the "@" falls into the database
+    # name or the query, taking the password with it. An empty role
+    # ("://:pw@host") still parses as "", not None.
+    if (
+        raw.count("@") > 1
+        or "@" in host
+        or "@" in database
+        or ("@" in raw and parsed.username is None)
+    ):
         _reject(
             "The database URL may hold one '@', between the password "
             "and the host. Write an '@' in the password or role name "
-            "as %40."
+            "as %40, and a '/' in the role name as %2F."
         )
+    if parsed.port is not None and not 1 <= parsed.port <= 65535:
+        _reject("The port in the database URL must be from 1 to 65535.")
     if "," in host:
         # libpq reads "a,b" as a host list. same_database compares
         # one host, so a list could reach the live server.
