@@ -40,6 +40,14 @@ newer. A client older than the server stops instead of writing a
 dump. Postgres.app also ships these tools; add its `bin` directory
 to `PATH` if you use that app instead of Homebrew.
 
+Keep the client tools on the latest minor release, and use
+`pg_dump` and `pg_restore` 16.10 or later (17.6 or later on 17).
+Older releases have restore-time injection bugs:
+[CVE-2025-8714](https://www.postgresql.org/support/security/CVE-2025-8714/)
+(`pg_dump`) and
+[CVE-2025-8715](https://www.postgresql.org/support/security/CVE-2025-8715/)
+(`pg_restore`). `brew upgrade libpq` updates a Homebrew install.
+
 ## Where the password is read
 
 `DATABASE_URL` in the environment is used first. When that variable
@@ -49,8 +57,15 @@ the current directory and ignores every other line in that file.
 The password is passed to `pg_dump` and `pg_restore` as
 `PGPASSWORD`. It is not placed on the command line, so `ps` and
 the shell history do not show it. The command does not print it.
-If a tool includes it in an error, the command replaces it before
-printing the error.
+A refusal message is fixed text and holds no part of the URL. If a
+tool includes the password in an error, the command replaces it
+with `***` before printing the error.
+
+The URL is read once, by SQLAlchemy, the same way the app reads
+it. A password may contain `?`, `/`, `:`, `#`, a space, or `%`
+as typed. Write an `@` in the password as `%40`; a URL with an
+unencoded `@` in the password is refused. `postgres://` and
+`postgresql://` both work.
 
 The client process receives `PATH`, `HOME`, `LANG`, `LC_*`, and
 `TMPDIR` when those are set, plus `PGPASSWORD` and any SSL setting
@@ -100,6 +115,11 @@ the owner's machine.
 A successful run prints `Wrote` and the path, and exits 0.
 
 ## Restore into a new empty database
+
+Restore only a dump this command made from your own database. A
+custom-format dump holds SQL that `pg_restore` runs as the role in
+the target URL. On Homebrew that role is often a superuser, so a
+dump from someone else can run any command that role can.
 
 Create a database that is not the one `DATABASE_URL` names. This
 example uses `investment_ai_restore`. `createdb` may ask for the
@@ -167,9 +187,18 @@ A partial dump file from a failed `pg_dump` is removed.
   `pg_restore` will stop if an object name is already taken.
 - A file that does not start with the custom-format header `PGDMP`
   is refused.
-- `sqlite` URLs and query parameters that can select another
-  database or server (`host`, `dbname`, `hostaddr`, `service`, and
-  similar) are refused.
+- `sqlite` URLs are refused. Query parameters other than
+  `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, `sslcrl`,
+  `connect_timeout`, `gssencmode`, `channel_binding`, and
+  `target_session_attrs` are refused, so `host`, `dbname`,
+  `hostaddr`, `service`, and similar cannot select another
+  database or server. A parameter given twice is refused. A
+  parameter with an empty value is ignored, as the app ignores it.
+- A database name with `=`, `#`, or a space, or one that starts with
+  `postgresql:`, is refused. `pg_dump` and `pg_restore` would read
+  such a name as connection settings that override the host and
+  port, so the live-database check could look at one database while
+  the tool opened another.
 
 ## Retention
 
