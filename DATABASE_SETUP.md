@@ -14,7 +14,7 @@ This guide explains how to set up the PostgreSQL database for the Investment AI 
 
 PostgreSQL is the real local database. Do not run `python setup_database.py --seed` on the real database. That command loads three sample companies (Apple, Microsoft, and Tesla). Their ratios are stored as percents, which is not the unit the score uses.
 
-Safe path: create the database, create tables without sample rows, then import real instruments.
+Safe path: create the database, create tables without sample rows, record the Alembic revision, then import real instruments.
 
 ```bash
 # 1. Create the database (the manual commands below do the same).
@@ -22,7 +22,12 @@ createdb investment_ai
 
 # 2. Create tables. This does not load sample companies.
 python setup_database.py
+
+# 3. Record the Alembic revision of this version.
+alembic stamp head
 ```
+
+`python setup_database.py` builds the tables with `create_all`, which records no Alembic revision. `alembic stamp head` records that this version built them, so a later `alembic upgrade head` applies only the newer revisions. Run it before you pull newer code: a stamp taken after a pull would skip the revisions that pull added.
 
 Then import real instruments through the application (the company forms, or the data-collection endpoints). Do not pass `--seed`.
 
@@ -38,7 +43,12 @@ createdb investment_ai
 
 # 2. Run the application (tables will be created automatically)
 python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+
+# 3. After the first start, record the Alembic revision of this version.
+alembic stamp head
 ```
+
+Startup also uses `create_all`, so step 3 is needed for the same reason as in the safe path above.
 
 ## Database Configuration
 
@@ -154,7 +164,7 @@ GRANT ALL PRIVILEGES ON DATABASE investment_ai TO username;
 
 ## Local v1.0 and production
 
-The owner's local v1.0 database is PostgreSQL with real instruments. Create the database, run `python setup_database.py` with no `--seed`, then import real instruments. Do not run `python setup_database.py --seed` on the real database.
+The owner's local v1.0 database is PostgreSQL with real instruments. Create the database, run `python setup_database.py` with no `--seed`, then `alembic stamp head` before you pull newer code, then import real instruments. The stamp records the revision that `create_all` does not, so a later `alembic upgrade head` works. Do not run `python setup_database.py --seed` on the real database.
 
 A throwaway SQLite file is the only database `--seed` fills without `--allow-sample-seed`.
 
