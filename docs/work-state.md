@@ -1,75 +1,43 @@
 # Current Work State
 
-## Local PostgreSQL backup and restore (Refs #170): 2026-12-03, in review
+## Local PostgreSQL backup and restore (Refs #170): 2026-12-04, in review
 
-- Branch `cursor/postgres-backup-restore-c3ac`, from master
-  `71ec7d5`. That tip had not moved. One pull request to master.
-  Refs #170. #170 stays open. No Alembic revision. The agent does
-  not merge.
+- Branch `cursor/postgres-backup-restore-c3ac`, PR #176 to master,
+  based on master `9062f72`. Refs #170. #170 stays open (the #173
+  setup note will link the page). No Alembic revision and no stored
+  data change. The CI PostgreSQL job installs `postgresql-client-16`.
+  The agent does not merge.
+- Head: `a3bfd3c` plus the code-review round-1 fixes, pushed by the
+  coordinator. CI on `a3bfd3c` was green (run 47292852930: SQLite
+  passed, PostgreSQL 260 passed). Check CI again on the new head.
 - Completed:
   - `scripts/postgres_backup.py` backs up with `pg_dump -Fc` and
     restores with `pg_restore` into a different empty database.
-    The password comes from `DATABASE_URL` (environment, then
-    `.env`) and is passed as `PGPASSWORD`. It is not on the
-    command line and it is not printed. `RESTORE_DATABASE_URL`
-    may also be in `.env`.
-  - Default dump path on macOS:
-    `~/Library/Application Support/Investment-AI-Companion/backups/`,
-    timestamped. The file is created with mode `0600` before
-    `pg_dump` writes, using `O_EXCL`, and removed unless the dump
-    succeeded (including an interrupt). Directory mode `0700`. A
-    path inside the repository is refused. `*.dump` is gitignored.
-  - The client environment is an allowlist: `PATH`, `HOME`, `LANG`,
-    `LC_*`, `TMPDIR`, and only the `PG*` variables set from the
-    URL. Other `PG*` variables are not inherited.
-  - Restore refuses the live database named by `DATABASE_URL`.
-    `localhost`, a Unix socket, `127.0.0.0/8`, `::1`, and `0.0.0.0`
-    are this machine. A non-empty target needs `--allow-non-empty`,
-    which does not drop objects. Exit 2 is a refusal. Exit 1 is a
-    tool failure.
-  - `docs/postgres-backup.md` documents the macOS commands, a
-    sample path, and a retention habit. `README.md` links to it.
-    `docs/RUN_V1_LOCAL.md` was not added (issue #173).
-  - PostgreSQL integration test: one known row is dumped and
-    restored into a new empty database, then a second restore is
-    refused. The CI PostgreSQL job installs `postgresql-client-16`.
-- Not done: off-site copies and encryption (issue #56). Server
-  backups. The local v1.0 setup note (issue #173).
-- Tests: no `.env`. SQLite 3.45.1, the CI command: 2696 passed,
-  260 deselected, coverage 96.80%. PostgreSQL 16.15,
-  `REQUIRE_POSTGRES=1`, DSN
-  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
-  260 passed, 2696 deselected. black, isort, and flake8 passed on
-  the changed Python files. No live market-data calls.
-- 2026-12-04 review fixes (Claude Code, local branch `fix-176` on
-  `5be8e6e`, not pushed): the URL is parsed once with `make_url`,
-  so no message shows any part of the password; database names with
-  `=`, `#`, spaces, or a `postgresql:` prefix are refused;
-  `postgres://` restores; the header check reads five bytes; QA's
-  gap tests are adopted; docs say to restore only your own dumps
-  and to use `pg_restore` 16.10 or later. An empty query value is
-  now ignored instead of refused.
-- 2026-12-04 second review round (local `fix-176`, not pushed): a
-  URL with more than one `@`, or an `@` in the host or database
-  name, is refused, so no password fragment reaches argv, the dump
-  file name, or a message; a control character in the role,
-  password, host, or query and a comma host list are refused; tests
-  pin redaction case, database-name prefixes, and a five-byte header
-  read. SQLite CI command on the new head: 2803 passed, 2 failed
-  (#122), coverage 96.97%. PostgreSQL not run locally.
-- 2026-12-04 rebased onto `origin/master` `9062f72` and pushed as
-  `0da270e`.
-- 2026-12-04 third review round (local `fix-176`, not pushed): a URL
-  with an `@` that `make_url` does not read as the end of the role
-  and password (a `/` in the role, a `:///` typo, an `@` in the
-  query) is refused; the port must be 1 to 65535; a fixed-seed fuzz
-  test and redaction tests for the typed and `%3F` spellings were
-  added. SQLite CI command: 2864 passed, 2 failed (#122), coverage
-  96.76%; backup tests 169 passed. PostgreSQL not run locally.
-- Active agents: none on this branch. Blockers: none.
-- Next action: the coordinator pushes the new commits with
-  `--force-with-lease`, and the new head goes back to QA and
-  Security, then `/review-pr 176`. Do not merge.
+    The URL is parsed once with `make_url`. The password goes to
+    the tool as `PGPASSWORD`, never on the command line, and no
+    message shows it.
+  - The dump file is created with `O_EXCL` and mode `0600` and
+    removed unless the dump succeeds. The default directory is
+    outside the repository; a path inside it is refused.
+  - Restore refuses the live database, a non-empty target (unless
+    `--allow-non-empty`), and URLs it will not use.
+  - `PG*` environment variables are ignored everywhere: the client
+    gets an allowlisted environment, and the in-process emptiness
+    check connects with every `PG*` variable removed and port 5432
+    when the URL has none.
+  - Exit 2: refused before any tool ran. Exit 1: something failed,
+    either the tool, or before it the dump directory or file could
+    not be created or the restore target could not be opened.
+  - `docs/postgres-backup.md` documents commands, checks, retention,
+    and exit codes.
+- Not done: off-site copies and encryption (#56), server backups,
+  the local v1.0 setup note (#173).
+- Tests on the new head: the CI SQLite command gives 2868 passed,
+  2 failed (#122, unrelated), 260 deselected, coverage 96.85%.
+  PostgreSQL integration is not run on this Mac; CI runs it.
+- Active agents: none. Blockers: none.
+- Next action: Code Review round 2 on the new head (`/review-pr
+  176`), then Przemek's merge decision. Do not merge.
 
 ## Yahoo import in /ui (#172): 2026-12-02, in review
 
