@@ -18,7 +18,7 @@ be the wrong record: the tables are already at head.
 import warnings
 from pathlib import Path
 
-from sqlalchemy import inspect, text
+from sqlalchemy import CheckConstraint, inspect, text
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import SAWarning
 
@@ -39,26 +39,40 @@ _AUTOGENERATE_SKIPPED = (
     "expression-based index 'uq_companies_ticker'"
 )
 
+_COMPARED = (
+    "tables, columns, column types, nullability, server defaults, "
+    "indexes, unique constraints, foreign keys, and CHECK constraints "
+    "(the names, and on SQLite also the SQL text)"
+)
+
+_NO_MANUAL_STAMP = (
+    "Do not run `alembic stamp head` by hand on tables that do not "
+    "match: every later upgrade would skip the revisions that stamp "
+    "records as applied. A database an older version built is stamped "
+    "with the head of that version, then upgraded, as README describes."
+)
+
 UNVERSIONED_MESSAGE = (
     "This database has tables and no alembic_version. Nothing was "
     "changed. An empty database is built with `alembic upgrade head`. "
     "A database whose tables already match this version is recorded "
     "with `python setup_database.py --adopt-existing`. That command "
-    "checks columns, types, nullability, keys, and constraints, then "
-    "runs `alembic stamp head` and keeps the existing rows. A mismatch "
+    "compares " + _COMPARED + " with the models, then runs "
+    "`alembic stamp head` and keeps the existing rows. A mismatch "
     "is refused and nothing is changed. Do not add instrument_type or "
     "isin by hand: that skips the ck_companies_instrument_type CHECK, "
     "the uq_companies_isin unique index, and `alembic stamp head`. "
-    "Do not run `alembic upgrade head` on a database that already has "
-    "the current tables."
+    + _NO_MANUAL_STAMP
+    + " Do not run `alembic upgrade head` on a database that already "
+    "has the current tables."
 )
 
 MISMATCH_MESSAGE = (
     "This database has tables and no alembic_version, and those tables "
     "do not match the current models. Nothing was changed. "
     "`python setup_database.py --adopt-existing` runs `alembic stamp "
-    "head` only when columns, types, nullability, keys, and constraints "
-    "already match. An older database is not adopted by this command."
+    "head` only when " + _COMPARED + " already match. An older "
+    "database is not adopted by this command. " + _NO_MANUAL_STAMP
 )
 
 
@@ -129,11 +143,13 @@ def _end_read(connection):
 
 def _schema_matches_models(connection):
     try:
-        diff = _metadata_diff(connection)
-        index_present = _upper_ticker_index_present(connection)
+        if _metadata_diff(connection):
+            return False
+        return _upper_ticker_index_present(
+            connection
+        ) and _check_constraints_match(connection)
     finally:
         _end_read(connection)
-    return diff == [] and index_present
 
 
 def _metadata_diff(connection):
@@ -154,8 +170,49 @@ def _metadata_diff(connection):
             message=_AUTOGENERATE_SKIPPED,
             category=UserWarning,
         )
-        context = MigrationContext.configure(connection)
+        context = MigrationContext.configure(
+            connection, opts={"compare_server_default": True}
+        )
         return compare_metadata(context, Base.metadata)
+
+
+def _check_constraints_match(connection):
+    """True when each table has exactly the models' CHECK constraints.
+
+    Autogenerate does not compare CHECK constraints at all. The names
+    are compared on both dialects, and an unnamed or extra CHECK is a
+    mismatch. SQLite stores the ``CREATE TABLE`` text, so the SQL is
+    compared there too, with case and whitespace folded. PostgreSQL
+    stores a rewritten form (``IN (...)`` comes back as
+    ``= ANY (ARRAY[...])``), so on PostgreSQL only the names are
+    compared.
+    """
+    inspector = inspect(connection)
+    dialect = connection.dialect
+    for table in Base.metadata.sorted_tables:
+        expected = {
+            constraint.name: _folded_sql(
+                constraint.sqltext.compile(
+                    dialect=dialect, compile_kwargs={"literal_binds": True}
+                )
+            )
+            for constraint in table.constraints
+            if isinstance(constraint, CheckConstraint)
+        }
+        live = {
+            reflected["name"]: _folded_sql(reflected["sqltext"])
+            for reflected in inspector.get_check_constraints(table.name)
+        }
+        if dialect.name != "sqlite":
+            expected = dict.fromkeys(expected)
+            live = dict.fromkeys(live)
+        if live != expected:
+            return False
+    return True
+
+
+def _folded_sql(sql):
+    return "".join(str(sql).split()).lower()
 
 
 def _upper_ticker_index_present(connection):
