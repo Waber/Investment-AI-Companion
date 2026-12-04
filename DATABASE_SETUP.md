@@ -38,10 +38,17 @@ python setup_database.py --seed
 ```
 
 A database that already has tables and no `alembic_version` is left
-unchanged. `--adopt-existing` checks columns, types, nullability,
-keys, and constraints against the current models. When they match, it
-records the current revision with `alembic stamp head` and keeps the
-rows. A mismatch stops with no changes. Do not run
+unchanged. `--adopt-existing` compares it with the current models:
+tables, columns, column types, nullability, server defaults, indexes
+(including the `upper(ticker)` index), unique constraints, foreign
+keys, and CHECK constraints. CHECK constraints are compared by name.
+On SQLite their SQL text is compared too. PostgreSQL stores a
+rewritten form of a CHECK, so there only the names are compared.
+Primary keys are not compared. When everything matches, it records
+the current revision with `alembic stamp head` and keeps the rows. A
+mismatch stops with no changes. Do not run `alembic stamp head` by
+hand on a database whose tables do not match: every later upgrade
+would skip the revisions that stamp records as applied. Do not run
 `alembic upgrade head` on that database: the upgrade alters tables
 that already have the current columns and fails.
 

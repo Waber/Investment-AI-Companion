@@ -41,8 +41,11 @@ def require_company_instrument_columns(db_engine) -> None:
         "upgrade. Adding the columns by hand skips the "
         "ck_companies_instrument_type CHECK, the uq_companies_isin "
         "unique index, and `alembic stamp head`. "
-        "A fresh create_all database built by this version already has "
-        "the columns: run `alembic stamp head`, not `alembic upgrade head`."
+        "A create_all database built by this version already has the "
+        "columns: record it with `python setup_database.py "
+        "--adopt-existing`, which checks the schema first. Do not run "
+        "`alembic upgrade head` on it, and do not run a bare "
+        "`alembic stamp head`."
     )
 
 
