@@ -36,8 +36,30 @@
   passed on the new modules and tests. `setup_database.py` still
   imports the app after `sys.path.append` (flake8 E402). No live
   market-data calls.
+- 2026-12-04 fixes (local branch `fix-177` on top of `eaba23e`, not
+  pushed): the demo seed builds its file with Alembic, so
+  `python -m scripts.run_demo` starts again; adoption compares CHECK
+  constraints (names, plus SQL text on SQLite) and server defaults;
+  `script_location` is absolute; a connection with an open transaction
+  is refused instead of rolled back; messages warn against a manual
+  `alembic stamp head`. Startup no longer upgrades a versioned
+  database behind head: it stops with `DatabaseNotAtHeadError`, which
+  says to back up (`python -m scripts.postgres_backup backup`, PR
+  #176) and then run `python setup_database.py`.
+- Tests on the fixes: SQLite CI command 2685 passed, 267 deselected,
+  coverage 97.11%; failures were the two known #122 tests plus one
+  caused by a leftover `demo/` from the manual demo run (passes after
+  removing it). PostgreSQL not run locally; the new integration cases
+  in `tests/integration/test_postgres_empty_upgrade.py` need CI.
 - Active agents: none on this branch. Open pull requests #167 (revision
   `0012`, `down_revision` `0011`) and #175 (`--seed` guard in
+  `setup_database.py`) were not edited. Blockers: none. #175 rewrites
+  `setup_database.py`; it must keep calling `init_db(...)` with the
+  default `upgrade_versioned=True`.
+- Next action: the coordinator rebases `fix-177` onto master, pushes,
+  and waits for both CI jobs; then QA and Security on the new head,
+  then code review. Do not merge.
+
   `setup_database.py`) were not edited. Blockers: none.
 ## Seed guard for setup_database.py (Refs #171): 2026-12-04, in review
 
