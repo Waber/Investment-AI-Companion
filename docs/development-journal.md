@@ -1,5 +1,68 @@
 # Development Journal
 
+## 2026-12-04 - QA and security fixes on the empty-database migrations (Refs #8, Refs #10)
+
+- Scope: new commits on the PR #177 head `eaba23e`, for the QA and
+  Security findings. No rebase and no push here; the coordinator
+  rebases onto master. No new Alembic revision. `setup_database.py`
+  is not edited: PR #175 rewrites it, and it keeps calling
+  `init_db(adopt_existing=...)`, whose default still upgrades.
+- Demo (Critical): `python -m scripts.run_demo` did not start, because
+  `seed_sqlite_database` built the file with `create_all` and the
+  startup `init_db` refused a file with no `alembic_version`. The seed
+  now calls `prepare_database`, the Alembic path a real database
+  takes. Decision: `create_all` plus adoption was not used, because it
+  would keep a second schema path that only the demo exercises, and a
+  later revision would then be checked against `create_all` output
+  instead of the migrations. A demo file an older version built with
+  `create_all` stops with a fixed `SeedError` that says to rebuild it
+  without `--keep`. `docs/RUN_DEMO.md` says so.
+- Adoption (Medium): `--adopt-existing` now turns on Alembic's
+  `compare_server_default` and compares CHECK constraints itself, by
+  name on both dialects and by folded SQL text on SQLite. PostgreSQL
+  stores a rewritten CHECK (`IN (...)` comes back as
+  `= ANY (ARRAY[...])`), so only names are compared there; the docs
+  and refusal messages list exactly what is and is not compared
+  (primary keys are not). An unnamed or extra CHECK is a mismatch.
+  The `upper(ticker)` index check has tests for missing, raw-column,
+  and non-unique indexes. PostgreSQL integration cases drop the CHECK,
+  the ticker index, or a server default; they were not run locally.
+- `script_location` is set to the absolute `alembic/` path, so
+  `init_db()` works from any working directory.
+- `prepare_database(connection)` raises `OpenTransactionError` when the
+  connection already has a transaction open, instead of rolling back
+  the caller's work. The PostgreSQL versioned-upgrade test now commits
+  before it calls `init_db`.
+- Messages and `CompanySchemaError` warn against a manual
+  `alembic stamp head` and point at `--adopt-existing`.
+- Startup ruling (coordinator; Przemek left it to the team): lifespan
+  calls `init_db(upgrade_versioned=False)`. An empty database is built
+  to head and a database at head starts without running Alembic. A
+  versioned database behind head raises `DatabaseNotAtHeadError` with
+  a fixed message: back up first (`python -m scripts.postgres_backup
+  backup`, `docs/postgres-backup.md`, both from PR #176), then run
+  `python setup_database.py`. Explicit setup and the demo seed still
+  upgrade. `DATABASE_SETUP.md` has the steps. The backup command does
+  not exist on this branch until #176 lands.
+- The hardening plan no longer ticks the timezone, cascade, and
+  rollback item.
+- Verification: `python -m pytest -q -p no:cacheprovider -W
+  error::DeprecationWarning --cov=app --cov=main --cov=scripts
+  --cov-branch --cov-report=term-missing --cov-fail-under=80` with
+  `DATABASE_URL` unset: 2685 passed, 3 failed, 267 deselected,
+  coverage 97.11%. Two failures are the known #122 tests in
+  `tests/test_price_bar_migration.py`. The third,
+  `test_child_process_does_not_inherit_dotenv_database`, failed only
+  because the manual demo run below had left `demo/` in the worktree;
+  after removing it, `tests/test_run_demo.py` passed (42). Each
+  behaviour fix had its test fail first. `python -m scripts.run_demo
+  --port 8799` seeded the demo file, logged "Application startup
+  complete", and `/ui` returned 200; it was then stopped. black,
+  isort, and flake8 clean on the changed Python files. PostgreSQL was
+  not run: no Docker or PostgreSQL on this Mac; CI runs it.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: 08:08 to 08:22 CET on 2026-12-04.
+
 ## 2026-12-03 - Empty database built by alembic upgrade head (Refs #8, Refs #10)
 
 - Scope: one branch from master `71ec7d5`. That tip had not moved.
