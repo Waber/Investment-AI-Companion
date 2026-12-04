@@ -1,28 +1,42 @@
 # Current Work State
 
-## Seed guard for setup_database.py (Refs #171): 2026-12-03, in review
+## Seed guard for setup_database.py (Refs #171): 2026-12-04, in review
 
 - Branch `cursor/block-seed-on-production-db-b891`, from master
-  `71ec7d5`. Pull request #175. Reviewed head
-  `8314f598276cf7c7224b740b8f62b1c11a976b9d`. The follow-up commit
-  on that head is the one that contains this paragraph. Refs #171.
-  Refs #136. No Alembic revision. The agent does not merge.
-- CR follow-up: `allow_abbrev=False`, so `--a`, `--allow`, and
-  `--allow-s` are unknown arguments (exit 2) and do not open the
-  database. A setup failure prints a fixed stderr line and does
-  not print the driver text, the SQL, or the URL. The rule for a
-  companies table that already has a row is unchanged.
-- Tests on this follow-up: no `.env`. SQLite 3.45.1, the CI
-  command: 2693 passed, 258 deselected, coverage 97.22%.
-  PostgreSQL 16.15, `REQUIRE_POSTGRES=1`, DSN
-  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
-  258 passed, 2693 deselected. black, isort, and flake8 passed on
-  `setup_database.py` and `tests/test_setup_database_seed_guard.py`.
-  No live market-data calls.
+  `71ec7d5`. Pull request #175. QA and Security reviewed head
+  `3be7d3a`. The fixes for their findings are new commits on top of
+  that head, made on the local branch `fix-175`; they are not pushed
+  yet. Refs #171. Refs #136. No Alembic revision. The agent does not
+  merge. The branch conflicts with master in the two docs files and
+  needs a rebase onto `origin/master` before the next review.
 - Completed: `python setup_database.py --seed` refuses a PostgreSQL
   URL (including `postgres://`, a driver suffix, and the code
   default when `DATABASE_URL` is unset), any other non-SQLite URL,
   an unreadable URL, and a database that already has a company.
+  Exit status 1, a message on stderr, no URL in it. The engine is
+  imported only after the URL check allows the command. An empty
+  SQLite file, including one with empty tables from a tables-only
+  run, can still be seeded. `--allow-sample-seed` is the only
+  override; prefixes and `=value` forms exit 2. With the flag, the
+  seeder still skips a database that already has a company.
+- Review fixes: the sample seed is one transaction, so a failure
+  leaves no sample rows and the line `No sample rows were written`
+  stays true. `CompanySchemaError` and `ThesisSchemaError` are
+  printed after the fixed failure line, because their text is fixed
+  and names the Alembic command; every other error stays hidden.
+  `printable_setup_errors()` is the one list of such types. Tests
+  now pin an empty companies table and URL-free refusals for
+  unreadable and non-SQLite URLs. `DATABASE_SETUP.md` says what the
+  override still changes (missing tables).
+- Tests (2026-12-04, no `.env`, `DATABASE_URL` unset): the CI SQLite
+  command gives 2718 passed, 2 failed, 258 deselected, coverage
+  97.22%. The 2 failures are the known #122 tests in
+  `tests/test_price_bar_migration.py`. The seed-guard file is 61
+  passed. black, isort, and flake8 are clean on the changed Python
+  files. PostgreSQL was not run locally; it runs in CI after the
+  push. `setup_database.py` is outside the CI coverage set, same as
+  before. No live market-data calls.
+
   Exit status 1. The message is on stderr, names the reason, and
   does not include the URL. The engine is imported only after the
   URL check allows the command, so a refused PostgreSQL URL is not
@@ -81,7 +95,9 @@
   `notice=imported`. A price failure after metrics is
   `notice=partial`. An unknown notice is not echoed.
 - Active agents: none on this branch. Blockers: none.
-- Next action: review this follow-up. Do not merge.
+- Next action: the coordinator rebases onto `origin/master` and
+  pushes; then QA (and Security, for the error-handling change)
+  review the new head. Do not merge.
 
 ## Score review notes after #165 (Refs #164): 2026-12-01, in review
 

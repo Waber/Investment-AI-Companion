@@ -1,5 +1,48 @@
 # Development Journal
 
+## 2026-12-04 - Seed-guard QA and Security fixes (Refs #171)
+
+- Scope: new commits on top of the reviewed head `3be7d3a` of pull
+  request #175. No rebase and no push in this step. Refs #171. No
+  Alembic revision. Sample ratios stay percents (Refs #136).
+- QA Important 1: `seed_sample_data` committed the three companies
+  and then inserted the metrics. A failed metrics insert (for
+  example an older `financial_metrics` table that `create_all`
+  keeps) left AAPL, MSFT, and TSLA stored while the command said no
+  sample rows were written. Decision: make the seed atomic instead
+  of softening the message. The companies are flushed, which
+  assigns their IDs inside the same transaction, and one commit
+  follows; a failure rolls back. This keeps the message true and
+  changed only the seeder's transaction handling.
+- QA Important 2 and 3: tests now pin that an empty `companies`
+  table (after a tables-only run) is still seeded, and that the
+  refusal for an unreadable or non-SQLite URL prints no part of the
+  URL. Both kill the QA mutants M07 and M21. Other QA probes that pin
+  real behaviour were added too; the probe that asserted the old
+  partial seed was rewritten to assert that no rows remain.
+- Security Low: `CompanySchemaError` and `ThesisSchemaError` were
+  hidden behind the fixed failure line, so the owner lost the
+  Alembic instruction. They are printed after that line now.
+  `printable_setup_errors()` returns the tuple of such types, so a
+  later type is added in one place. It is called only after
+  `open_database()` succeeded: importing `app.core.init_db` builds
+  the engine, and if that import had failed, importing it again in
+  the error handler would raise a second time. Until then the tuple
+  is empty, so nothing is printed except the fixed line.
+- Docs: `DATABASE_SETUP.md` says that the override still creates
+  missing tables and that a failed seed writes no rows. The #175
+  section of `docs/work-state.md` keeps one test snapshot.
+- Verification: no `.env`, `DATABASE_URL` unset. The CI SQLite
+  command: 2718 passed, 2 failed, 258 deselected, coverage 97.22%.
+  The 2 failures are the known #122 tests in
+  `tests/test_price_bar_migration.py`. The seed-guard file is 61
+  passed; `tests/test_init_db.py` is 15 passed. black, isort, and
+  flake8 clean on `setup_database.py`, `app/core/init_db.py`, and
+  both test files. PostgreSQL not run locally (no server on this
+  Mac); it runs in CI. No live market data.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: 08:07 to 08:12 CET on 2026-12-04.
+
 ## 2026-12-03 - Seed-guard review notes (Refs #171)
 
 - Scope: a new commit on `cursor/block-seed-on-production-db-b891`,
