@@ -174,10 +174,15 @@ The command reads `DATABASE_URL` from the environment or from `.env`.
 It does not print the password. The dump file is written outside
 this repository.
 
-Startup runs `alembic upgrade head` through `init_db()`. An empty
-database gets the current schema from that chain. A database that
-already has an Alembic version is upgraded to head. A database that
-has tables and no `alembic_version` stops startup and changes nothing.
+Startup calls `init_db()`. An empty database gets the current schema
+from `alembic upgrade head`. A database at the current head starts
+normally. A database that has an Alembic version and is behind head
+stops startup and changes nothing: take a backup first
+(`python -m scripts.postgres_backup backup`, see
+`docs/postgres-backup.md`), then run `python setup_database.py`, which
+runs `alembic upgrade head`. `DATABASE_SETUP.md` has the steps. A
+database that has tables and no `alembic_version` stops startup and
+changes nothing.
 `python setup_database.py --adopt-existing` compares tables, columns,
 column types, nullability, server defaults, indexes (including the
 `upper(ticker)` index), unique constraints, foreign keys, and CHECK

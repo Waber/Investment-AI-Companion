@@ -84,7 +84,7 @@ def require_thesis_closed_at_column(db_engine) -> None:
     )
 
 
-def init_db(bind=None, *, adopt_existing=False):
+def init_db(bind=None, *, adopt_existing=False, upgrade_versioned=True):
     """Build the schema with Alembic, then refuse an old table.
 
     No arguments uses the application engine. Pass an engine or a
@@ -92,11 +92,18 @@ def init_db(bind=None, *, adopt_existing=False):
     records an unversioned database whose tables already match the
     models. It does not migrate a database that does not match.
 
-    Lifespan calls this with no arguments. A failure here propagates
-    and the application does not start serving.
+    ``setup_database.py`` keeps the default and upgrades a versioned
+    database. Lifespan passes ``upgrade_versioned=False``: an empty
+    database is still built, and a database behind head stops startup
+    with ``DatabaseNotAtHeadError``. A failure here propagates and the
+    application does not start serving.
     """
     target = engine if bind is None else bind
-    prepare_database(target, adopt_existing=adopt_existing)
+    prepare_database(
+        target,
+        adopt_existing=adopt_existing,
+        upgrade_versioned=upgrade_versioned,
+    )
     require_company_instrument_columns(target)
     require_thesis_closed_at_column(target)
     print("Database tables created successfully!")  # logs instead of print?
