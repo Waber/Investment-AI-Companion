@@ -142,8 +142,9 @@ def printable_setup_errors() -> tuple[type[Exception], ...]:
 
     Each type here has fixed text that tells the owner which
     migration to run and holds no URL, host, or SQL. Every other
-    error is replaced by the fixed failure line. Add a new type of
-    that kind to this tuple and nowhere else.
+    error prints the fixed failure line and ``failure_pointer(exc)``,
+    never ``str(exc)``. Add a new type of that kind to this tuple and
+    nowhere else.
 
     The import is lazy for the reason given in ``open_database``:
     ``app.core.init_db`` imports the engine.

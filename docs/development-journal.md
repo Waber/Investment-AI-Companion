@@ -13,6 +13,11 @@
   Setup stamp removed. CI SQLite command: 2770 passed, 2 failed
   (the known #122 float-boundary tests). black, isort, and flake8
   are clean on the test file.
+- Follow-up after Code Reviewer round 2 (ready with fixes, F6
+  Minor): the `printable_setup_errors` docstring now says other
+  errors print the failure line and the class-name pointer, and
+  `DOCKER_INVESTIGATION.md` adds the `alembic stamp head` step.
+  Docs and a docstring only.
 - AI model: Claude Opus 5.5 (Claude Code).
 - Time: about 09:10 to 09:25 CET on 2026-12-04.
 
