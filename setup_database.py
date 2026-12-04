@@ -116,6 +116,22 @@ def open_database():
     return engine, SessionLocal, init_db, seed_sample_data
 
 
+def printable_setup_errors() -> tuple[type[Exception], ...]:
+    """Setup errors whose message may be printed as it is.
+
+    Each type here has fixed text that tells the owner which
+    migration to run and holds no URL, host, or SQL. Every other
+    error is replaced by the fixed failure line. Add a new type of
+    that kind to this tuple and nowhere else.
+
+    The import is lazy for the reason given in ``open_database``:
+    ``app.core.init_db`` imports the engine.
+    """
+    from app.core.init_db import CompanySchemaError, ThesisSchemaError
+
+    return (CompanySchemaError, ThesisSchemaError)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Setup database for Investment AI Companion",
@@ -159,8 +175,10 @@ def main(argv: list[str] | None = None) -> None:
         if reason is not None:
             _refuse(reason)
 
+    printable: tuple[type[Exception], ...] = ()
     try:
         engine, session_local, init_db, seed_sample_data = open_database()
+        printable = printable_setup_errors()
         if args.seed and not args.allow_sample_seed:
             if database_has_companies(engine):
                 _refuse(_COMPANIES_MESSAGE)
@@ -191,10 +209,12 @@ def main(argv: list[str] | None = None) -> None:
         )
     except SeedRefused as refused:
         _refuse(str(refused))
-    except Exception:
+    except Exception as exc:
         # The driver message can include the host and a SQL statement.
         # Keep it off the terminal. The process still exits non-zero.
         print(_SETUP_FAILED_MESSAGE, file=sys.stderr)
+        if isinstance(exc, printable):
+            print(str(exc), file=sys.stderr)
         sys.exit(1)
 
 
