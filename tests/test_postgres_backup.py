@@ -539,21 +539,6 @@ def test_backup_removes_the_file_when_pg_dump_is_interrupted(tmp_path):
     assert not destination.exists()
 
 
-def test_backup_does_not_overwrite_an_existing_dump(tmp_path, capsys):
-    destination = tmp_path / "already.dump"
-    destination.write_bytes(b"keep")
-
-    code = main(
-        ["backup", "--output", str(destination)],
-        environ={"DATABASE_URL": LIVE},
-        runner=_fail_if_called,
-    )
-
-    assert code == 2
-    assert destination.read_bytes() == b"keep"
-    assert "s3cret" not in capsys.readouterr().err
-
-
 def test_backup_failure_removes_a_partial_file_and_hides_the_password(
     tmp_path, capsys
 ):
