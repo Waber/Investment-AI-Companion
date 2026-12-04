@@ -218,3 +218,36 @@ def test_seed_sample_data_runs_once(session):
 
     assert session.query(CompanyDB).count() == 3
     assert session.query(FinancialMetricsDB).count() == 2
+
+
+def test_a_failed_metrics_insert_leaves_no_sample_companies(memory_engine):
+    """The seed writes all sample rows or none.
+
+    create_all keeps an older financial_metrics table without the
+    metric columns, so the metrics insert fails after the companies
+    were added. setup_database.py then says no sample rows were
+    written, which must stay true.
+    """
+    Base.metadata.create_all(bind=memory_engine, tables=[CompanyDB.__table__])
+    with memory_engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE TABLE financial_metrics ("
+                "id INTEGER PRIMARY KEY, "
+                "company_id INTEGER NOT NULL REFERENCES companies(id), "
+                "period_end DATETIME NOT NULL, "
+                "period_type VARCHAR(20) NOT NULL)"
+            )
+        )
+    db = sessionmaker(bind=memory_engine)()
+    try:
+        with pytest.raises(Exception):
+            database_initializer.seed_sample_data(db)
+    finally:
+        db.close()
+
+    with memory_engine.connect() as connection:
+        count = connection.execute(
+            text("SELECT COUNT(*) FROM companies")
+        ).scalar_one()
+    assert count == 0

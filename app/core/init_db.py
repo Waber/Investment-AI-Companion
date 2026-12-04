@@ -103,7 +103,19 @@ def seed_sample_data(db: Session):
 
     print("Seeding database with sample data...")
 
-    # Create sample companies
+    # One transaction for every sample row. A failure rolls back the
+    # companies too, so setup_database.py can truthfully say that no
+    # sample rows were written.
+    try:
+        _add_sample_rows(db)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    print("Sample data seeded successfully!")
+
+
+def _add_sample_rows(db: Session) -> None:
     sample_companies = [
         CompanyDB(
             name="Apple Inc.",
@@ -155,8 +167,8 @@ def seed_sample_data(db: Session):
     for company in sample_companies:
         db.add(company)
 
-    # Commit to get the IDs
-    db.commit()
+    # flush, not commit: it assigns the IDs inside the same transaction.
+    db.flush()
 
     # Create sample financial metrics for Apple
     apple = db.query(CompanyDB).filter(CompanyDB.ticker == "AAPL").first()
@@ -194,10 +206,6 @@ def seed_sample_data(db: Session):
 
         for metrics in sample_metrics:
             db.add(metrics)
-
-    # Commit all changes
-    db.commit()
-    print("Sample data seeded successfully!")
 
 
 if __name__ == "__main__":
