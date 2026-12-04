@@ -1,5 +1,54 @@
 # Development Journal
 
+## 2026-12-04 - Code review round 1 fixes on the empty-database migrations (Refs #8, Refs #10)
+
+- Scope: five commits on local `fix-177`, on top of the pushed PR #177
+  head `b1532d7` (base master `9062f72`). Not rebased and not pushed
+  in this session; the coordinator rebases after PRs #176 and #175
+  merge. No new Alembic revision, but `0001`'s empty-database path
+  changed (Przemek reviews `0001`). `setup_database.py` not edited.
+  F1, F4, and F6 are left for the coordinator.
+- F3: on an empty SQLite file `0001` created `companies`, then ran the
+  ALTER that adds `instrument_type` with an unnamed CHECK. It
+  reflected garbled, failed this branch's own CHECK comparison, and a
+  batch rebuild dropped it. Decision: when `0001` creates `companies`
+  itself, the table has `instrument_type` with a named, column-level
+  `ck_companies_instrument_type`, `isin`, and `uq_companies_isin`, and
+  the ALTER is skipped. Column-level, because a table-level CHECK
+  stops SQLite's `DROP COLUMN` in the downgrade. A database that
+  already has `companies` keeps the old ALTER (pre-existing
+  behaviour).
+- Security Low: SQLite reflects a CHECK out of a `--` comment in the
+  stored `CREATE TABLE`. Adoption on SQLite now stops with a fixed
+  `COMMENT_MESSAGE` (`SchemaMismatchError`) when a compared table or
+  index has `--` or `/*` outside quoted text. The index part also
+  covers the `upper(ticker)` check, which reads the stored
+  `CREATE INDEX`.
+- QA M19: a test pins that adoption accepts a CHECK that differs only
+  in keyword case and spacing outside the quotes.
+- F5: `CompanySchemaError` is reached only by a database stamped with
+  `0001` or later without the columns. The message now says to stamp
+  the revision its tables really have (`alembic stamp base` when none)
+  and then run `python setup_database.py`; a test follows that advice
+  to head.
+- Reviewer question 2: README and `docs/api-demo.md` list the stamp
+  revision by build date up to `0011`. Times come from the
+  first-parent commit that added each revision file on
+  `origin/master` (the method reproduces the existing 0005 to 0007
+  times), plus the rule for a boundary or unknown date.
+- F2: the #177 section of `docs/work-state.md` is one current
+  snapshot.
+- Verification: F3, the comment refusal, and F5 each had a test fail
+  first. SQLite CI command (`python -m pytest -q -p no:cacheprovider
+  -W error::DeprecationWarning --cov=app --cov=main --cov=scripts
+  --cov-branch --cov-report=term-missing --cov-fail-under=80`,
+  `DATABASE_URL` unset): 2747 passed, 2 failed (the known #122 tests
+  in `tests/test_price_bar_migration.py`), 267 deselected, coverage
+  96.88%. black, isort, and flake8 clean on the changed Python files.
+  PostgreSQL not run locally (no server on this Mac); CI runs it.
+- Model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: 09:24 to 09:35 CET (from `date`).
+
 ## 2026-12-04 - Round-2 QA and security fixes on the empty-database migrations (Refs #8, Refs #10)
 
 - Scope: three commits on local `fix-177` after `10e261c`, for the
