@@ -11,9 +11,9 @@ from app.models.database_models import (
     FinancialMetricsDB,
 )
 
-# These two arrived in revision 0001. Startup migrates before this
-# check. The check still stops a database that was stamped at head
-# without the columns.
+# These two arrived in revision 0001. An empty database gets them from
+# that revision, and an unversioned one stops before this check. The
+# check stops a database that was stamped past 0001 without them.
 _COMPANY_COLUMNS = ("instrument_type", "isin")
 
 
@@ -27,8 +27,15 @@ def require_company_instrument_columns(db_engine) -> None:
     A missing table is not an error here: ``prepare_database`` has
     already built it, or the database has not reached this check.
     A table that is present without ``instrument_type`` or ``isin``
-    would otherwise start and fail on the first query. The message
-    tells the operator which Alembic command matches that database.
+    would otherwise start and fail on the first query.
+
+    ``prepare_database`` runs first, so only a versioned database
+    reaches this point: one stamped with ``0001`` or later while its
+    ``companies`` still had the older shape. ``alembic upgrade head``
+    cannot help, because Alembic counts ``0001`` as applied. The
+    message says to stamp the revision the tables really have first;
+    for a ``companies`` without these columns that is usually
+    ``base``.
     """
     inspector = inspect(db_engine)
     if "companies" not in inspector.get_table_names():
@@ -40,15 +47,15 @@ def require_company_instrument_columns(db_engine) -> None:
     raise CompanySchemaError(
         "companies is missing "
         + " and ".join(missing)
-        + ". An Alembic-managed database runs `alembic upgrade head`. "
-        "A database created by an older startup create_all needs that "
-        "upgrade. Adding the columns by hand skips the "
-        "ck_companies_instrument_type CHECK, the uq_companies_isin "
-        "unique index, and `alembic stamp head`. "
-        "A create_all database built by this version already has the "
-        "columns: record it with `python setup_database.py "
-        "--adopt-existing`, which checks the schema first. Do not run "
-        "`alembic upgrade head` on it, and do not run a bare "
+        + ". This database was stamped with revision 0001 or a later "
+        "one while companies did not have these columns, so `alembic "
+        "upgrade head` skips revision 0001 and does not add them. Take "
+        "a backup, then stamp the database with the revision its tables "
+        "really have: `alembic stamp base` when no revision was ever "
+        "applied to them. Then run `python setup_database.py`, which "
+        "runs `alembic upgrade head`. Adding the columns "
+        "by hand skips the ck_companies_instrument_type CHECK and the "
+        "uq_companies_isin unique index. Do not stamp it with "
         "`alembic stamp head`."
     )
 
