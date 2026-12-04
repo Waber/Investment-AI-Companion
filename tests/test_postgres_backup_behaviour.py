@@ -461,6 +461,21 @@ def test_the_emptiness_check_opens_what_pg_restore_opens(
     assert {key: os.environ[key] for key in PARENT_PG} == PARENT_PG
 
 
+def test_pg_variables_come_back_after_a_check_that_succeeds(monkeypatch):
+    from scripts.postgres_backup import _without_libpq_environment
+
+    for key, value in PARENT_PG.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setenv("NOT_PG_SETTING", "kept")
+
+    with _without_libpq_environment():
+        assert [key for key in os.environ if key[:2] == "PG"] == []
+        assert os.environ["NOT_PG_SETTING"] == "kept"
+
+    assert {key: os.environ[key] for key in PARENT_PG} == PARENT_PG
+    assert os.environ["NOT_PG_SETTING"] == "kept"
+
+
 def test_an_uncreatable_dump_directory_exits_1_before_pg_dump(
     tmp_path, capsys
 ):
