@@ -2,14 +2,13 @@
 
 ## Seed guard for setup_database.py (Refs #171): 2026-12-04, in review
 
-- Branch `cursor/block-seed-on-production-db-b891`, from master
-  `71ec7d5`. Pull request #175. QA and Security reviewed head
-  `3be7d3a`, and QA reviewed `a45597d` again. The fixes for their
-  findings are new commits on top, made on the local branch
-  `fix-175`; they are not pushed
-  yet. Refs #171. Refs #136. No Alembic revision. The agent does not
-  merge. The branch conflicts with master in the two docs files and
-  needs a rebase onto `origin/master` before the next review.
+- Branch `cursor/block-seed-on-production-db-b891`, rebased onto
+  master `9062f72`. Pull request #175. The pushed head `fe95ece`
+  holds the QA and Security fixes; the Code Reviewer reviewed it
+  (round 1). The round-1 fixes are new commits on top of `fe95ece`,
+  made on the local branch `fix-175`, for the coordinator to push
+  without a rebase. Refs #171. Refs #136. No Alembic revision. The
+  agent does not merge.
 - Completed: `python setup_database.py --seed` refuses a PostgreSQL
   URL (including `postgres://`, a driver suffix, and the code
   default when `DATABASE_URL` is unset), any other non-SQLite URL,
@@ -35,17 +34,27 @@
   `seed_sample_data` returns True after its commit and
   `setup_database.py` prints the success line. Same-session tests pin
   the rollback in `seed_sample_data`.
+- Code review round 1 fixes (on `fix-175`): the legacy sample rows
+  are stored with `is_synthetic` true and source `demo` (F1). The
+  v1.0 path in `DATABASE_SETUP.md` and `README.md` runs
+  `alembic stamp head` right after the tables are created (F2).
+  `docs/ide-startup.md` no longer runs `setup_database.py` in a
+  shell without `DATABASE_URL` (F4). A setup failure that is not a
+  schema error prints the exception class name and a pointer to
+  Troubleshooting, never `str(exc)`. `--allow-sample-seed` without
+  `--seed` exits 2. F5 (PR body) is for the coordinator.
 - Tests (2026-12-04, no `.env`, `DATABASE_URL` unset): the CI SQLite
-  command gives 2725 passed, 2 failed, 258 deselected, coverage
-  97.22%. The 2 failures are the known #122 tests in
+  command gives 2770 passed, 2 failed, 258 deselected, coverage
+  96.99%. The 2 failures are the known #122 tests in
   `tests/test_price_bar_migration.py`. black, isort, and flake8 are
   clean on the changed Python files. PostgreSQL was not run locally; it runs in CI after the
   push. `setup_database.py` is outside the CI coverage set, same as
   before. No live market-data calls.
 - Active agents: none on this branch. Blockers: none.
-- Next action: the coordinator rebases onto `origin/master` and
-  pushes; then QA (and Security, for the error-handling change)
-  review the new head, then the Code Reviewer. Do not merge.
+- Next action: the coordinator pushes `fix-175` (no rebase needed)
+  and updates the PR body (F5). Then QA and Security (error handling
+  changed) review the new head, then the Code Reviewer, then
+  Przemek's merge decision. Do not merge.
 
 ## Local PostgreSQL backup and restore (Refs #170): 2026-12-04, in review
 
