@@ -156,3 +156,22 @@ def test_init_db_uses_the_given_engine_not_settings(tmp_path, monkeypatch):
     with engine.connect() as connection:
         assert _version(connection) == script_head()
     engine.dispose()
+
+
+def test_init_db_finds_the_revisions_from_another_directory(
+    tmp_path, monkeypatch
+):
+    """``alembic.ini`` names ``script_location`` relative to the root.
+
+    Startup from an IDE or a service manager may not run in the
+    repository root. The revisions are still found.
+    """
+    head = script_head()
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    engine = create_db_engine(f"sqlite:///{tmp_path / 'cwd.db'}")
+    init_db(bind=engine)
+    with engine.connect() as connection:
+        assert _version(connection) == head
+    engine.dispose()
