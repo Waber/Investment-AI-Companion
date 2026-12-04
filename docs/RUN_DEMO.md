@@ -120,13 +120,17 @@ That second seed also created 6 companies and 20 metric rows.
 - Pip hash mismatch: `--require-hashes` refuses a file whose hash
   is not in `requirements.lock`. Install that lock as written. Do
   not drop the flag.
-- A demo file kept with `--keep` from before revision `0008` refuses
-  to start. The seed summary prints, then uvicorn logs
-  `ThesisSchemaError: theses is missing closed_at` and
-  `Application startup failed. Exiting.` Run
-  `python -m scripts.run_demo` without `--keep`: that replaces the
-  file and seeds it again. With the manual steps, use the reset
-  above.
+- The seed builds the demo file with `alembic upgrade head`, the
+  same path as a real database, so application startup finds it at
+  the current revision. A demo file an older version built with
+  `create_all` has no `alembic_version`. `--keep` and the manual seed
+  stop on such a file with `FAIL: This SQLite file has tables and no
+  alembic_version, so an older demo built it. Nothing was changed.`
+  and do not serve. Run `python -m scripts.run_demo` without `--keep`:
+  that replaces the file and seeds it again. With the manual steps,
+  use the reset above.
+- A demo file kept with `--keep` that this version built at an older
+  revision is upgraded by the seed before the server starts.
 
 ## Tests
 
