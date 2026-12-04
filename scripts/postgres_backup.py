@@ -172,6 +172,10 @@ def redact(text, target):
     return redacted
 
 
+def _has_control_character(text):
+    return any(not char.isprintable() for char in text)
+
+
 def _check_database_name(database):
     """Refuse a name that ``pg_dump`` could read as more than a name.
 
@@ -185,7 +189,8 @@ def _check_database_name(database):
     if (
         "=" in database
         or "#" in database
-        or any(char.isspace() or not char.isprintable() for char in database)
+        or any(char.isspace() for char in database)
+        or _has_control_character(database)
         or database.lower().startswith(("postgresql:", "postgres:"))
     ):
         _reject(
@@ -219,16 +224,39 @@ def parse_postgres_url(url):
     if driver not in {"postgresql", "postgres"}:
         _reject("The database URL must be a PostgreSQL URL.")
     host = parsed.host or ""
-    if "@" in host:
-        _reject(
-            "The database URL has more than one '@'. Write an '@' in "
-            "the password as %40."
-        )
     database = parsed.database or ""
+    # make_url ends the password at the first "@". With a second "@"
+    # in the URL, the rest of the password lands in the host, the
+    # database name, or the query, and from there in argv, the dump
+    # file name, and messages. Only the text after "@" is looked at
+    # in the parsed fields, so a "%40" in the role or password is fine.
+    if raw.count("@") > 1 or "@" in host or "@" in database:
+        _reject(
+            "The database URL may hold one '@', between the password "
+            "and the host. Write an '@' in the password or role name "
+            "as %40."
+        )
+    if "," in host:
+        # libpq reads "a,b" as a host list. same_database compares
+        # one host, so a list could reach the live server.
+        _reject(
+            "The database URL may name one host only. Remove the comma "
+            "from the host."
+        )
     if database == "":
         _reject("The database URL must include a database name.")
     _check_database_name(database)
     extra_env = _query_environment(parsed.query)
+    passed_on = [host, parsed.username or "", parsed.password or ""]
+    if any(_has_control_character(text) for text in passed_on) or any(
+        _has_control_character(value) for value in extra_env.values()
+    ):
+        # subprocess raises "embedded null byte" for a NUL in argv or
+        # the environment, and other control characters are typos.
+        _reject(
+            "The database URL has a control character in the role, "
+            "password, host, or query. Remove it."
+        )
     if driver == "postgres":
         # SQLAlchemy 2 has no "postgres" dialect. pg_dump accepts
         # both spellings, so the engine gets the one SQLAlchemy knows.

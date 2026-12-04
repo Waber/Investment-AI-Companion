@@ -63,8 +63,12 @@ with `***` before printing the error.
 
 The URL is read once, by SQLAlchemy, the same way the app reads
 it. A password may contain `?`, `/`, `:`, `#`, a space, or `%`
-as typed. Write an `@` in the password as `%40`; a URL with an
-unencoded `@` in the password is refused. `postgres://` and
+as typed. Write an `@` in the password or the role name as
+`%40`. A URL with more than one `@`, or an `@` in the host or the
+database name, is refused before any part of it reaches `pg_dump`,
+a file name, or a message. A control character (such as a NUL
+byte or a tab) in the role, password, host, or query is refused,
+and so is a host list such as `a,b`. `postgres://` and
 `postgresql://` both work.
 
 The client process receives `PATH`, `HOME`, `LANG`, `LC_*`, and
