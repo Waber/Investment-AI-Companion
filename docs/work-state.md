@@ -136,6 +136,7 @@
 - Active agents: none on this branch. Blockers: none.
 - Next action: GitHub Actions (SQLite and PostgreSQL) on this head,
   then review. Do not merge.
+
 ## Fund AUM as Decimal (#142): 2026-12-01, in review
 
 - Branch `cursor/fund-aum-decimal-b33b`, from `origin/master`
