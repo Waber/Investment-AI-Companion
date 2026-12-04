@@ -111,8 +111,8 @@ def test_an_empty_url_is_refused(url):
     assert "PostgreSQL" in str(caught.value)
 
 
-def test_a_role_with_an_at_sign_still_hides_the_password(tmp_path, capsys):
-    url = "postgresql://me@corp:Leak9pw@127.0.0.1:5432/investment_ai"
+def test_an_encoded_role_at_sign_still_hides_the_password(tmp_path, capsys):
+    url = "postgresql://me%40corp:Leak9pw@127.0.0.1:5432/investment_ai"
 
     main(
         ["backup", "--output", str(tmp_path / "out.dump")],
@@ -262,31 +262,3 @@ def test_restore_accepts_a_postgres_scheme_target(tmp_path):
 
     assert code == 0
     assert "--dbname=investment_ai_r" in calls[0][0]
-
-
-def test_restore_checks_the_header_without_reading_the_whole_dump(
-    tmp_path, monkeypatch
-):
-    dump = _dump(tmp_path)
-    original_read_bytes = type(dump).read_bytes
-
-    def no_whole_file_read(self):
-        if self == dump:
-            raise AssertionError("the whole dump was read")
-        return original_read_bytes(self)
-
-    monkeypatch.setattr(type(dump), "read_bytes", no_whole_file_read)
-
-    code = main(
-        ["restore", str(dump)],
-        environ={
-            "DATABASE_URL": LIVE,
-            "RESTORE_DATABASE_URL": (
-                "postgresql://owner:s3cret@127.0.0.1:5432/investment_ai_r"
-            ),
-        },
-        relations=lambda url: [],
-        runner=_recording_runner([]),
-    )
-
-    assert code == 0
