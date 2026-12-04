@@ -55,12 +55,13 @@ def _score_diff(connection):
     ]
 
 
-def test_alembic_head_is_0011_revising_0010():
-    """One head. 0011 revises 0010. 0010 still revises 0009."""
+def test_alembic_head_is_0012_revising_0011():
+    """One head. 0012 revises 0011. 0011 still revises 0010."""
     script = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert script.get_heads() == ["0011"]
-    revision = script.get_revision("0011")
-    assert revision.down_revision == "0010"
+    assert script.get_heads() == ["0012"]
+    revision = script.get_revision("0012")
+    assert revision.down_revision == "0011"
+    assert script.get_revision("0011").down_revision == "0010"
     assert script.get_revision("0010").down_revision == "0009"
 
 
@@ -88,7 +89,7 @@ def test_0011_creates_an_empty_weight_table_and_downgrade_keeps_rows(
         connection.commit()
         upgrade_head(connection)
         connection.commit()
-        assert _version(connection) == "0011"
+        assert _version(connection) == "0012"
         assert "score_weights" in inspect(connection).get_table_names()
         assert _names(connection) == _COLUMNS
         assert _score_diff(connection) == []
@@ -140,7 +141,7 @@ def test_0011_creates_an_empty_weight_table_and_downgrade_keeps_rows(
                 )
             )
         connection.rollback()
-        assert _version(connection) == "0011"
+        assert _version(connection) == "0012"
 
         connection.commit()
         downgrade_to(connection, "0010")
@@ -160,7 +161,7 @@ def test_0011_creates_an_empty_weight_table_and_downgrade_keeps_rows(
 
         upgrade_head(connection)
         connection.commit()
-        assert _version(connection) == "0011"
+        assert _version(connection) == "0012"
         again = connection.execute(
             text("SELECT COUNT(*) FROM score_weights")
         ).scalar()
@@ -184,6 +185,6 @@ def test_0011_upgrade_is_safe_when_create_all_already_has_the_table(
         connection.commit()
         upgrade_head(connection)
         connection.commit()
-        assert _version(connection) == "0011"
+        assert _version(connection) == "0012"
         assert _score_diff(connection) == []
         assert "score_weights" in inspect(connection).get_table_names()

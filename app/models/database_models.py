@@ -19,6 +19,7 @@ from sqlalchemy.sql import func
 
 from app.core.database import Base
 from app.core.utc_datetime import UTCDateTime
+from app.models.aum_amount import AumAmount
 from app.models.company import COMPANY_NAME_MAX
 from app.models.price_amount import PriceAmount, price_compare
 from app.models.research import (
@@ -361,7 +362,11 @@ class FundAttributesDB(Base):
     domicile = Column(String(100), nullable=True)
     replication_method = Column(String(64), nullable=True)
     distribution_policy = Column(String(64), nullable=True)
-    aum = Column(Float, nullable=True)
+    # AumAmount is Numeric(24, 8) on PostgreSQL and TEXT on SQLite.
+    # Sixteen digits before the point cover the 1e15 cap. Eight
+    # digits after the point match a price. A float cannot hold
+    # either 0.1 or a large amount with cents.
+    aum = Column(AumAmount(), nullable=True)
     aum_currency = Column(String(3), nullable=True)
     aum_as_of = Column(Date, nullable=True)
     as_of = Column(Date, nullable=True)

@@ -53,6 +53,14 @@ def test_thousands_and_decimals_follow_the_language():
     assert format_number(15.6, "pl") == "15,6"
     assert format_number(15.6, "en") == "15.6"
     assert format_number(100000, "de") == "100\u00a0000"
+    assert format_number(Decimal("1234567890123.45"), "en") == (
+        "1,234,567,890,123.45"
+    )
+    assert format_number(Decimal("1234567890123.45"), "pl") == (
+        "1\u00a0234\u00a0567\u00a0890\u00a0123,45"
+    )
+    assert format_number(Decimal("0.10000000"), "en") == "0.1"
+    assert format_number(Decimal("1000.00000000"), "pl") == "1\u00a0000"
 
 
 def test_dates_use_the_utc_calendar_day():

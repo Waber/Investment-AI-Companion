@@ -1,5 +1,24 @@
 # Development Journal
 
+## 2026-12-04 - Rebase the fund AUM branch onto master again (Refs #142)
+
+- Scope: rebase pull request #167 (`cursor/fund-aum-decimal-b33b`)
+  from `3fb5cb2` onto master `9062f72`, which holds the #172 Yahoo
+  import. Przemek asked for the rebase. #169 carries the old commits
+  and is to be closed without a merge.
+- Conflicts: only `docs/development-journal.md` and
+  `docs/work-state.md`, in all seven commits. Both sides added entries
+  at the top; both are kept, the newer #172 entries above the #142
+  ones. Outside those two files, the change from the old head to the
+  new head is exactly the change from `71ec7d5` to `9062f72`.
+- Verification: no `.env`. macOS, the CI SQLite command on the
+  rebased head: 2728 passed, 2 failed, 262 deselected, coverage
+  96.75%. The two failures are the `tests/test_price_bar_migration.py`
+  float-boundary tests (#122), the same as on master on this machine.
+  `alembic heads`: `0012`. PostgreSQL runs in GitHub Actions.
+- AI model: Claude Opus 5.5 (Claude Code).
+- Time: about 07:55 to 08:15 CET on 2026-12-04.
+
 ## 2026-12-02 - Import and refresh an instrument from Yahoo in /ui (Refs #172)
 
 - Scope: one branch from master `71ec7d5`. Refs #172. Refs #54.
@@ -85,6 +104,148 @@
 ## 2026-12-03 - Percent-encoded notice (Refs #172)
 
 - Test-only follow-up of `5d95032`: the unknown-notice test parses the PL and EN language-switch `next` values on the full page and the HTMX fragment, requires no `notice` param, rejects `%3Cscript%3E`, and keeps the other query params.
+
+## 2026-12-02 - Code review round 1 on the fund AUM branch (Refs #142)
+
+- Scope: `/review-pr 167` on `d5aa770` (CI green, SQLite and
+  PostgreSQL). 1 Critical, 3 Minor. All four fixed.
+- F1 (Critical, docs lie): `_cap_amounts` said it capped AUM, and
+  `_fund_error_field` said the AUM cap error had an empty `loc`. The
+  AUM cap is a field validator now. The model validator is renamed
+  `_cap_ter`, and the form helper no longer guesses `aum` from the
+  sentence.
+- F2: a finite AUM of `1e20` or more answered "aum is not a finite
+  decimal", because quantizing it to 8 places overflows the 28-digit
+  context. The write model and the repository now check
+  `>= AUM_LIMIT` before quantizing, so every amount above the cap,
+  `1e16` included, gets "aum must not be greater than 1e15". The
+  old "exceeds Numeric(24, 8)" branch after it could not run and is
+  removed.
+- F3: a test posts `"aum": true` and expects 422. Deleting the
+  boolean check makes it fail.
+- F4: the PR body now has an Undo section: downgrade to `0011`
+  before reverting, or Alembic on master cannot find `0012`.
+- Verification: the six cap tests failed first (the "finite"
+  sentence). No `.env`. macOS, the CI SQLite command: 2689 passed,
+  2 failed (#122, as on master), 262 deselected, coverage 96.97%.
+  black, isort, and flake8 clean on the changed Python files.
+- Open for Przemek: whether this closes #142 (the body says Refs),
+  and whether `docs/api-demo.md` should mention that the score API
+  prints AUM with 8 places.
+- AI model: Claude Opus 5.5 (Claude Code); Code Reviewer subagent on
+  the same model.
+- Time: about 14:35 to 14:55 CET on 2026-12-02.
+
+## 2026-12-02 - QA and Security notes on the fund AUM branch (Refs #142)
+
+- Scope: QA and the Security Engineer reviewed pull request #167 at
+  `174ef70` in parallel, as AGENTS.md "Team agents" orders. CI on
+  that head was green (SQLite and PostgreSQL 16.15).
+- Fixed:
+  - QA I1: the `/ui` edit form printed `UnreadableAum()` as the
+    amount when the stored cell was not a decimal. `_input_amount`
+    now treats it as missing, like the API and the detail page.
+  - Security Low 1: `AumAmount.process_result_value` checked that a
+    stored value fits but returned it unrounded. A SQLite cell
+    `1e-50000000` became a 50 MB edit form. It now returns the value
+    rounded to 8 places.
+  - QA M1: `Decimal` reads Arabic-Indic and full-width digits, so
+    `"١٢٣"` was stored as 123. The float field before this change
+    answered 422, and TER still does. The write model and the
+    repository now refuse a non-ASCII string.
+  - QA C1 (wording): the 0012 docstring and the work state said the
+    SQLite check `aum >= 0` compares numbers. It compares text with
+    `'0'`. A leading `-` is still refused.
+  - QA M3: a test docstring named a PostgreSQL file that does not
+    exist.
+  - QA I2 to I4: `tests/test_fund_aum_edges.py` pins the `1e16`
+    upgrade abort, half-even rounding of a ninth decimal, the exact
+    text on the score section and the detail page
+    (`1234567890123.4567`), zero as `0.00000000`, and each repository
+    rejection on the seed path. QA showed these tests kill mutants
+    that the existing tests let survive.
+- Not changed: the `/score` value text for AUM is now
+  `250000000.00000000` (it was `250000000.0`); the field was already
+  a decimal string. An unreadable AUM is still shown as missing
+  without a log line (Security Low 2, a server-phase concern).
+- Verification: the four new behaviour tests failed first
+  (`UnreadableAum()` in the form, a 50,004,294-character page, two
+  201s). No `.env`. macOS, the CI SQLite command: 2682 passed,
+  2 failed (#122, as on master), 262 deselected, coverage 96.88%.
+  black, isort, and flake8 clean on the changed Python files.
+  PostgreSQL runs in GitHub Actions.
+- AI model: Claude Opus 5.5 (Claude Code); QA Engineer and Security
+  Engineer subagents on the same model.
+- Time: about 14:20 to 14:35 CET on 2026-12-02.
+
+## 2026-12-02 - Rebase the fund AUM branch onto master (Refs #142)
+
+- Scope: rebase pull request #167 (`cursor/fund-aum-decimal-b33b`)
+  from `d328773` onto master `71ec7d5`, which holds the #164 score
+  follow-ups. Przemek asked for the conflicts to be resolved. #169
+  carries the same commits.
+- Conflicts: only `docs/development-journal.md` and
+  `docs/work-state.md`. Both sides added entries at the top; both are
+  kept, the #142 entries above the #164 ones. `app/ui/score_view.py`
+  and `docs/scoring.md` merged without a conflict. `git range-diff`
+  shows no code change in the three commits. Alembic still has one
+  head: `0012` revises `0011`.
+- Verification: no `.env`. macOS, the CI SQLite command on the
+  rebased head: 2663 passed, 2 failed, 262 deselected, coverage
+  96.68%. The two failures are
+  `tests/test_price_bar_migration.py` float-boundary tests (#122);
+  they fail the same way on clean master `71ec7d5` on this machine.
+  PostgreSQL is not installed locally; the GitHub Actions PostgreSQL
+  job checks it.
+- AI model: Claude Opus 5.5 (Claude Code).
+- Time: about 14:00 to 14:20 CET on 2026-12-02.
+
+## 2026-12-01 - Legacy AUM floats that still fit (Refs #142)
+
+- Scope: QA on pull request #167 at `a5b65e0`. A float that fits
+  `Numeric(24, 8)` was rejected. `9999999999999998` is exact in
+  float64. PostgreSQL `float8::numeric` and SQLite `CAST AS TEXT`
+  both turn it into `1e16`.
+- Change: PostgreSQL sets `extra_float_digits` to 3 and rounds
+  `aum::text::numeric`. SQLite reads the float in Python and
+  quantizes `repr`. The same preflight still stops NaN, infinity,
+  and a value outside `Numeric(24, 8)`, and those tests name
+  `OversizedAumError` with the version left at `0011`. The SQLite
+  docstring now says ordering AUM text is lexical. A new write's
+  raw SQLite cell is the 8-place text. NaN and infinity from the
+  repository say `aum must be finite`.
+- Verification: SQLite 3.45.1, the CI command, 2662 passed, 262
+  deselected, coverage 96.68%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, 262 passed, 2662 deselected. The wide-float
+  test and the finite-message test failed first.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 17:00 to 17:10 CET on 2026-12-01.
+
+## 2026-12-01 - Fund AUM stored as Decimal (Refs #142)
+
+- Scope: a fund's assets under management were a float. They are now
+  a decimal from the column through the repository, the API, the
+  collectors' integer inputs, and the `/ui` form and detail page.
+  TER, volatility, and drawdown stay floats. The single `demo`
+  label is unchanged. No live market data.
+- Decision: `PriceAmount` is `Numeric(20, 8)`, which cannot hold
+  `1e15`. AUM uses `Numeric(24, 8)`: sixteen digits before the
+  point and eight after, the same JSON spelling as a price
+  (`0.10000000`). SQLite stores that text. A float input is read
+  with `Decimal(str(value))`, so `0.1` stays `0.1`.
+- Migration: Alembic `0012`, `down_revision` `0011`, the only head.
+  PostgreSQL alters the column with `ROUND(aum::numeric, 8)` and
+  recreates `ck_fund_attributes_aum_gte_zero`. SQLite rebuilds
+  `fund_attributes` in batch mode and rewrites each amount to the
+  8-place string. Downgrade returns FLOAT. A value that does not
+  fit stops the upgrade before rows change.
+- Verification: SQLite 3.45.1, the CI command, 2658 passed, 260
+  deselected, coverage 96.64%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, 260 passed, 2658 deselected. The new tests
+  failed first (AUM was still a float, and revision `0012` did not
+  exist).
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 16:15 to 16:40 CET on 2026-12-01.
 
 ## 2026-12-01 - Code review notes on the score follow-ups (Refs #164)
 
