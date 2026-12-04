@@ -174,9 +174,14 @@ The app keeps using `DATABASE_URL`. Compare the empty-database copy
 with the live one before you treat the copy as good:
 
 ```bash
-psql "$RESTORE_DATABASE_URL" -c '\dt'
-psql "$RESTORE_DATABASE_URL" -c 'SELECT count(*) FROM companies;'
+psql -h localhost -p 5432 -U investment_ai -d investment_ai_restore -c '\dt'
+psql -h localhost -p 5432 -U investment_ai -d investment_ai_restore \
+  -c 'SELECT count(*) FROM companies;'
 ```
+
+Use the role from your target URL in place of `investment_ai`.
+`psql` may ask for the password, as `createdb` did. These commands
+do not put the URL or the password on the command line.
 
 Run the same `SELECT` against the live database and compare the
 counts you care about (companies, prices, notes). When you want the
