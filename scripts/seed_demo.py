@@ -114,6 +114,13 @@ class SeedError(RuntimeError):
         self.summary = summary
 
 
+OLDER_DEMO_FILE_MESSAGE = (
+    "This SQLite file has tables and no alembic_version, so an older "
+    "demo built it. Nothing was changed. Delete the file, or run "
+    "`python -m scripts.run_demo` without --keep, to build it again."
+)
+
+
 class HttpClient:
     """Standard-library JSON client with no proxies or redirect following."""
 
@@ -1137,7 +1144,7 @@ def _price_query_source(query):
 
 
 def seed_sqlite_database(database_url, *, apply, fixture=None):
-    """Create tables on a sqlite URL and seed a demo fixture.
+    """Build the schema on a sqlite URL and seed a demo fixture.
 
     The default fixture is demo-v1. Pass the demo-v2 dict to seed
     prices as well. The one-command demo does that.
@@ -1146,10 +1153,16 @@ def seed_sqlite_database(database_url, *, apply, fixture=None):
     application also builds the process-wide engine from settings, but
     this function never connects with that engine and never assigns
     ``settings.DATABASE_URL``.
+
+    The schema comes from ``prepare_database``, the same Alembic path a
+    real database uses. ``create_all`` would leave the file without
+    ``alembic_version``, and application startup refuses such a file.
+    A file an older demo built that way is refused here as well.
     """
     from sqlalchemy.orm import sessionmaker
 
     from app.core.database import Base, create_db_engine
+    from app.core.migrations import UnversionedDatabaseError, prepare_database
     from app.models.database_models import (
         CompanyDB,
         FinancialMetricsDB,
@@ -1167,7 +1180,10 @@ def seed_sqlite_database(database_url, *, apply, fixture=None):
         missing = mapped - set(Base.metadata.tables)
         if missing:
             raise RuntimeError(f"Demo seed is missing tables: {missing}")
-        Base.metadata.create_all(bind=engine)
+        try:
+            prepare_database(engine)
+        except UnversionedDatabaseError as error:
+            raise SeedError(OLDER_DEMO_FILE_MESSAGE) from error
         session = sessionmaker(
             autocommit=False, autoflush=False, bind=engine
         )()
