@@ -48,14 +48,20 @@
   `postgres://` restores; the header check reads five bytes; QA's
   gap tests are adopted; docs say to restore only your own dumps
   and to use `pg_restore` 16.10 or later. An empty query value is
-  now ignored instead of refused. SQLite CI command: 2765 passed, 2
-  failed (#122), coverage 96.94%. PostgreSQL not run locally.
+  now ignored instead of refused.
+- 2026-12-04 second review round (local `fix-176`, not pushed): a
+  URL with more than one `@`, or an `@` in the host or database
+  name, is refused, so no password fragment reaches argv, the dump
+  file name, or a message; a control character in the role,
+  password, host, or query and a comma host list are refused; tests
+  pin redaction case, database-name prefixes, and a five-byte header
+  read. SQLite CI command on the new head: 2803 passed, 2 failed
+  (#122), coverage 96.97%. PostgreSQL not run locally.
 - Active agents: none on this branch. Blockers: the branch
   conflicts with master in the two docs files and needs a rebase.
 - Next action: the coordinator rebases onto `origin/master`, pushes
   with `--force-with-lease`, and the new head goes back to QA and
   Security, then `/review-pr 176`. Do not merge.
-
 
 ## Yahoo import in /ui (#172): 2026-12-02, in review
 

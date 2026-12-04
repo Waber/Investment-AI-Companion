@@ -1,5 +1,50 @@
 # Development Journal
 
+## 2026-12-04 - Second QA and security round on the backup URL (Refs #170)
+
+- Scope: one code commit and this docs commit on top of local
+  branch `fix-176` at `1743489`, after QA and Security reviewed that
+  head. Refs #170. #170 stays open. No Alembic revision. Not rebased
+  and not pushed by this agent.
+- `make_url` ends the password at the first `@`. With a second
+  unencoded `@` followed by `/`, the rest of the password became the
+  database name (`postgresql://owner:abc@/Leak9@127.0.0.1/...`) or
+  the host (`...abc@Leak9/ghi@127.0.0.1/x`) and reached `--dbname`,
+  `--host`, the default dump file name, and messages. The command
+  now refuses a URL with more than one `@` in its raw text, or an
+  `@` in the host or the database name, with one fixed message. The
+  raw count was chosen over field checks alone because a `?` after
+  the split sends the fragment into a query key that `make_url`
+  drops, leaving a host that looks normal. An encoded `%40` in the
+  role or password still works; a raw `@` in the role is now
+  refused (the old test that accepted it now uses `%40`).
+- A control character (any non-printable character, such as NUL or
+  a tab) in the role, password, host, or a query value is refused,
+  so `subprocess` never raises "embedded null byte". A comma in the
+  host is refused, because libpq reads it as a host list that the
+  live-database check cannot compare.
+- New tests in `tests/test_postgres_backup_url_fields.py`: both QA
+  URLs and three more split shapes, for backup (with and without
+  `--output`) and restore, check that nothing printed, no argv, and
+  no environment value holds the fragment. They also pin
+  case-insensitive redaction, `postgres:`/`POSTGRES://` and
+  non-printable database names, and a header read that counts bytes
+  from a 1 MB dump. The old header test, which only blocked
+  `read_bytes`, is removed. Each of these tests was checked against
+  a hand-made mutant of the code and fails on it.
+- `docs/postgres-backup.md` states the `@`, control-character, and
+  host-list rules.
+- Verification: no `.env`, `DATABASE_URL` unset. The CI SQLite
+  command: 2803 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 260 deselected, coverage
+  96.97%, `scripts/postgres_backup.py` 92%. The backup test files
+  alone: 147 passed. The 2765 recorded in the previous entry was
+  wrong; QA counted 2769 on that head. black, isort, and flake8
+  clean on the changed Python files. PostgreSQL integration not run
+  here (no Docker and no PostgreSQL on this Mac); CI covers it.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: about 08:25 to 08:32 CET on 2026-12-04.
+
 ## 2026-12-04 - QA and security fixes on the backup command (Refs #170)
 
 - Scope: three new commits on top of PR #176 head `5be8e6e`, after
@@ -31,7 +76,8 @@
   `pg_dump`/`pg_restore` 16.10 or later (CVE-2025-8714,
   CVE-2025-8715); the URL and database-name rules.
 - Verification: no `.env`, `DATABASE_URL` unset. The CI SQLite
-  command: 2765 passed, 2 failed (the known #122 tests in
+  command: 2765 passed (QA counted 2769 on this head; see the next
+  entry), 2 failed (the known #122 tests in
   `tests/test_price_bar_migration.py`), 260 deselected, coverage
   96.94%, `scripts/postgres_backup.py` 92%. The backup test files
   alone: 113 passed. black, isort, and flake8 clean on the changed
