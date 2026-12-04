@@ -459,3 +459,37 @@ def test_the_emptiness_check_opens_what_pg_restore_opens(
     assert connect["kwargs"]["dbname"] == "investment_ai_restore"
     assert connect["kwargs"]["user"] == "owner"
     assert {key: os.environ[key] for key in PARENT_PG} == PARENT_PG
+
+
+def test_an_uncreatable_dump_directory_exits_1_before_pg_dump(
+    tmp_path, capsys
+):
+    blocker = tmp_path / "a-file"
+    blocker.write_text("")
+
+    code = main(
+        ["backup", "--output", str(blocker / "x.dump")],
+        environ={"DATABASE_URL": LIVE},
+        runner=_fail_if_called,
+    )
+
+    assert code == 1
+    assert "Could not create the backup directory." in capsys.readouterr().err
+
+
+def test_an_uncreatable_dump_file_exits_1_before_pg_dump(tmp_path, capsys):
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    locked.chmod(0o500)
+    try:
+        code = main(
+            ["backup", "--output", str(locked / "x.dump")],
+            environ={"DATABASE_URL": LIVE},
+            runner=_fail_if_called,
+        )
+    finally:
+        locked.chmod(0o700)
+
+    assert code == 1
+    assert "Could not create the dump file." in capsys.readouterr().err
+    assert list(locked.iterdir()) == []
