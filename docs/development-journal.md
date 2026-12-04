@@ -1,5 +1,47 @@
 # Development Journal
 
+## 2026-12-04 - Code review round 1 on the backup command (Refs #170)
+
+- Scope: four commits and this docs commit on top of `fix-176` at
+  `a3bfd3c` (the pushed PR #176 head, base `9062f72`). Refs #170.
+  No Alembic revision. Not rebased and not pushed by this agent.
+- F2: the restore emptiness check runs psycopg2 inside this
+  process, so libpq read `PGPORT`, `PGHOSTADDR`, `PGHOST`,
+  `PGSERVICE`, and the rest from the shell, and a URL without a port
+  left the port to libpq. `pg_restore` gets `--port=5432` and a
+  cleaned environment, so the check could inspect another server.
+  Ruling: the command ignores `PG*` variables everywhere. The engine
+  URL now carries port 5432 when the URL has none, and
+  `database_relations` runs inside a context manager that removes
+  every `PG*` key from `os.environ` and puts it back afterwards. A
+  context manager was chosen over deleting the keys in `main()` so a
+  caller (or a test) gets its environment back. The new test fakes
+  `psycopg2.connect`, sets the parent `PG*` variables (including
+  `PGPORT=1` and `PGHOSTADDR=127.0.0.2`), and checks the host, port
+  5432, database, role, an empty `PG*` environment at connect time,
+  and that the variables are restored. It failed before the fix.
+- F1: exit 1 is also returned before any tool runs (dump directory
+  or file not creatable, restore target not openable). The codes
+  stay; the module docstring and `docs/postgres-backup.md` now list
+  every case behind exit 1 and exit 2. Two tests pin exit 1 for the
+  directory and file cases.
+- F3: the "Check the copy" commands use `psql -h -p -U -d` instead
+  of `"$RESTORE_DATABASE_URL"`, which is empty when the URL lives in
+  `.env` and puts the password in argv when exported.
+- F4: the PR's work-state section is one current snapshot.
+- QA Minor: the fuzz test compares each refusal with the fixed
+  messages, built from example URLs without the fuzzed password,
+  instead of checking for no `q` or `z`.
+- F5 (PR body) left to the coordinator, as instructed.
+- Verification: no `.env`, `DATABASE_URL` unset. The CI SQLite
+  command: 2868 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 260 deselected, coverage
+  96.85%, `scripts/postgres_backup.py` 94%. black, isort, and flake8
+  clean on the changed Python files. PostgreSQL integration not run
+  here (no PostgreSQL on this Mac); CI covers it.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: about 09:05 to 09:16 CET on 2026-12-04.
+
 ## 2026-12-04 - Third review round on the backup URL (Refs #170)
 
 - Scope: one code commit and this docs commit on top of `fix-176`
