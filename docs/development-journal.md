@@ -1,5 +1,54 @@
 # Development Journal
 
+## 2026-12-04 - Seed-guard code review round 1 (Refs #171)
+
+- Scope: new commits on the local branch `fix-175` on top of the
+  pushed head `fe95ece` (pull request #175, base master `9062f72`).
+  No rebase and no push in this step. Refs #171. Refs #136. No
+  Alembic revision and no new API contract.
+- F1 (Critical, pre-existing, folded in): the three legacy sample
+  companies got the column defaults `is_synthetic=False` and source
+  `manual`, so made-up figures looked like the owner's own data. They
+  now get `is_synthetic=True` and `RECORD_SOURCE_DEMO`; Apple's two
+  metrics rows get source `demo` (`FinancialMetricsDB` has no
+  `is_synthetic` column). A test checks the literal values.
+- F2 (Important): `python setup_database.py` and startup build tables
+  with `create_all`, which records no Alembic revision, so a later
+  `alembic upgrade head` failed at `0001`. Every description of the
+  v1.0 path (`DATABASE_SETUP.md` safe path, manual setup, local v1.0;
+  `README.md`) now runs `alembic stamp head` right after the tables
+  are created and before newer code is pulled, with the reason. A doc
+  test pins the order. Checked on a scratch SQLite file: setup, then
+  stamp, then upgrade gives `0011 (head)`. PR #177 is expected to
+  replace this flow with Alembic-built databases later.
+- F3: the work-state section now records base `9062f72`, head
+  `fe95ece`, and the review passes as the next action.
+- F4: `docs/ide-startup.md` step 2 ran `setup_database.py` in a shell
+  without `DATABASE_URL`, which reached `.env` or the code default.
+  The command is gone (startup creates the tables); the `--seed`
+  warning stays and the text no longer calls the disposable
+  database the real one.
+- Question 1, accepted: a failure that is not a schema error now
+  prints a second fixed line, `Error type: <ClassName>. See
+  Troubleshooting in DATABASE_SETUP.md.` Only `type(exc).__name__`
+  is used, because a class name comes from code while `str(exc)` can
+  hold the URL and password. Schema errors keep their own guidance
+  line instead. Troubleshooting explains the line and the wrong
+  password case.
+- Question 2, accepted: `--allow-sample-seed` without `--seed` is a
+  usage error through `parser.error` (exit 2, nothing opened).
+- F5 (PR body) and question 3 (closing #171 by hand) are for the
+  coordinator and Przemek.
+- Verification: no `.env`, `DATABASE_URL` unset. The CI SQLite
+  command: 2770 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 258 deselected, coverage
+  96.99%. black, isort, and flake8 clean on `setup_database.py`,
+  `app/core/init_db.py`, `tests/test_init_db.py`, and
+  `tests/test_setup_database_seed_guard.py`. PostgreSQL not run
+  locally; it runs in CI. No live market data.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: 08:56 to 09:04 CET on 2026-12-04.
+
 ## 2026-12-04 - Seed-guard QA round 2 (Refs #171)
 
 - Scope: new commits on the local branch `fix-175` on top of
