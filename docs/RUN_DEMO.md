@@ -130,7 +130,17 @@ That second seed also created 6 companies and 20 metric rows.
   that replaces the file and seeds it again. With the manual steps,
   use the reset above.
 - A demo file kept with `--keep` that this version built at an older
-  revision is upgraded by the seed before the server starts.
+  revision is upgraded by the seed before the server starts. The
+  manual seed upgrades it only with `--apply`. Its dry run stops with
+  `FAIL: This SQLite file is at an older Alembic revision. A dry run
+  does not upgrade it. Nothing was changed.` and leaves the file as it
+  was. Application startup itself never upgrades a file that already
+  has a revision; only the demo seed does, because the demo file is
+  disposable.
+- A demo file at a revision this version does not have (a newer
+  branch built it) is refused by `--keep` and by the manual seed, with
+  or without `--apply`, and is not changed. Switch back to that
+  branch, or run `python -m scripts.run_demo` without `--keep`.
 
 ## Tests
 
