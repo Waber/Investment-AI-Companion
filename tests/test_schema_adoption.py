@@ -202,3 +202,13 @@ def test_prepare_database_leaves_a_caller_transaction_alone(tmp_path):
             == "KEEP"
         )
     engine.dispose()
+
+
+def test_prepare_database_accepts_a_connection_with_no_transaction(
+    tmp_path,
+):
+    engine = create_db_engine(f"sqlite:///{tmp_path / 'connection.db'}")
+    with engine.connect() as connection:
+        prepare_database(connection)
+        assert _version(connection) == script_head()
+    engine.dispose()
