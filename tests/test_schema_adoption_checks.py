@@ -96,6 +96,35 @@ def test_adoption_refuses_a_check_constraint_with_other_sql(tmp_path):
     _assert_refused_and_unchanged(path)
 
 
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "instrument_type IN ('stock', 'etf', 'etc')",
+        "instrument_type IN ('ST OCK', 'ETF', 'ETC')",
+    ],
+    ids=["lowercase_literal", "space_inside_literal"],
+)
+def test_adoption_refuses_a_check_that_differs_inside_a_literal(tmp_path, sql):
+    """Case and whitespace are folded outside quoted literals only.
+
+    Either CHECK rejects ``'STOCK'``, so the file has no company row.
+    """
+    copy = _copy_of_models()
+    companies = copy.tables["companies"]
+    companies.constraints.discard(
+        _check(companies, "ck_companies_instrument_type")
+    )
+    companies.append_constraint(
+        CheckConstraint(sql, name="ck_companies_instrument_type")
+    )
+    path = tmp_path / "literal_check.db"
+    engine = create_db_engine(f"sqlite:///{path}")
+    copy.create_all(bind=engine)
+    engine.dispose()
+
+    _assert_refused_and_unchanged(path)
+
+
 def test_adoption_refuses_an_extra_check_constraint(tmp_path):
     copy = _copy_of_models()
     copy.tables["companies"].append_constraint(

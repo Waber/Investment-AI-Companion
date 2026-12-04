@@ -19,6 +19,7 @@ A mismatch changes nothing. Stamping ``0001`` and upgrading would
 be the wrong record: the tables are already at head.
 """
 
+import re
 import warnings
 from pathlib import Path
 
@@ -43,6 +44,9 @@ _AUTOGENERATE_SKIPPED = (
     "autogenerate skipping metadata-specified "
     "expression-based index 'uq_companies_ticker'"
 )
+
+# A single-quoted SQL literal. A doubled quote ('') is an escaped quote.
+_SQL_LITERAL = re.compile(r"('(?:[^']|'')*')")
 
 _COMPARED = (
     "tables, columns, column types, nullability, server defaults, "
@@ -253,10 +257,10 @@ def _check_constraints_match(connection):
     Autogenerate does not compare CHECK constraints at all. The names
     are compared on both dialects, and an unnamed or extra CHECK is a
     mismatch. SQLite stores the ``CREATE TABLE`` text, so the SQL is
-    compared there too, with case and whitespace folded. PostgreSQL
-    stores a rewritten form (``IN (...)`` comes back as
-    ``= ANY (ARRAY[...])``), so on PostgreSQL only the names are
-    compared.
+    compared there too, with case and whitespace folded outside
+    quoted literals. PostgreSQL stores a rewritten form (``IN (...)``
+    comes back as ``= ANY (ARRAY[...])``), so on PostgreSQL only the
+    names are compared.
     """
     inspector = inspect(connection)
     dialect = connection.dialect
@@ -283,7 +287,17 @@ def _check_constraints_match(connection):
 
 
 def _folded_sql(sql):
-    return "".join(str(sql).split()).lower()
+    """Drop whitespace and lowercase, except inside quoted literals.
+
+    ``'STOCK'`` and ``'stock'`` are different values, so a CHECK that
+    lists one must not match a CHECK that lists the other. Splitting on
+    a capture group keeps the literals at the odd positions.
+    """
+    parts = _SQL_LITERAL.split(str(sql))
+    return "".join(
+        part if index % 2 else "".join(part.split()).lower()
+        for index, part in enumerate(parts)
+    )
 
 
 def _upper_ticker_index_present(connection):
