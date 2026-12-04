@@ -185,9 +185,14 @@ restored copy to be the one the app opens, stop the app and change
 
 ## What the command refuses
 
-Exit 2 means the command stopped before `pg_dump` or `pg_restore`
-ran. Exit 1 means the tool was missing or the tool itself failed.
-A partial dump file from a failed `pg_dump` is removed.
+Exit 2 means the command refused the request before `pg_dump` or
+`pg_restore` ran; the list below and the exit-status table name
+each case. Exit 1 means something failed. Most often that is the
+tool: it was missing or it failed. Exit 1 is also returned before
+any tool runs when the dump directory or the dump file cannot be
+created, or when the restore target cannot be opened for the
+emptiness check. The printed message says which one. A partial
+dump file from a failed `pg_dump` is removed.
 
 - Restore into the database named by `DATABASE_URL` is refused,
   including when the two URLs differ only by role, by letter case,
@@ -236,5 +241,5 @@ is still a real copy.
 | Exit | Meaning |
 | --- | --- |
 | 0 | The dump was written, or the restore finished. |
-| 1 | `pg_dump` or `pg_restore` failed, was not on `PATH`, or did not write a file. |
-| 2 | The command was refused (usage, live database, non-empty target, path inside the repository, existing dump file, or a URL it will not use). |
+| 1 | Something failed. `pg_dump` or `pg_restore` failed, was not on `PATH`, or `pg_dump` did not write a dump. Before any tool ran: the dump directory or dump file could not be created, or the restore target could not be opened for the emptiness check. |
+| 2 | The command refused the request before any tool ran: usage error, `DATABASE_URL` or the restore target not set, a URL it will not use, the live database as the target, a non-empty target, a dump file that is missing, unreadable, or not custom format, a path inside the repository, or an existing dump file. |

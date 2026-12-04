@@ -38,9 +38,15 @@ It refuses a database that already has tables unless
 ``pg_restore`` runs in one transaction, so a failed restore leaves
 the target unchanged.
 
-Exit 0 means the tool finished. Exit 1 means the tool failed or
-was not on ``PATH``. Exit 2 means the command was refused before
-the tool ran.
+Exit 0 means the tool finished. Exit 1 means something failed:
+the tool was not on ``PATH``, the tool failed, ``pg_dump`` wrote no
+dump, or, before any tool ran, the dump directory or file could
+not be created or the restore target could not be opened for the
+emptiness check. Exit 2 means the command refused the request
+before any tool ran: bad usage, a missing or refused URL, the live
+database as the target, a non-empty target, a missing or
+non-custom-format dump file, a path inside this repository, or an
+existing dump file.
 
     python -m scripts.postgres_backup backup
     python -m scripts.postgres_backup restore DUMPFILE
