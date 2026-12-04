@@ -135,10 +135,35 @@ def _random_url(rng):
     return f"{scheme}{slashes}{role}:{password}@{rng.choice(_RIGHT_SIDES)}"
 
 
+# One URL per refusal parse_postgres_url can raise. None of them holds
+# the fuzzed password, so their messages are the fixed texts.
+_REFUSAL_EXAMPLES = [
+    "",
+    "mysql://o:p@h/db",
+    "postgresql://o:p@h:x/db",
+    "postgresql://me/x:p@h/db",
+    "postgresql://o:p@h:0/db",
+    "postgresql://o:p@a,b/db",
+    "postgresql://o:p@h",
+    "postgresql://o:p@h/a b",
+    "postgresql://o:p\x01@h/db",
+    "postgresql://o:p@h/db?foo=1",
+    "postgresql://o:p@h/db?sslmode=a&sslmode=b",
+]
+
+
+def _refusal_message(url):
+    with pytest.raises(DatabaseUrlError) as refused:
+        parse_postgres_url(url)
+    return str(refused.value)
+
+
 def test_fuzzed_url_shapes_keep_the_password_out_of_every_field():
     """Q and Z appear only in the password, so they must appear nowhere
     else: not in argv, not in an environment value other than
-    PGPASSWORD, not in the default file name, not in a message."""
+    PGPASSWORD, and not in the default file name. A refusal message
+    must be one of the fixed texts."""
+    fixed_messages = {_refusal_message(url) for url in _REFUSAL_EXAMPLES}
     rng = random.Random(176)
     moment = datetime(2026, 12, 4, tzinfo=timezone.utc)
     accepted = 0
@@ -147,7 +172,7 @@ def test_fuzzed_url_shapes_keep_the_password_out_of_every_field():
         try:
             target = parse_postgres_url(url)
         except DatabaseUrlError as refused:
-            assert not set("qz") & set(str(refused).lower()), url
+            assert str(refused) in fixed_messages, url
             continue
         accepted += 1
         seen = build_dump_command(url, "/d/out.dump")
