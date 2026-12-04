@@ -28,7 +28,7 @@ Then import real instruments through the application (the company forms, or the 
 
 `python setup_database.py --seed` is only for an empty throwaway SQLite file, for example with `DATABASE_URL` set to `sqlite:///throwaway.db` for that one command. The command exits with status 1, and writes no sample rows, when `DATABASE_URL` points at PostgreSQL. That includes the `postgres://` alias and a driver suffix such as `postgresql+psycopg2`. The same refusal applies when the database already has a company, when the URL is not SQLite, and when the URL cannot be read. The error goes to stderr and does not include the URL.
 
-`--allow-sample-seed` overrides that refusal. Do not pass it against the real database. It is a command-line flag, not an environment variable, so a value left in `.env` cannot turn it on. The seeder still skips a database that already has a company, so the sample rows are not added beside real ones.
+`--allow-sample-seed` overrides that refusal. Do not pass it against the real database. It is a command-line flag, not an environment variable, so a value left in `.env` cannot turn it on. The seeder still skips a database that already has a company, so the sample rows are not added beside real ones. `--allow-sample-seed` without `--seed` is a usage error (exit status 2).
 
 ### Manual Setup
 
@@ -101,6 +101,8 @@ The companies are stored with `is_synthetic` true and source `demo`, and the met
 It runs only against an empty SQLite file unless `--allow-sample-seed` is passed. Without the flag, a database that already has a company is refused before any table is created. With the flag, missing tables are still created, but no sample rows are added beside an existing company. The seed is one transaction: if it fails, no sample rows are written.
 
 ## Troubleshooting
+
+When `python setup_database.py` fails, it prints `Database setup failed.` and a line such as `Error type: OperationalError. See Troubleshooting in DATABASE_SETUP.md.` The driver's own message is not printed, because it can contain the URL and the password. `OperationalError` usually means one of the issues below, or a wrong user or password in `DATABASE_URL`.
 
 ### Common Issues
 
