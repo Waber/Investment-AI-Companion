@@ -47,11 +47,12 @@ import argparse
 import ipaddress
 import os
 import re
+import socket
 import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import parse_qsl, unquote, urlsplit
+from urllib.parse import quote, unquote
 
 from dotenv import dotenv_values
 from sqlalchemy import create_engine, text
@@ -60,20 +61,6 @@ from sqlalchemy.exc import ArgumentError
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _CUSTOM_DUMP_HEADER = b"PGDMP"
-_FORBIDDEN_QUERY_KEYS = frozenset(
-    {
-        "dbname",
-        "database",
-        "host",
-        "hostaddr",
-        "port",
-        "user",
-        "password",
-        "service",
-        "options",
-        "passfile",
-    }
-)
 # Query keys this command understands. Each one becomes a libpq
 # environment variable. Anything else is refused so a parameter
 # cannot silently change which database is opened.
@@ -113,109 +100,169 @@ _MISSING_TOOL = (
 class DatabaseUrlError(Exception):
     """The URL is missing, not PostgreSQL, or not safe to pass on.
 
-    The message is safe to print: it does not include the URL or
-    the password.
+    The message is fixed text. It holds no part of the URL, so it
+    cannot hold the password.
     """
 
 
 class PgTarget:
-    """The connection pieces ``pg_dump`` and ``pg_restore`` need."""
+    """The connection pieces ``pg_dump`` and ``pg_restore`` need.
 
-    def __init__(self, host, port, username, password, database, extra_env):
+    ``engine_url`` is the same parsed URL, for the SQLAlchemy engine
+    that checks whether a restore target is empty. ``secrets`` are
+    the strings :func:`redact` removes from tool output.
+    """
+
+    def __init__(
+        self,
+        host,
+        port,
+        username,
+        password,
+        database,
+        extra_env,
+        engine_url=None,
+        secrets=(),
+    ):
         self.host = host
         self.port = port
         self.username = username
         self.password = password
         self.database = database
         self.extra_env = extra_env
+        self.engine_url = engine_url
+        self.secrets = tuple(secrets)
 
 
-def _password_hints(url):
-    """Pieces of ``url`` that must not appear in printed text.
+def _reject(message):
+    raise DatabaseUrlError(message)
 
-    The whole URL is included, plus the password between ``:`` and
-    ``@`` when the URL has that shape. ``make_url`` also decodes
-    percent-encoding, so both spellings are returned.
+
+def _password_secrets(raw, password):
+    """The URL and its password in every spelling output can show.
+
+    ``make_url`` returns the decoded password. The URL holds it as
+    typed, which may be percent-encoded. ``make_url`` reads that
+    typed text from after the first ``:`` of the user part up to the
+    first ``@``. The same slice is kept here only when it decodes to
+    the parsed password, so a URL of another shape adds nothing.
     """
-    hints = [url]
-    match = re.search(r"://[^/\s@]*:([^@/\s]+)@", url)
-    if match:
-        encoded = match.group(1)
-        hints.append(encoded)
-        hints.append(unquote(encoded))
-    return hints
+    if not password:
+        return [raw]
+    secrets = [raw, password, quote(password, safe="")]
+    userinfo = raw.partition("://")[2].partition("@")[0]
+    typed = userinfo.partition(":")[2]
+    if typed and unquote(typed) == password:
+        secrets.append(typed)
+    return secrets
 
 
-def redact(text, url):
-    """Replace the password and the URL with ``***``.
+def redact(text, target):
+    """Replace ``target``'s password and URL with ``***``.
 
-    This does not parse the URL. Parsing can fail while a message is
-    being built, and a second parse would loop.
+    The match ignores case, so a tool that changes the case of a
+    message still cannot show the password.
     """
-    secrets = [item for item in _password_hints(url) if item]
     redacted = text
-    for secret in sorted(set(secrets), key=len, reverse=True):
-        redacted = redacted.replace(secret, "***")
+    secrets = {item for item in target.secrets if item}
+    for secret in sorted(secrets, key=len, reverse=True):
+        redacted = re.sub(
+            re.escape(secret), "***", redacted, flags=re.IGNORECASE
+        )
     return redacted
 
 
-def _reject(url, message):
-    raise DatabaseUrlError(redact(message, url))
+def _check_database_name(database):
+    """Refuse a name that ``pg_dump`` could read as more than a name.
+
+    ``pg_dump --dbname`` and ``pg_restore --dbname`` treat a value
+    with ``=``, or one that starts with ``postgresql:`` or
+    ``postgres:``, as a connection string whose settings override
+    ``--host`` and ``--port``. The live-database check and the tool
+    would then look at different databases. ``#`` starts a fragment
+    for other URL readers, and a space is almost always a typo.
+    """
+    if (
+        "=" in database
+        or "#" in database
+        or any(char.isspace() or not char.isprintable() for char in database)
+        or database.lower().startswith(("postgresql:", "postgres:"))
+    ):
+        _reject(
+            "The database name in the URL may not contain '=', '#', "
+            "or spaces, and may not start with 'postgresql:'. Use a "
+            "plain name such as investment_ai_restore."
+        )
 
 
 def parse_postgres_url(url):
     """Read a PostgreSQL URL into host, port, role, and database.
 
-    ``postgresql+psycopg2://`` is accepted. The driver name is not
-    passed to ``pg_dump``. An omitted port is 5432. Query parameters
-    that can point at a different server or database are refused.
-    ``sslmode`` and the other known libpq settings are kept to be
-    passed in the environment.
+    The URL is parsed once, with SQLAlchemy ``make_url``, the reader
+    the app uses. Every check, the client command, the client
+    environment, the emptiness check, and the redaction come from
+    that one result. ``postgresql+psycopg2://`` and ``postgres://``
+    are accepted. The driver name is not passed to ``pg_dump``. An
+    omitted port is 5432. Query parameters other than ``sslmode``
+    and the other known libpq settings are refused. ``make_url``
+    drops a query parameter with an empty value, so it is ignored
+    here as it is in the app.
     """
     raw = "" if url is None else str(url).strip()
     if not raw:
-        _reject(raw, "The database URL must be a PostgreSQL URL.")
+        _reject("The database URL must be a PostgreSQL URL.")
     try:
         parsed = make_url(raw)
     except (ArgumentError, ValueError):
-        _reject(raw, "The database URL could not be read.")
+        _reject("The database URL could not be read.")
     driver = parsed.drivername.split("+", 1)[0]
     if driver not in {"postgresql", "postgres"}:
-        _reject(raw, "The database URL must be a PostgreSQL URL.")
+        _reject("The database URL must be a PostgreSQL URL.")
+    host = parsed.host or ""
+    if "@" in host:
+        _reject(
+            "The database URL has more than one '@'. Write an '@' in "
+            "the password as %40."
+        )
     database = parsed.database or ""
     if database == "":
-        _reject(raw, "The database URL must include a database name.")
-    extra_env = _query_environment(raw)
-    port = 5432 if parsed.port is None else parsed.port
+        _reject("The database URL must include a database name.")
+    _check_database_name(database)
+    extra_env = _query_environment(parsed.query)
+    if driver == "postgres":
+        # SQLAlchemy 2 has no "postgres" dialect. pg_dump accepts
+        # both spellings, so the engine gets the one SQLAlchemy knows.
+        parsed = parsed.set(drivername="postgresql")
     return PgTarget(
-        parsed.host or "",
-        port,
+        host,
+        5432 if parsed.port is None else parsed.port,
         parsed.username or "",
         parsed.password or "",
         database,
         extra_env,
+        engine_url=parsed,
+        secrets=_password_secrets(raw, parsed.password or ""),
     )
 
 
-def _query_environment(url):
+def _query_environment(query):
+    """libpq environment variables from the parsed query.
+
+    ``make_url`` returns a tuple for a key given twice. Keys are
+    compared without case. A message names a key only when it is one
+    of this module's own names, never text taken from the URL.
+    """
     seen = {}
-    for key, value in parse_qsl(urlsplit(url).query, keep_blank_values=True):
+    for key, value in query.items():
         lowered = key.lower()
-        if lowered in seen:
+        if lowered not in _QUERY_ENV:
             _reject(
-                url,
-                f"The database URL query parameter {lowered!r} is repeated.",
+                "The database URL has a query parameter this command "
+                f"does not accept. Accepted: {', '.join(_QUERY_ENV)}."
             )
-        if lowered in _FORBIDDEN_QUERY_KEYS or lowered not in _QUERY_ENV:
+        if lowered in seen or isinstance(value, tuple):
             _reject(
-                url,
-                "The database URL query parameter "
-                f"{lowered!r} is not accepted.",
-            )
-        if value == "":
-            _reject(
-                url,
-                f"The database URL query parameter {lowered!r} is empty.",
+                f"The database URL query parameter {lowered!r} is repeated."
             )
         seen[lowered] = value
     return {_QUERY_ENV[key]: value for key, value in seen.items()}
@@ -286,19 +333,23 @@ def child_environment(url, base_env):
 
 
 def _is_local_ip(host):
-    """Whether ``host`` is a loopback address or ``0.0.0.0``.
+    """Whether ``host`` is a loopback address, ``0.0.0.0``, or ``::``.
 
     ``ipaddress`` treats every address in ``127.0.0.0/8`` and ``::1``
-    as loopback. ``0.0.0.0`` is not loopback, but a client that dials
-    it reaches a server on this machine.
+    as loopback. ``0.0.0.0`` and ``::`` are not loopback, but a
+    client that dials them reaches a server on this machine. libpq
+    also accepts the short IPv4 forms ``inet_aton`` reads, such as
+    ``127.1``. Reading more spellings as local only makes the
+    live-database check refuse more.
     """
-    if host == "0.0.0.0":
-        return True
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
-        return False
-    return bool(address.is_loopback)
+        try:
+            address = ipaddress.ip_address(socket.inet_aton(host))
+        except (OSError, ValueError):
+            return False
+    return bool(address.is_loopback or address.is_unspecified)
 
 
 def _host_key(host):
@@ -314,7 +365,8 @@ def same_database(left, right):
     """Whether restoring ``right`` would write the database ``left`` names.
 
     A Unix socket, ``localhost``, every loopback address
-    (``127.0.0.0/8`` and ``::1``), and ``0.0.0.0`` are this machine.
+    (``127.0.0.0/8`` and ``::1``, including short forms such as
+    ``127.1``), ``0.0.0.0``, and ``::`` are this machine.
     The role is ignored, and the database name is compared without
     case. The same name and port are the live copy when either URL
     is local. Two non-local hosts stay different.
@@ -376,8 +428,12 @@ def user_relation_names(connection):
 
 
 def database_relations(url):
-    """Open ``url`` and return :func:`user_relation_names`."""
-    engine = create_engine(url)
+    """Open ``url`` and return :func:`user_relation_names`.
+
+    The engine gets the URL :func:`parse_postgres_url` read, so this
+    check opens the same database ``pg_restore`` will.
+    """
+    engine = create_engine(parse_postgres_url(url).engine_url)
     try:
         with engine.connect() as connection:
             return user_relation_names(connection)
@@ -524,17 +580,22 @@ def _create_private_file(path):
     os.close(descriptor)
 
 
+def _read_header(path):
+    """The first bytes of ``path``. Raises ``OSError``."""
+    with path.open("rb") as handle:
+        return handle.read(len(_CUSTOM_DUMP_HEADER))
+
+
 def _is_custom_dump(path):
     try:
-        with path.open("rb") as handle:
-            return handle.read(5) == _CUSTOM_DUMP_HEADER
+        return _read_header(path) == _CUSTOM_DUMP_HEADER
     except OSError:
         return False
 
 
 def _print_tool_error(tool, stderr, url):
     print(f"{tool} failed.", file=sys.stderr)
-    cleaned = redact(stderr or "", url).strip()
+    cleaned = redact(stderr or "", parse_postgres_url(url)).strip()
     if cleaned:
         print(cleaned, file=sys.stderr)
 
@@ -668,7 +729,7 @@ def _restore(args, source_url, lookup, env_file, runner, relations):
         print("The dump file does not exist.", file=sys.stderr)
         return 2
     try:
-        header = dump.read_bytes()[:5]
+        header = _read_header(dump)
     except OSError:
         print("The dump file could not be read.", file=sys.stderr)
         return 2
