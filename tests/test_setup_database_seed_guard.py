@@ -7,12 +7,13 @@ left in place.
 """
 
 import os
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -101,6 +102,27 @@ def _metric_roes(url):
             )
     finally:
         engine.dispose()
+
+
+def _table_names(path):
+    connection = sqlite3.connect(path)
+    try:
+        rows = connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        ).fetchall()
+    finally:
+        connection.close()
+    return sorted(name for (name,) in rows)
+
+
+def _create_sqlite_tables(path, *statements):
+    connection = sqlite3.connect(path)
+    try:
+        for statement in statements:
+            connection.execute(statement)
+        connection.commit()
+    finally:
+        connection.close()
 
 
 def _bash_blocks(text):
@@ -549,3 +571,309 @@ def test_v1_docs_do_not_recommend_seeding_the_real_database():
     assert "import real instruments" in setup
     source = SCRIPT.read_text()
     assert "Run with --seed to add sample data" not in source
+
+
+def test_seed_after_a_tables_only_run_fills_the_empty_tables(tmp_path):
+    """The companies table exists and is empty: --seed still runs.
+
+    This is the order the docs describe for a throwaway file: create
+    tables, then seed. A guard that refused any database with a
+    companies table would block it.
+    """
+    url = _sqlite_url(tmp_path / "tables-then-seed.db")
+
+    tables = _run([], url, tmp_path)
+    assert tables.returncode == 0, tables.stderr
+    assert _tickers(url) == []
+
+    seeded = _run(["--seed"], url, tmp_path)
+
+    assert seeded.returncode == 0, seeded.stderr
+    assert "Refusing to seed" not in seeded.stderr
+    assert _tickers(url) == ["AAPL", "MSFT", "TSLA"]
+
+
+def test_an_empty_companies_table_is_not_a_block(tmp_path):
+    from app.core.database import Base
+    from setup_database import database_has_companies
+
+    engine = create_engine(_sqlite_url(tmp_path / "empty-schema.db"))
+    try:
+        Base.metadata.create_all(bind=engine)
+        assert "companies" in inspect(engine).get_table_names()
+        assert database_has_companies(engine) is False
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "database_url",
+    [
+        "mysql://user:" + URL_TOKEN + "@127.0.0.1/db",
+        "not a url " + URL_TOKEN,
+        "postgresql://user:" + URL_TOKEN + "@127.0.0.1:notaport/db",
+    ],
+)
+def test_cli_refusals_do_not_print_the_url(database_url, tmp_path):
+    completed = _run(["--seed"], database_url, tmp_path)
+
+    assert completed.returncode == 1
+    assert completed.stdout == ""
+    assert completed.stderr.startswith("Refusing to seed")
+    assert URL_TOKEN not in completed.stderr
+    assert "127.0.0.1" not in completed.stderr
+
+
+def test_postgresql_refusal_writes_nothing_to_stdout(tmp_path):
+    completed = _run(["--seed"], POSTGRES_URL, tmp_path)
+
+    assert completed.returncode == 1
+    assert completed.stdout == ""
+
+
+def test_a_refused_company_check_does_not_create_tables(tmp_path):
+    """The companies refusal runs before create_all touches the file."""
+    path = tmp_path / "legacy.db"
+    _create_sqlite_tables(
+        path,
+        "CREATE TABLE companies (id INTEGER PRIMARY KEY, "
+        "name TEXT, ticker TEXT)",
+        "INSERT INTO companies (name, ticker) VALUES ('Kept', 'KEPT')",
+    )
+
+    completed = _run(["--seed"], _sqlite_url(path), tmp_path)
+
+    combined = completed.stdout + completed.stderr
+    assert completed.returncode == 1
+    assert "already has companies" in completed.stderr
+    assert "Creating database tables" not in combined
+    assert _table_names(path) == ["companies"]
+
+
+def test_a_failed_seed_leaves_no_sample_rows(tmp_path):
+    """The failure line says no sample rows were written: keep it true.
+
+    create_all keeps an older financial_metrics table without the
+    metric columns, so the metrics insert fails after the companies
+    were added. The seed is one transaction, so the companies are
+    rolled back as well.
+    """
+    from app.core.database import Base
+    from app.models.database_models import CompanyDB
+
+    url = _sqlite_url(tmp_path / "old-metrics.db")
+    engine = create_engine(url)
+    try:
+        Base.metadata.create_all(bind=engine, tables=[CompanyDB.__table__])
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "CREATE TABLE financial_metrics ("
+                    "id INTEGER PRIMARY KEY, "
+                    "company_id INTEGER NOT NULL REFERENCES companies(id), "
+                    "period_end DATETIME NOT NULL, "
+                    "period_type VARCHAR(20) NOT NULL)"
+                )
+            )
+    finally:
+        engine.dispose()
+
+    completed = _run(["--seed"], url, tmp_path)
+
+    assert completed.returncode == 1
+    assert "Database setup failed." in completed.stderr
+    assert "No sample rows were written" in completed.stderr
+    assert "Traceback" not in completed.stderr
+    assert _tickers(url) == []
+
+
+def test_override_connection_failure_hides_the_url_end_to_end(tmp_path):
+    """A real driver error on PostgreSQL: fixed line, no URL parts.
+
+    Port 1 on loopback refuses the connection. psycopg2 puts the host
+    and port in its message.
+    """
+    pytest.importorskip("psycopg2")
+
+    completed = _run(["--seed", "--allow-sample-seed"], POSTGRES_URL, tmp_path)
+
+    combined = completed.stdout + completed.stderr
+    assert completed.returncode == 1
+    assert "Database setup failed." in completed.stderr
+    assert URL_TOKEN not in combined
+    assert "127.0.0.1" not in combined
+    assert "port 1" not in combined
+    assert "Traceback" not in combined
+
+
+def test_tables_only_failure_hides_the_sqlite_path(tmp_path):
+    missing = tmp_path / URL_TOKEN / "missing.db"
+
+    completed = _run([], "sqlite:///" + missing.as_posix(), tmp_path)
+
+    combined = completed.stdout + completed.stderr
+    assert completed.returncode == 1
+    assert "Database setup failed." in completed.stderr
+    assert URL_TOKEN not in combined
+    assert "Traceback" not in combined
+
+
+@pytest.mark.parametrize(
+    "database_url",
+    [
+        "postgresql+asyncpg://user:" + URL_TOKEN + "@h/db",
+        "postgresql+pg8000://user:" + URL_TOKEN + "@h/db",
+        "POSTGRES://user:" + URL_TOKEN + "@h/db",
+        "  postgresql://user:" + URL_TOKEN + "@h/db  ",
+        "postgresql:///" + URL_TOKEN,
+        "postgresql://user:" + URL_TOKEN + "@[::1]:5432/db",
+        "postgresql://user:p@" + URL_TOKEN + "@h/db",
+    ],
+)
+def test_more_postgresql_spellings_are_refused(database_url):
+    from setup_database import sample_seed_block_reason
+
+    reason = sample_seed_block_reason(database_url)
+
+    assert reason is not None
+    assert "PostgreSQL" in reason
+    assert URL_TOKEN not in reason
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--seed", "--allow-sample-seed=1"],
+        ["--seed", "--allow-sample-seed=yes"],
+        ["--seed", "--allow_sample_seed"],
+        ["--seed", "--allow-sample-see"],
+    ],
+)
+def test_near_misses_of_the_override_are_usage_errors(args, tmp_path):
+    completed = _run(args, POSTGRES_URL, tmp_path)
+
+    combined = completed.stdout + completed.stderr
+    assert completed.returncode == 2
+    assert URL_TOKEN not in combined
+    assert "Creating database tables" not in combined
+    assert "Refusing to seed" not in combined
+
+
+@pytest.mark.parametrize(
+    "old_table, guidance",
+    [
+        (
+            "CREATE TABLE companies (id INTEGER PRIMARY KEY, name TEXT)",
+            "companies is missing instrument_type and isin",
+        ),
+        (
+            "CREATE TABLE theses (id INTEGER PRIMARY KEY, "
+            "company_id INTEGER)",
+            "theses is missing closed_at",
+        ),
+    ],
+)
+def test_a_schema_error_prints_its_upgrade_guidance(
+    old_table, guidance, tmp_path
+):
+    """CompanySchemaError and ThesisSchemaError are fixed text.
+
+    They name the Alembic command to run and hold no URL, so the
+    owner sees them. The path in the URL is still not printed.
+    """
+    path = tmp_path / URL_TOKEN
+    path.mkdir()
+    database = path / "old.db"
+    _create_sqlite_tables(database, old_table)
+
+    completed = _run([], _sqlite_url(database), tmp_path)
+
+    combined = completed.stdout + completed.stderr
+    assert completed.returncode == 1
+    assert "Database setup failed." in completed.stderr
+    assert guidance in completed.stderr
+    assert "alembic upgrade head" in completed.stderr
+    assert URL_TOKEN not in combined
+    assert "Traceback" not in combined
+
+
+def test_other_errors_stay_hidden_beside_the_schema_errors(
+    monkeypatch, capsys
+):
+    """Only the listed fixed-text types are printed.
+
+    A RuntimeError whose text looks like a schema message is still
+    replaced by the fixed line, because its type is not on the list.
+    """
+    import setup_database
+
+    def init_db():
+        raise RuntimeError("companies is missing isin " + URL_TOKEN)
+
+    monkeypatch.setattr(
+        setup_database,
+        "open_database",
+        lambda: (object(), (lambda: None), init_db, lambda _db: None),
+    )
+
+    with pytest.raises(SystemExit) as caught:
+        setup_database.main([])
+
+    captured = capsys.readouterr()
+    assert caught.value.code == 1
+    assert "Database setup failed." in captured.err
+    assert "companies is missing" not in captured.err
+    assert URL_TOKEN not in captured.out + captured.err
+
+
+def test_a_listed_error_type_is_printed(monkeypatch, capsys):
+    """One place lists the printable types: printable_setup_errors."""
+    import setup_database
+
+    class FixedTextError(RuntimeError):
+        pass
+
+    def init_db():
+        raise FixedTextError("Run the documented migration first.")
+
+    monkeypatch.setattr(
+        setup_database,
+        "open_database",
+        lambda: (object(), (lambda: None), init_db, lambda _db: None),
+    )
+    monkeypatch.setattr(
+        setup_database, "printable_setup_errors", lambda: (FixedTextError,)
+    )
+
+    with pytest.raises(SystemExit) as caught:
+        setup_database.main([])
+
+    captured = capsys.readouterr()
+    assert caught.value.code == 1
+    assert "Database setup failed." in captured.err
+    assert "Run the documented migration first." in captured.err
+
+
+def test_a_refused_seed_does_not_load_the_printable_errors(monkeypatch):
+    """The schema error types live beside the engine import.
+
+    A refused PostgreSQL --seed must not import them either.
+    """
+    import setup_database
+
+    monkeypatch.setattr(
+        setup_database.settings,
+        "DATABASE_URL",
+        POSTGRES_URL,
+    )
+
+    def loaded():
+        raise AssertionError("the engine module was imported")
+
+    monkeypatch.setattr(setup_database, "open_database", loaded)
+    monkeypatch.setattr(setup_database, "printable_setup_errors", loaded)
+
+    with pytest.raises(SystemExit) as caught:
+        setup_database.main(["--seed"])
+
+    assert caught.value.code == 1
