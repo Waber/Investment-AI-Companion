@@ -109,6 +109,9 @@ def _prepare_connection(connection, *, adopt_existing):
 
 def _config(connection):
     config = Config(str(ROOT / "alembic.ini"))
+    # alembic.ini says "script_location = alembic", which Alembic
+    # resolves against the working directory, not the ini file.
+    config.set_main_option("script_location", str(ROOT / "alembic"))
     config.attributes["connection"] = connection
     return config
 
