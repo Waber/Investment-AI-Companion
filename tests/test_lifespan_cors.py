@@ -51,14 +51,18 @@ async def test_startup_initializes_database_before_serving(isolated_startup):
     prepare.assert_not_called()
 
     async with lifespan_client(application) as client:
-        prepare.assert_called_once_with(engine, adopt_existing=False)
+        prepare.assert_called_once_with(
+            engine, adopt_existing=False, upgrade_versioned=False
+        )
         checked = database_initializer.require_company_instrument_columns
         checked.assert_called_once_with(engine)
         checked = database_initializer.require_thesis_closed_at_column
         checked.assert_called_once_with(engine)
         assert (await client.get("/")).status_code == 200
 
-    prepare.assert_called_once_with(engine, adopt_existing=False)
+    prepare.assert_called_once_with(
+        engine, adopt_existing=False, upgrade_versioned=False
+    )
 
 
 async def test_startup_database_failure_propagates(isolated_startup):
@@ -71,7 +75,9 @@ async def test_startup_database_failure_propagates(isolated_startup):
             pytest.fail("Application served despite failed database startup")
 
     assert raised.value is failure
-    prepare.assert_called_once_with(engine, adopt_existing=False)
+    prepare.assert_called_once_with(
+        engine, adopt_existing=False, upgrade_versioned=False
+    )
 
 
 async def test_disabled_startup_does_not_initialize_database(isolated_startup):

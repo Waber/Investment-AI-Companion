@@ -3,8 +3,12 @@
 An empty database runs ``upgrade head``. Revisions ``0001`` through
 ``0011`` create the tables the models describe.
 
-A database that already has ``alembic_version`` also runs
-``upgrade head``.
+A database that already has ``alembic_version`` and is behind head
+runs ``upgrade head`` only when the caller asks for it
+(``upgrade_versioned=True``, the default for ``setup_database.py``).
+Application startup passes ``False``: it stops with
+``DatabaseNotAtHeadError`` so the owner can take a backup and run the
+upgrade on purpose.
 
 Tables without ``alembic_version`` are not migrated on their own.
 Replaying ``0001`` would alter tables that ``create_all`` already
@@ -26,6 +30,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from app.models.database_models import Base
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -76,11 +81,28 @@ MISMATCH_MESSAGE = (
 )
 
 
+NOT_AT_HEAD_MESSAGE = (
+    "This database has an Alembic version that is not the head of this "
+    "version. Application startup does not migrate an existing "
+    "database. Nothing was changed. Take a backup first: "
+    "`python -m scripts.postgres_backup backup` for PostgreSQL (see "
+    "docs/postgres-backup.md), or a copy of the SQLite file. Then run "
+    "`python setup_database.py`, which runs `alembic upgrade head`, "
+    "and start the application again."
+)
+
 OPEN_TRANSACTION_MESSAGE = (
     "prepare_database was given a connection with an open transaction. "
     "Nothing was changed. Commit or roll back that transaction first: "
     "the migration runs in a transaction of its own."
 )
+
+
+class DatabaseNotAtHeadError(RuntimeError):
+    """Startup found a versioned database that is not at head.
+
+    Nothing ran. The upgrade is an explicit step after a backup.
+    """
 
 
 class OpenTransactionError(RuntimeError):
@@ -106,8 +128,12 @@ class SchemaMismatchError(RuntimeError):
     """
 
 
-def prepare_database(bind, *, adopt_existing=False):
+def prepare_database(bind, *, adopt_existing=False, upgrade_versioned=True):
     """Upgrade ``bind`` to head, or stamp head when adoption matches.
+
+    ``upgrade_versioned=False`` still builds an empty database, and a
+    database at head is left alone. A versioned database behind head
+    raises ``DatabaseNotAtHeadError`` instead of being upgraded.
 
     ``bind`` is an Engine, or a Connection that has no open
     transaction. A connection with an open transaction raises
@@ -117,26 +143,52 @@ def prepare_database(bind, *, adopt_existing=False):
     if isinstance(bind, Connection):
         if bind.in_transaction():
             raise OpenTransactionError(OPEN_TRANSACTION_MESSAGE)
-        _prepare_connection(bind, adopt_existing=adopt_existing)
+        _prepare_connection(
+            bind,
+            adopt_existing=adopt_existing,
+            upgrade_versioned=upgrade_versioned,
+        )
         return
     if not isinstance(bind, Engine):
         raise TypeError("prepare_database expects an Engine or a Connection")
     with bind.connect() as connection:
-        _prepare_connection(connection, adopt_existing=adopt_existing)
+        _prepare_connection(
+            connection,
+            adopt_existing=adopt_existing,
+            upgrade_versioned=upgrade_versioned,
+        )
 
 
-def _prepare_connection(connection, *, adopt_existing):
+def _prepare_connection(connection, *, adopt_existing, upgrade_versioned):
     names = set(inspect(connection).get_table_names())
     _end_read(connection)
     user_tables = names - {"alembic_version"}
-    if user_tables and "alembic_version" not in names:
+    config = _config(connection)
+    if not user_tables:
+        command.upgrade(config, "head")
+        return
+    if "alembic_version" not in names:
         if not adopt_existing:
             raise UnversionedDatabaseError(UNVERSIONED_MESSAGE)
         if not _schema_matches_models(connection):
             raise SchemaMismatchError(MISMATCH_MESSAGE)
-        command.stamp(_config(connection), "head")
+        command.stamp(config, "head")
         return
-    command.upgrade(_config(connection), "head")
+    if _at_head(connection, config):
+        return
+    if not upgrade_versioned:
+        raise DatabaseNotAtHeadError(NOT_AT_HEAD_MESSAGE)
+    command.upgrade(config, "head")
+
+
+def _at_head(connection, config):
+    """True when ``alembic_version`` names exactly the script heads."""
+    try:
+        current = MigrationContext.configure(connection).get_current_heads()
+    finally:
+        _end_read(connection)
+    heads = ScriptDirectory.from_config(config).get_heads()
+    return set(current) == set(heads)
 
 
 def _config(connection):

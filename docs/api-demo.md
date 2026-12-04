@@ -229,8 +229,9 @@ What differs from the previous write rules:
   the exception is not copied into the body.
 
 An existing database does not gain these columns by itself. Startup
-runs `alembic upgrade head`. An empty database is built by that
-upgrade. A database with tables and no Alembic version is refused
+builds an empty database with `alembic upgrade head`. A versioned
+database behind head stops startup; after a backup,
+`python setup_database.py` upgrades it. A database with tables and no Alembic version is refused
 until `python setup_database.py --adopt-existing` confirms it matches.
 Startup still refuses to serve when `companies`
 exists without `instrument_type` or `isin` because the version was

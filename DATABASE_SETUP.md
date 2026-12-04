@@ -13,8 +13,8 @@ This guide explains how to set up the PostgreSQL database for the Investment AI 
 ## Quick Setup
 
 Create an empty database, then build the schema with migrations.
-`setup_database.py` and application startup both run
-`alembic upgrade head`. They do not call `create_all`.
+`setup_database.py` runs `alembic upgrade head`. Application startup
+runs it only on an empty database. Neither calls `create_all`.
 
 ```bash
 # 1. Create an empty database
@@ -27,8 +27,27 @@ python setup_database.py
 python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Startup on an empty database runs the same upgrade. A database that
-already has an Alembic version is upgraded to head.
+Startup on an empty database runs the same upgrade. A database at
+the current head starts normally.
+
+### Upgrading an existing database
+
+Startup does not upgrade a database that already has an Alembic
+version. When a new version of the code adds a revision, the database
+is behind head, and startup stops before it serves with
+`DatabaseNotAtHeadError`. Nothing is changed. Upgrade it on purpose:
+
+1. Take a backup first. For PostgreSQL run
+   `python -m scripts.postgres_backup backup` (see
+   [docs/postgres-backup.md](docs/postgres-backup.md)). For a SQLite
+   file, copy the file while the application is stopped.
+2. Run `python setup_database.py`. It runs `alembic upgrade head`.
+   `alembic upgrade head` on its own does the same.
+3. Start the application again.
+
+Some revisions rebuild tables (`0006`, `0007`) or stop on duplicate
+tickers (`0003`). The backup is what lets you go back if a revision
+fails or changes data you did not expect.
 
 `--seed` still loads the sample companies after the schema exists.
 Use it only on a disposable database.
