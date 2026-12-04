@@ -3,11 +3,10 @@
 ## Seed guard for setup_database.py (Refs #171): 2026-12-04, in review
 
 - Branch `cursor/block-seed-on-production-db-b891`, rebased onto
-  master `9062f72`. Pull request #175. The pushed head `fe95ece`
-  holds the QA and Security fixes; the Code Reviewer reviewed it
-  (round 1). The round-1 fixes are new commits on top of `fe95ece`,
-  made on the local branch `fix-175`, for the coordinator to push
-  without a rebase. Refs #171. Refs #136. No Alembic revision. The
+  master `9062f72`. Pull request #175. The Code Reviewer reviewed
+  `fe95ece` (round 1). The round-1 fixes are pushed on top of it;
+  QA and Security passed that head (`cadd0c6`), and a small docs and
+  doc-test commit follows. Refs #171. Refs #136. No Alembic revision. The
   agent does not merge.
 - Completed: `python setup_database.py --seed` refuses a PostgreSQL
   URL (including `postgres://`, a driver suffix, and the code
@@ -28,13 +27,13 @@
   now pin an empty companies table and URL-free refusals for
   unreadable and non-SQLite URLs. `DATABASE_SETUP.md` says what the
   override still changes (missing tables).
-- QA round 2 fixes (on `fix-175`): a failure after the seed commit,
+- QA round 2 fixes: a failure after the seed commit,
   such as a broken stdout during a success print, now says the sample
   rows are stored instead of "No sample rows were written".
   `seed_sample_data` returns True after its commit and
   `setup_database.py` prints the success line. Same-session tests pin
   the rollback in `seed_sample_data`.
-- Code review round 1 fixes (on `fix-175`): the legacy sample rows
+- Code review round 1 fixes: the legacy sample rows
   are stored with `is_synthetic` true and source `demo` (F1). The
   v1.0 path in `DATABASE_SETUP.md` and `README.md` runs
   `alembic stamp head` right after the tables are created (F2).
@@ -51,10 +50,8 @@
   push. `setup_database.py` is outside the CI coverage set, same as
   before. No live market-data calls.
 - Active agents: none on this branch. Blockers: none.
-- Next action: the coordinator pushes `fix-175` (no rebase needed)
-  and updates the PR body (F5). Then QA and Security (error handling
-  changed) review the new head, then the Code Reviewer, then
-  Przemek's merge decision. Do not merge.
+- Next action: Code Reviewer round 2 on the pushed head, then
+  Przemek's merge decision ("Rebase and merge"). Do not merge.
 
 ## Local PostgreSQL backup and restore (Refs #170): 2026-12-04, in review
 

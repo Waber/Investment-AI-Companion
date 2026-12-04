@@ -1,5 +1,21 @@
 # Development Journal
 
+## 2026-12-04 - Seed-guard QA round 4 notes (Refs #171)
+
+- Scope: one commit on pushed head `cadd0c6` (pull request #175).
+  QA said ready with two Minors; Security approved with one docs nit.
+- Changes: the stamp doc test now also covers the Manual Setup block
+  (the one that starts the app with uvicorn); deleting that block's
+  `alembic stamp head` now fails the test. `DATABASE_SETUP.md` says
+  to stamp only the empty database this version just built.
+  `docs/work-state.md` no longer says the fixes are unpushed.
+- Verification: the stamp test passes, and fails with the Manual
+  Setup stamp removed. CI SQLite command: 2770 passed, 2 failed
+  (the known #122 float-boundary tests). black, isort, and flake8
+  are clean on the test file.
+- AI model: Claude Opus 5.5 (Claude Code).
+- Time: about 09:10 to 09:25 CET on 2026-12-04.
+
 ## 2026-12-04 - Seed-guard code review round 1 (Refs #171)
 
 - Scope: new commits on the local branch `fix-175` on top of the

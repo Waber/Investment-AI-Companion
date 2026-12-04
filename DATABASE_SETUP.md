@@ -27,7 +27,7 @@ python setup_database.py
 alembic stamp head
 ```
 
-`python setup_database.py` builds the tables with `create_all`, which records no Alembic revision. `alembic stamp head` records that this version built them, so a later `alembic upgrade head` applies only the newer revisions. Run it before you pull newer code: a stamp taken after a pull would skip the revisions that pull added.
+`python setup_database.py` builds the tables with `create_all`, which records no Alembic revision. `alembic stamp head` records that this version built them, so a later `alembic upgrade head` applies only the newer revisions. Stamp only the empty database that this version's `python setup_database.py` just built, and do it before you pull newer code: a stamp taken after a pull would skip the revisions that pull added.
 
 Then import real instruments through the application (the company forms, or the data-collection endpoints). Do not pass `--seed`.
 
