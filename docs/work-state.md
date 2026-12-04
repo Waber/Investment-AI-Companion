@@ -1,5 +1,58 @@
 # Current Work State
 
+## Seed guard for setup_database.py (Refs #171): 2026-12-04, in review
+
+- Branch `cursor/block-seed-on-production-db-b891`, rebased onto
+  master `9062f72`. Pull request #175. The Code Reviewer reviewed
+  `fe95ece` (round 1). The round-1 fixes are pushed on top of it;
+  QA and Security passed that head (`cadd0c6`), and a small docs and
+  doc-test commit follows. Refs #171. Refs #136. No Alembic revision. The
+  agent does not merge.
+- Completed: `python setup_database.py --seed` refuses a PostgreSQL
+  URL (including `postgres://`, a driver suffix, and the code
+  default when `DATABASE_URL` is unset), any other non-SQLite URL,
+  an unreadable URL, and a database that already has a company.
+  Exit status 1, a message on stderr, no URL in it. The engine is
+  imported only after the URL check allows the command. An empty
+  SQLite file, including one with empty tables from a tables-only
+  run, can still be seeded. `--allow-sample-seed` is the only
+  override; prefixes and `=value` forms exit 2. With the flag, the
+  seeder still skips a database that already has a company.
+- Review fixes: the sample seed is one transaction, so a failure
+  leaves no sample rows and the line `No sample rows were written`
+  stays true. `CompanySchemaError` and `ThesisSchemaError` are
+  printed after the fixed failure line, because their text is fixed
+  and names the Alembic command; every other error stays hidden.
+  `printable_setup_errors()` is the one list of such types. Tests
+  now pin an empty companies table and URL-free refusals for
+  unreadable and non-SQLite URLs. `DATABASE_SETUP.md` says what the
+  override still changes (missing tables).
+- QA round 2 fixes: a failure after the seed commit,
+  such as a broken stdout during a success print, now says the sample
+  rows are stored instead of "No sample rows were written".
+  `seed_sample_data` returns True after its commit and
+  `setup_database.py` prints the success line. Same-session tests pin
+  the rollback in `seed_sample_data`.
+- Code review round 1 fixes: the legacy sample rows
+  are stored with `is_synthetic` true and source `demo` (F1). The
+  v1.0 path in `DATABASE_SETUP.md` and `README.md` runs
+  `alembic stamp head` right after the tables are created (F2).
+  `docs/ide-startup.md` no longer runs `setup_database.py` in a
+  shell without `DATABASE_URL` (F4). A setup failure that is not a
+  schema error prints the exception class name and a pointer to
+  Troubleshooting, never `str(exc)`. `--allow-sample-seed` without
+  `--seed` exits 2. F5 (PR body) is for the coordinator.
+- Tests (2026-12-04, no `.env`, `DATABASE_URL` unset): the CI SQLite
+  command gives 2770 passed, 2 failed, 258 deselected, coverage
+  96.99%. The 2 failures are the known #122 tests in
+  `tests/test_price_bar_migration.py`. black, isort, and flake8 are
+  clean on the changed Python files. PostgreSQL was not run locally; it runs in CI after the
+  push. `setup_database.py` is outside the CI coverage set, same as
+  before. No live market-data calls.
+- Active agents: none on this branch. Blockers: none.
+- Next action: Code Reviewer round 2 on the pushed head, then
+  Przemek's merge decision ("Rebase and merge"). Do not merge.
+
 ## Yahoo import in /ui (#172): 2026-12-02, in review
 
 - Branch `cursor/yahoo-import-ui-172-eade`, from master `71ec7d5`.

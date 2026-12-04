@@ -151,6 +151,16 @@ share the time the deadline has left. The limits, with their defaults:
 of http(s) origins. A JSON list works too. The code default for
 `DATABASE_URL` is
 `postgresql://investment_ai@localhost:5432/investment_ai`.
+Do not run `python setup_database.py --seed` on the real database.
+That command loads sample companies (AAPL, MSFT, TSLA). Create the
+database, run `python setup_database.py` with no `--seed`, then
+`alembic stamp head` before you pull newer code, then import real
+instruments. `create_all` records no Alembic revision; without the
+stamp, a later `alembic upgrade head` fails at `0001` (see the
+`alembic stamp head` note below). `--seed` still fills an empty throwaway
+SQLite file. `--allow-sample-seed` overrides the refusal; do not
+pass it against the real database. The flag is not an environment
+variable. See [Database Setup](DATABASE_SETUP.md).
 
 Startup creates missing tables with `create_all`. It does not add
 columns to a table that is already there. `instrument_type` and

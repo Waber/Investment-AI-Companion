@@ -10,19 +10,32 @@ This guide explains how to set up the PostgreSQL database for the Investment AI 
    (`pip install --require-hashes -r requirements-dev.lock` for tests,
    or `requirements.lock` for the application only)
 
-## Quick Setup
+## First-time local database (v1.0)
 
-### Option 1: Automatic Setup (Recommended)
+PostgreSQL is the real local database. Do not run `python setup_database.py --seed` on the real database. That command loads three sample companies (Apple, Microsoft, and Tesla). Their ratios are stored as percents, which is not the unit the score uses.
+
+Safe path: create the database, create tables without sample rows, record the Alembic revision, then import real instruments.
 
 ```bash
-# Create tables and seed with sample data
-python setup_database.py --seed
+# 1. Create the database (the manual commands below do the same).
+createdb investment_ai
 
-# Or just create tables without sample data
+# 2. Create tables. This does not load sample companies.
 python setup_database.py
+
+# 3. Record the Alembic revision of this version.
+alembic stamp head
 ```
 
-### Option 2: Manual Setup
+`python setup_database.py` builds the tables with `create_all`, which records no Alembic revision. `alembic stamp head` records that this version built them, so a later `alembic upgrade head` applies only the newer revisions. Stamp only the empty database that this version's `python setup_database.py` just built, and do it before you pull newer code: a stamp taken after a pull would skip the revisions that pull added.
+
+Then import real instruments through the application (the company forms, or the data-collection endpoints). Do not pass `--seed`.
+
+`python setup_database.py --seed` is only for an empty throwaway SQLite file, for example with `DATABASE_URL` set to `sqlite:///throwaway.db` for that one command. The command exits with status 1, and writes no sample rows, when `DATABASE_URL` points at PostgreSQL. That includes the `postgres://` alias and a driver suffix such as `postgresql+psycopg2`. The same refusal applies when the database already has a company, when the URL is not SQLite, and when the URL cannot be read. The error goes to stderr and does not include the URL.
+
+`--allow-sample-seed` overrides that refusal. Do not pass it against the real database. It is a command-line flag, not an environment variable, so a value left in `.env` cannot turn it on. The seeder still skips a database that already has a company, so the sample rows are not added beside real ones. `--allow-sample-seed` without `--seed` is a usage error (exit status 2).
+
+### Manual Setup
 
 ```bash
 # 1. Create database
@@ -30,7 +43,12 @@ createdb investment_ai
 
 # 2. Run the application (tables will be created automatically)
 python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+
+# 3. After the first start, record the Alembic revision of this version.
+alembic stamp head
 ```
+
+Startup also uses `create_all`, so step 3 is needed for the same reason as in the safe path above.
 
 ## Database Configuration
 
@@ -83,12 +101,18 @@ postgresql://username:password@host:port/database_name
 
 ## Sample Data
 
-The seed script adds:
+Do not run `python setup_database.py --seed` on the real database. The legacy seed adds:
 
 - **3 Sample Companies**: Apple, Microsoft, Tesla
-- **2 Financial Records**: Apple's 2022-2023 annual metrics
+- **2 Financial Records**: Apple's 2022-2023 annual metrics, with ratios stored as percents
+
+The companies are stored with `is_synthetic` true and source `demo`, and the metrics with source `demo`, so the figures are not shown as the owner's own manual data.
+
+It runs only against an empty SQLite file unless `--allow-sample-seed` is passed. Without the flag, a database that already has a company is refused before any table is created. With the flag, missing tables are still created, but no sample rows are added beside an existing company. The seed is one transaction: if it fails, no sample rows are written.
 
 ## Troubleshooting
+
+When `python setup_database.py` fails, it prints `Database setup failed.` and a line such as `Error type: OperationalError. See Troubleshooting in DATABASE_SETUP.md.` The driver's own message is not printed, because it can contain the URL and the password. `OperationalError` usually means one of the issues below, or a wrong user or password in `DATABASE_URL`.
 
 ### Common Issues
 
@@ -138,19 +162,13 @@ GRANT ALL PRIVILEGES ON DATABASE investment_ai TO username;
 \q
 ```
 
-## Development vs Production
+## Local v1.0 and production
 
-### Development
-- Use `setup_database.py` for quick setup
-- Sample data included
-- Debug mode enabled
-- Local PostgreSQL instance
+The owner's local v1.0 database is PostgreSQL with real instruments. Create the database, run `python setup_database.py` with no `--seed`, then `alembic stamp head` before you pull newer code, then import real instruments. The stamp records the revision that `create_all` does not, so a later `alembic upgrade head` works. Do not run `python setup_database.py --seed` on the real database.
 
-### Production
-- Use Alembic migrations for schema changes
-- No sample data
-- Debug mode disabled
-- Managed PostgreSQL service (e.g., AWS RDS, Google Cloud SQL)
+A throwaway SQLite file is the only database `--seed` fills without `--allow-sample-seed`.
+
+A deployed database uses Alembic for schema changes, has no sample data, and keeps `DEBUG` false.
 
 ## Next Steps
 

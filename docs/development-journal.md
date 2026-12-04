@@ -1,5 +1,223 @@
 # Development Journal
 
+## 2026-12-04 - Seed-guard QA round 4 notes (Refs #171)
+
+- Scope: one commit on pushed head `cadd0c6` (pull request #175).
+  QA said ready with two Minors; Security approved with one docs nit.
+- Changes: the stamp doc test now also covers the Manual Setup block
+  (the one that starts the app with uvicorn); deleting that block's
+  `alembic stamp head` now fails the test. `DATABASE_SETUP.md` says
+  to stamp only the empty database this version just built.
+  `docs/work-state.md` no longer says the fixes are unpushed.
+- Verification: the stamp test passes, and fails with the Manual
+  Setup stamp removed. CI SQLite command: 2770 passed, 2 failed
+  (the known #122 float-boundary tests). black, isort, and flake8
+  are clean on the test file.
+- Follow-up after Code Reviewer round 2 (ready with fixes, F6
+  Minor): the `printable_setup_errors` docstring now says other
+  errors print the failure line and the class-name pointer, and
+  `DOCKER_INVESTIGATION.md` adds the `alembic stamp head` step.
+  Docs and a docstring only.
+- AI model: Claude Opus 5.5 (Claude Code).
+- Time: about 09:10 to 09:25 CET on 2026-12-04.
+
+## 2026-12-04 - Seed-guard code review round 1 (Refs #171)
+
+- Scope: new commits on the local branch `fix-175` on top of the
+  pushed head `fe95ece` (pull request #175, base master `9062f72`).
+  No rebase and no push in this step. Refs #171. Refs #136. No
+  Alembic revision and no new API contract.
+- F1 (Critical, pre-existing, folded in): the three legacy sample
+  companies got the column defaults `is_synthetic=False` and source
+  `manual`, so made-up figures looked like the owner's own data. They
+  now get `is_synthetic=True` and `RECORD_SOURCE_DEMO`; Apple's two
+  metrics rows get source `demo` (`FinancialMetricsDB` has no
+  `is_synthetic` column). A test checks the literal values.
+- F2 (Important): `python setup_database.py` and startup build tables
+  with `create_all`, which records no Alembic revision, so a later
+  `alembic upgrade head` failed at `0001`. Every description of the
+  v1.0 path (`DATABASE_SETUP.md` safe path, manual setup, local v1.0;
+  `README.md`) now runs `alembic stamp head` right after the tables
+  are created and before newer code is pulled, with the reason. A doc
+  test pins the order. Checked on a scratch SQLite file: setup, then
+  stamp, then upgrade gives `0011 (head)`. PR #177 is expected to
+  replace this flow with Alembic-built databases later.
+- F3: the work-state section now records base `9062f72`, head
+  `fe95ece`, and the review passes as the next action.
+- F4: `docs/ide-startup.md` step 2 ran `setup_database.py` in a shell
+  without `DATABASE_URL`, which reached `.env` or the code default.
+  The command is gone (startup creates the tables); the `--seed`
+  warning stays and the text no longer calls the disposable
+  database the real one.
+- Question 1, accepted: a failure that is not a schema error now
+  prints a second fixed line, `Error type: <ClassName>. See
+  Troubleshooting in DATABASE_SETUP.md.` Only `type(exc).__name__`
+  is used, because a class name comes from code while `str(exc)` can
+  hold the URL and password. Schema errors keep their own guidance
+  line instead. Troubleshooting explains the line and the wrong
+  password case.
+- Question 2, accepted: `--allow-sample-seed` without `--seed` is a
+  usage error through `parser.error` (exit 2, nothing opened).
+- F5 (PR body) and question 3 (closing #171 by hand) are for the
+  coordinator and Przemek.
+- Verification: no `.env`, `DATABASE_URL` unset. The CI SQLite
+  command: 2770 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 258 deselected, coverage
+  96.99%. black, isort, and flake8 clean on `setup_database.py`,
+  `app/core/init_db.py`, `tests/test_init_db.py`, and
+  `tests/test_setup_database_seed_guard.py`. PostgreSQL not run
+  locally; it runs in CI. No live market data.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: 08:56 to 09:04 CET on 2026-12-04.
+
+## 2026-12-04 - Seed-guard QA round 2 (Refs #171)
+
+- Scope: new commits on the local branch `fix-175` on top of
+  `a45597d` (pull request #175). No rebase and no push in this
+  step. Refs #171. No Alembic revision.
+- QA Minor 1: the success prints ran after the seed commit but
+  inside the broad `except Exception`. A stdout that failed there
+  (QA: `BrokenPipeError` with output piped to `head -n 7`) made the
+  command say "No sample rows were written" while AAPL, MSFT, and
+  TSLA were stored. Decision: `seed_sample_data` returns True after
+  its commit (False when it skips a database with a company) and no
+  longer prints the success line. `setup_database.py` prints it and
+  keeps a `seeded` flag; once it is set, any later error prints
+  "Database setup failed after the sample rows were written. AAPL,
+  MSFT, and TSLA are stored." Moving the prints out of the `try`
+  was rejected: a print error would then end in a raw traceback.
+- QA Minor 2: removing `db.rollback()` passed every test. Two
+  same-session tests in `tests/test_init_db.py` now fail without it:
+  a Python error after the companies flush (the session must hold no
+  flushed company) and a database error from a trigger (the session
+  must stay usable and empty). Checked by deleting the rollback.
+- QA probes: adopted into the existing files without duplicates. The
+  schema-error test checks the exact two stderr lines with and
+  without `--seed`; the failed-seed test checks the exact stderr
+  line; new tests pin a failure inside `open_database` and the
+  printable error list.
+- Verification: no `.env`, `DATABASE_URL` unset. The CI SQLite
+  command: 2725 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 258 deselected, coverage
+  97.22%. black, isort, and flake8 clean on the four changed Python
+  files. PostgreSQL not run locally; it runs in CI. No live market
+  data.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: 08:24 to 08:32 CET on 2026-12-04.
+
+## 2026-12-04 - Seed-guard QA and Security fixes (Refs #171)
+
+- Scope: new commits on top of the reviewed head `3be7d3a` of pull
+  request #175. No rebase and no push in this step. Refs #171. No
+  Alembic revision. Sample ratios stay percents (Refs #136).
+- QA Important 1: `seed_sample_data` committed the three companies
+  and then inserted the metrics. A failed metrics insert (for
+  example an older `financial_metrics` table that `create_all`
+  keeps) left AAPL, MSFT, and TSLA stored while the command said no
+  sample rows were written. Decision: make the seed atomic instead
+  of softening the message. The companies are flushed, which
+  assigns their IDs inside the same transaction, and one commit
+  follows; a failure rolls back. This keeps the message true and
+  changed only the seeder's transaction handling.
+- QA Important 2 and 3: tests now pin that an empty `companies`
+  table (after a tables-only run) is still seeded, and that the
+  refusal for an unreadable or non-SQLite URL prints no part of the
+  URL. Both kill the QA mutants M07 and M21. Other QA probes that pin
+  real behaviour were added too; the probe that asserted the old
+  partial seed was rewritten to assert that no rows remain.
+- Security Low: `CompanySchemaError` and `ThesisSchemaError` were
+  hidden behind the fixed failure line, so the owner lost the
+  Alembic instruction. They are printed after that line now.
+  `printable_setup_errors()` returns the tuple of such types, so a
+  later type is added in one place. It is called only after
+  `open_database()` succeeded: importing `app.core.init_db` builds
+  the engine, and if that import had failed, importing it again in
+  the error handler would raise a second time. Until then the tuple
+  is empty, so nothing is printed except the fixed line.
+- Docs: `DATABASE_SETUP.md` says that the override still creates
+  missing tables and that a failed seed writes no rows. The #175
+  section of `docs/work-state.md` keeps one test snapshot.
+- Verification: no `.env`, `DATABASE_URL` unset. The CI SQLite
+  command: 2718 passed, 2 failed, 258 deselected, coverage 97.22%.
+  The 2 failures are the known #122 tests in
+  `tests/test_price_bar_migration.py`. The seed-guard file is 61
+  passed; `tests/test_init_db.py` is 15 passed. black, isort, and
+  flake8 clean on `setup_database.py`, `app/core/init_db.py`, and
+  both test files. PostgreSQL not run locally (no server on this
+  Mac); it runs in CI. No live market data.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: 08:07 to 08:12 CET on 2026-12-04.
+
+## 2026-12-03 - Seed-guard review notes (Refs #171)
+
+- Scope: a new commit on `cursor/block-seed-on-production-db-b891`,
+  on top of `8314f598276cf7c7224b740b8f62b1c11a976b9d`. No rebase and
+  no force-push. Refs #171. Refs #136. The companies-table rule is
+  unchanged: a database that already has a company is still refused,
+  and the seeder still skips that database when the override is set.
+  No Alembic revision. Sample ratios stay percents.
+- I1: `ArgumentParser` now sets `allow_abbrev=False`. `--seed --a`,
+  `--seed --allow`, and `--seed --allow-s` are unknown arguments.
+  Each exits 2, writes nothing, and does not import the engine.
+  The full flag `--allow-sample-seed` still reaches the seeder.
+- L3: the generic setup failure prints `Database setup failed. No
+  sample rows were written.` on stderr. The driver text, the SQL,
+  the host, and the URL are not printed. The exit status is 1.
+- Verification: no `.env`. SQLite 3.45.1, the CI command, 2693
+  passed, 258 deselected, coverage 97.22%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  258 passed, 2693 deselected. No live market data. black, isort,
+  and flake8 clean on `setup_database.py` and
+  `tests/test_setup_database_seed_guard.py`. The seed-guard file
+  is 35 passed.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 11:11 to 11:20 CET on 2026-12-03.
+
+## 2026-12-03 - Keep setup_database.py --seed off a real database (Refs #171)
+
+- Scope: one branch from master `71ec7d5`. That tip had not moved.
+  Refs #171. No Alembic revision. Sample ratio values are unchanged
+  (they stay percents; Refs #136). Models, collectors, and the score
+  were not edited.
+- `python setup_database.py --seed` now stops before it imports the
+  database engine when `DATABASE_URL` is PostgreSQL. That includes
+  the `postgres://` alias, a driver suffix such as
+  `postgresql+psycopg2`, and the code default
+  `postgresql://investment_ai@localhost:5432/investment_ai` when the
+  variable is unset. Any other non-SQLite URL is refused too, and so
+  is a URL that cannot be parsed. A SQLite file that already has a
+  company is refused as well. The message goes to stderr, says why,
+  says that no sample rows were written, and does not repeat the
+  URL. The process exits with status 1.
+- The engine import stays behind that check on purpose. Importing
+  `app.core.database` builds the engine, and creating tables then
+  connects. A refused `--seed` does neither.
+- An empty SQLite file can still be seeded. `--allow-sample-seed`
+  is the only override, and it is a command-line flag. An
+  environment variable does not unlock the command, so a forgotten
+  `.env` line cannot. With the flag, the existing seeder still
+  skips a database that already has a company, so sample rows are
+  not added beside real ones. A failure while checking for
+  companies is also a refusal. The driver error is not printed,
+  because it can contain the URL.
+- Docs: `DATABASE_SETUP.md` now leads with the v1.0 path (create
+  the database, create tables with no `--seed`, import real
+  instruments). `README.md`, `docs/ide-startup.md`, and the demo
+  and Docker notes say the same. Copy-paste shell blocks no longer
+  run `--seed`.
+- Verification: no `.env`. SQLite 3.45.1, the CI command, 2688
+  passed, 258 deselected, coverage 97.22%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  258 passed, 2688 deselected. No live market data. black, isort,
+  and flake8 clean on `setup_database.py` and
+  `tests/test_setup_database_seed_guard.py`. The new file is 30
+  passed. One Starlette deprecation warning comes from
+  `fastapi.testclient` and is not from this change.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 10:25 to 10:40 CET on 2026-12-03.
+
 ## 2026-12-02 - Import and refresh an instrument from Yahoo in /ui (Refs #172)
 
 - Scope: one branch from master `71ec7d5`. Refs #172. Refs #54.

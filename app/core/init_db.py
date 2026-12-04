@@ -4,7 +4,11 @@ from sqlalchemy import inspect
 from sqlalchemy.orm import Session
 
 from app.core.database import Base, engine
-from app.models.database_models import CompanyDB, FinancialMetricsDB
+from app.models.database_models import (
+    RECORD_SOURCE_DEMO,
+    CompanyDB,
+    FinancialMetricsDB,
+)
 
 # create_all adds a missing table. It does not add columns to one
 # that is already there. These two arrived in revision 0001.
@@ -91,19 +95,36 @@ def init_db():
     print("Database tables created successfully!")  # logs instead of print?
 
 
-def seed_sample_data(db: Session):
+def seed_sample_data(db: Session) -> bool:
     """
     Add sample data to the database for testing purposes.
     This is optional and only used during development.
+
+    Returns True when the sample rows were committed and False when
+    the database already had a company. The caller prints the success
+    line. A print that fails after the commit must not look like a
+    failed seed, so nothing is printed here once the rows are stored.
     """
     # Check if we already have data
     if db.query(CompanyDB).first():
         print("Database already contains data, skipping seed.")
-        return
+        return False
 
     print("Seeding database with sample data...")
 
-    # Create sample companies
+    # One transaction for every sample row. A failure rolls back the
+    # companies too, so setup_database.py can truthfully say that no
+    # sample rows were written.
+    try:
+        _add_sample_rows(db)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return True
+
+
+def _add_sample_rows(db: Session) -> None:
     sample_companies = [
         CompanyDB(
             name="Apple Inc.",
@@ -119,6 +140,8 @@ def seed_sample_data(db: Session):
             country="USA",
             exchange="NASDAQ",
             currency="USD",
+            is_synthetic=True,
+            source=RECORD_SOURCE_DEMO,
         ),
         CompanyDB(
             name="Microsoft Corporation",
@@ -133,6 +156,8 @@ def seed_sample_data(db: Session):
             country="USA",
             exchange="NASDAQ",
             currency="USD",
+            is_synthetic=True,
+            source=RECORD_SOURCE_DEMO,
         ),
         CompanyDB(
             name="Tesla, Inc.",
@@ -148,6 +173,8 @@ def seed_sample_data(db: Session):
             country="USA",
             exchange="NASDAQ",
             currency="USD",
+            is_synthetic=True,
+            source=RECORD_SOURCE_DEMO,
         ),
     ]
 
@@ -155,8 +182,8 @@ def seed_sample_data(db: Session):
     for company in sample_companies:
         db.add(company)
 
-    # Commit to get the IDs
-    db.commit()
+    # flush, not commit: it assigns the IDs inside the same transaction.
+    db.flush()
 
     # Create sample financial metrics for Apple
     apple = db.query(CompanyDB).filter(CompanyDB.ticker == "AAPL").first()
@@ -175,6 +202,7 @@ def seed_sample_data(db: Session):
                 gross_margin=44.1,
                 net_margin=25.3,
                 pe_ratio=31.2,
+                source=RECORD_SOURCE_DEMO,
             ),
             FinancialMetricsDB(
                 company_id=apple.id,
@@ -189,15 +217,12 @@ def seed_sample_data(db: Session):
                 gross_margin=43.3,
                 net_margin=24.6,
                 pe_ratio=25.8,
+                source=RECORD_SOURCE_DEMO,
             ),
         ]
 
         for metrics in sample_metrics:
             db.add(metrics)
-
-    # Commit all changes
-    db.commit()
-    print("Sample data seeded successfully!")
 
 
 if __name__ == "__main__":

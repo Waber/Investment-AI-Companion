@@ -155,8 +155,8 @@ def test_init_db_is_safe_to_repeat(monkeypatch, memory_engine):
 
 
 # company-shaped pin, see #26
-def test_seed_sample_data_inserts_companies_and_apple_metrics(session, capsys):
-    database_initializer.seed_sample_data(session)
+def test_seed_sample_data_inserts_companies_and_apple_metrics(session):
+    assert database_initializer.seed_sample_data(session) is True
 
     tickers = sorted(row.ticker for row in session.query(CompanyDB))
     assert tickers == ["AAPL", "MSFT", "TSLA"]
@@ -166,7 +166,23 @@ def test_seed_sample_data_inserts_companies_and_apple_metrics(session, capsys):
     assert {row.company_id for row in metrics} == {apple.id}
     assert {row.period_type for row in metrics} == {"annual"}
     assert sorted(row.period_end.year for row in metrics) == [2022, 2023]
-    assert "Sample data seeded successfully!" in capsys.readouterr().out
+
+
+def test_sample_rows_are_stored_as_synthetic_demo_data(session):
+    """Made-up sample figures must not look like the owner's own data.
+
+    The /ui synthetic badge reads ``is_synthetic``, and a ``manual``
+    source reads as data the owner typed in.
+    """
+    database_initializer.seed_sample_data(session)
+
+    companies = session.query(CompanyDB).all()
+    assert len(companies) == 3
+    assert {row.is_synthetic for row in companies} == {True}
+    assert {row.source for row in companies} == {"demo"}
+    metrics = session.query(FinancialMetricsDB).all()
+    assert len(metrics) == 2
+    assert {row.source for row in metrics} == {"demo"}
 
 
 def test_known_tickers_match_the_write_pattern():
@@ -204,7 +220,7 @@ def test_seed_sample_data_skips_when_data_exists(session, capsys):
     session.add(CompanyDB(name="Existing", ticker="EXST"))
     session.commit()
 
-    database_initializer.seed_sample_data(session)
+    assert database_initializer.seed_sample_data(session) is False
 
     assert session.query(CompanyDB).count() == 1
     assert session.query(FinancialMetricsDB).count() == 0
@@ -218,3 +234,82 @@ def test_seed_sample_data_runs_once(session):
 
     assert session.query(CompanyDB).count() == 3
     assert session.query(FinancialMetricsDB).count() == 2
+
+
+def test_a_failed_metrics_insert_leaves_no_sample_companies(memory_engine):
+    """The seed writes all sample rows or none.
+
+    create_all keeps an older financial_metrics table without the
+    metric columns, so the metrics insert fails after the companies
+    were added. setup_database.py then says no sample rows were
+    written, which must stay true.
+    """
+    Base.metadata.create_all(bind=memory_engine, tables=[CompanyDB.__table__])
+    with memory_engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE TABLE financial_metrics ("
+                "id INTEGER PRIMARY KEY, "
+                "company_id INTEGER NOT NULL REFERENCES companies(id), "
+                "period_end DATETIME NOT NULL, "
+                "period_type VARCHAR(20) NOT NULL)"
+            )
+        )
+    db = sessionmaker(bind=memory_engine)()
+    try:
+        with pytest.raises(Exception):
+            database_initializer.seed_sample_data(db)
+    finally:
+        db.close()
+
+    with memory_engine.connect() as connection:
+        count = connection.execute(
+            text("SELECT COUNT(*) FROM companies")
+        ).scalar_one()
+    assert count == 0
+
+
+def test_a_python_error_after_the_flush_rolls_the_session_back(
+    session, monkeypatch
+):
+    """The companies are flushed before the metrics are built.
+
+    The same session must not keep those flushed rows after the
+    failure, so a caller that keeps using it does not commit them.
+    """
+
+    def broken_metrics(**_kwargs):
+        raise ValueError("metrics could not be built")
+
+    monkeypatch.setattr(
+        database_initializer, "FinancialMetricsDB", broken_metrics
+    )
+
+    with pytest.raises(ValueError):
+        database_initializer.seed_sample_data(session)
+
+    assert session.query(CompanyDB).count() == 0
+    monkeypatch.undo()
+    assert database_initializer.seed_sample_data(session) is True
+    assert session.query(CompanyDB).count() == 3
+
+
+def test_a_database_error_after_the_flush_leaves_the_session_usable(
+    session, memory_engine
+):
+    """A trigger aborts the first metrics insert.
+
+    Without the rollback the session refuses every later query.
+    """
+    with memory_engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE TRIGGER abort_metrics BEFORE INSERT ON "
+                "financial_metrics BEGIN SELECT RAISE(ABORT, 'stop'); END"
+            )
+        )
+
+    with pytest.raises(Exception):
+        database_initializer.seed_sample_data(session)
+
+    assert session.query(CompanyDB).count() == 0
