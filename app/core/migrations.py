@@ -76,6 +76,21 @@ MISMATCH_MESSAGE = (
 )
 
 
+OPEN_TRANSACTION_MESSAGE = (
+    "prepare_database was given a connection with an open transaction. "
+    "Nothing was changed. Commit or roll back that transaction first: "
+    "the migration runs in a transaction of its own."
+)
+
+
+class OpenTransactionError(RuntimeError):
+    """The connection passed in already had a transaction open.
+
+    Rolling it back would discard the caller's uncommitted work, so
+    nothing is read or migrated.
+    """
+
+
 class UnversionedDatabaseError(RuntimeError):
     """Tables exist and ``alembic_version`` does not.
 
@@ -95,10 +110,13 @@ def prepare_database(bind, *, adopt_existing=False):
     """Upgrade ``bind`` to head, or stamp head when adoption matches.
 
     ``bind`` is an Engine, or a Connection that has no open
-    transaction. A connection is used as it is, including its
-    ``search_path``, and it is not closed here.
+    transaction. A connection with an open transaction raises
+    ``OpenTransactionError``. A connection is used as it is,
+    including its ``search_path``, and it is not closed here.
     """
     if isinstance(bind, Connection):
+        if bind.in_transaction():
+            raise OpenTransactionError(OPEN_TRANSACTION_MESSAGE)
         _prepare_connection(bind, adopt_existing=adopt_existing)
         return
     if not isinstance(bind, Engine):
@@ -131,11 +149,12 @@ def _config(connection):
 
 
 def _end_read(connection):
-    """Close the transaction a catalog read opened.
+    """Close the transaction a catalog read in this module opened.
 
-    Revision 0007 refuses to rebuild ``companies`` when the caller
-    still has a transaction open. The read above is finished, so it
-    is rolled back before Alembic starts its own transaction.
+    ``prepare_database`` refuses a connection that arrives with a
+    transaction open, so the only transaction here is the read's.
+    Revision 0007 refuses to rebuild ``companies`` while a transaction
+    is open, so the read is rolled back before Alembic starts its own.
     """
     if connection.in_transaction():
         connection.rollback()
