@@ -56,6 +56,10 @@ _CHECK_MESSAGE = (
     "for existing companies. No sample rows were written."
 )
 _SETUP_FAILED_MESSAGE = "Database setup failed. No sample rows were written."
+_FAILED_AFTER_SEED_MESSAGE = (
+    "Database setup failed after the sample rows were written. "
+    "AAPL, MSFT, and TSLA are stored."
+)
 
 
 class SeedRefused(RuntimeError):
@@ -176,6 +180,10 @@ def main(argv: list[str] | None = None) -> None:
             _refuse(reason)
 
     printable: tuple[type[Exception], ...] = ()
+    # Set once the sample rows are committed. A later error, such as a
+    # BrokenPipeError from a success print piped into ``head``, then
+    # gets a failure line that says the rows are stored.
+    seeded = False
     try:
         engine, session_local, init_db, seed_sample_data = open_database()
         printable = printable_setup_errors()
@@ -192,9 +200,11 @@ def main(argv: list[str] | None = None) -> None:
             print("🌱 Seeding database with sample data...")
             db = session_local()
             try:
-                seed_sample_data(db)
+                seeded = seed_sample_data(db) is True
             finally:
                 db.close()
+            if seeded:
+                print("Sample data seeded successfully!")
         else:
             print(
                 "Tables are ready. Do not run "
@@ -212,7 +222,10 @@ def main(argv: list[str] | None = None) -> None:
     except Exception as exc:
         # The driver message can include the host and a SQL statement.
         # Keep it off the terminal. The process still exits non-zero.
-        print(_SETUP_FAILED_MESSAGE, file=sys.stderr)
+        print(
+            _FAILED_AFTER_SEED_MESSAGE if seeded else _SETUP_FAILED_MESSAGE,
+            file=sys.stderr,
+        )
         if isinstance(exc, printable):
             print(str(exc), file=sys.stderr)
         sys.exit(1)

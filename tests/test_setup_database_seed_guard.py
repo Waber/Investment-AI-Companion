@@ -680,10 +680,13 @@ def test_a_failed_seed_leaves_no_sample_rows(tmp_path):
 
     completed = _run(["--seed"], url, tmp_path)
 
+    combined = completed.stdout + completed.stderr
     assert completed.returncode == 1
-    assert "Database setup failed." in completed.stderr
-    assert "No sample rows were written" in completed.stderr
-    assert "Traceback" not in completed.stderr
+    assert completed.stderr.splitlines() == [
+        "Database setup failed. No sample rows were written."
+    ]
+    assert "INSERT" not in combined
+    assert "Traceback" not in combined
     assert _tickers(url) == []
 
 
@@ -779,22 +782,32 @@ def test_a_schema_error_prints_its_upgrade_guidance(
     """CompanySchemaError and ThesisSchemaError are fixed text.
 
     They name the Alembic command to run and hold no URL, so the
-    owner sees them. The path in the URL is still not printed.
+    owner sees them. stderr is the fixed line plus that text and
+    nothing else, with and without --seed. The path in the URL is
+    still not printed.
     """
     path = tmp_path / URL_TOKEN
     path.mkdir()
     database = path / "old.db"
     _create_sqlite_tables(database, old_table)
 
-    completed = _run([], _sqlite_url(database), tmp_path)
+    for args in ([], ["--seed"]):
+        completed = _run(args, _sqlite_url(database), tmp_path)
 
-    combined = completed.stdout + completed.stderr
-    assert completed.returncode == 1
-    assert "Database setup failed." in completed.stderr
-    assert guidance in completed.stderr
-    assert "alembic upgrade head" in completed.stderr
-    assert URL_TOKEN not in combined
-    assert "Traceback" not in combined
+        combined = completed.stdout + completed.stderr
+        lines = completed.stderr.splitlines()
+        assert completed.returncode == 1
+        assert len(lines) == 2
+        assert lines[0] == (
+            "Database setup failed. No sample rows were written."
+        )
+        assert lines[1].startswith(guidance)
+        assert "alembic upgrade head" in lines[1]
+        assert URL_TOKEN not in combined
+        assert "://" not in completed.stderr
+        assert "Traceback" not in combined
+        for keyword in ("SELECT", "PRAGMA", "INSERT", "CREATE"):
+            assert keyword not in completed.stderr
 
 
 def test_other_errors_stay_hidden_beside_the_schema_errors(
@@ -854,6 +867,42 @@ def test_a_listed_error_type_is_printed(monkeypatch, capsys):
     assert "Run the documented migration first." in captured.err
 
 
+def test_a_failure_inside_open_database_prints_only_the_fixed_line(
+    monkeypatch, capsys
+):
+    """The printable types are not known yet, so nothing else is shown.
+
+    Even a schema error type stays hidden when open_database raises it.
+    """
+    import setup_database
+    from app.core.init_db import CompanySchemaError
+
+    def open_database():
+        raise CompanySchemaError(URL_TOKEN)
+
+    monkeypatch.setattr(setup_database, "open_database", open_database)
+
+    with pytest.raises(SystemExit) as caught:
+        setup_database.main([])
+
+    captured = capsys.readouterr()
+    assert caught.value.code == 1
+    assert captured.err.splitlines() == [
+        "Database setup failed. No sample rows were written."
+    ]
+    assert URL_TOKEN not in captured.out + captured.err
+
+
+def test_the_printable_errors_are_the_two_schema_errors():
+    import setup_database
+    from app.core.init_db import CompanySchemaError, ThesisSchemaError
+
+    assert set(setup_database.printable_setup_errors()) == {
+        CompanySchemaError,
+        ThesisSchemaError,
+    }
+
+
 def test_a_refused_seed_does_not_load_the_printable_errors(monkeypatch):
     """The schema error types live beside the engine import.
 
@@ -877,3 +926,90 @@ def test_a_refused_seed_does_not_load_the_printable_errors(monkeypatch):
         setup_database.main(["--seed"])
 
     assert caught.value.code == 1
+
+
+class _StdoutThatBreaksOn:
+    """A stdout whose reader went away once ``line`` is written.
+
+    ``python setup_database.py --seed | head`` gives this
+    BrokenPipeError when head exits before the last success line.
+    """
+
+    def __init__(self, line):
+        self.line = line
+
+    def write(self, text):
+        if self.line in text:
+            raise BrokenPipeError(32, "Broken pipe")
+        return len(text)
+
+    def flush(self):
+        pass
+
+
+def _seed_with_broken_stdout(line, monkeypatch, url):
+    """Run ``main(["--seed"])`` on the real seeder and a SQLite file."""
+    import setup_database
+    from app.core import init_db as database_initializer
+    from app.core.database import Base
+
+    engine = create_engine(url)
+
+    def init_db():
+        Base.metadata.create_all(bind=engine)
+
+    monkeypatch.setattr(setup_database.settings, "DATABASE_URL", url)
+    monkeypatch.setattr(
+        setup_database,
+        "open_database",
+        lambda: (
+            engine,
+            sessionmaker(bind=engine),
+            init_db,
+            database_initializer.seed_sample_data,
+        ),
+    )
+    monkeypatch.setattr(sys, "stdout", _StdoutThatBreaksOn(line))
+    try:
+        with pytest.raises(SystemExit) as caught:
+            setup_database.main(["--seed"])
+    finally:
+        engine.dispose()
+    return caught.value.code
+
+
+@pytest.mark.parametrize(
+    "line", ["Sample data seeded successfully", "Database setup complete"]
+)
+def test_a_stdout_failure_after_the_commit_says_the_rows_are_stored(
+    line, monkeypatch, capsys, tmp_path
+):
+    """The failure line must not claim that no sample rows were written.
+
+    The seed commits before the success lines are printed. A broken
+    stdout after that point leaves AAPL, MSFT, and TSLA stored.
+    """
+    url = _sqlite_url(tmp_path / "seeded.db")
+
+    code = _seed_with_broken_stdout(line, monkeypatch, url)
+
+    assert code == 1
+    assert capsys.readouterr().err.splitlines() == [
+        "Database setup failed after the sample rows were written. "
+        "AAPL, MSFT, and TSLA are stored."
+    ]
+    assert _tickers(url) == ["AAPL", "MSFT", "TSLA"]
+
+
+def test_a_stdout_failure_before_the_seed_writes_no_rows(
+    monkeypatch, capsys, tmp_path
+):
+    url = _sqlite_url(tmp_path / "unseeded.db")
+
+    code = _seed_with_broken_stdout("Seeding database", monkeypatch, url)
+
+    assert code == 1
+    assert capsys.readouterr().err.splitlines() == [
+        "Database setup failed. No sample rows were written."
+    ]
+    assert _tickers(url) == []
