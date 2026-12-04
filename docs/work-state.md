@@ -57,10 +57,18 @@
   pin redaction case, database-name prefixes, and a five-byte header
   read. SQLite CI command on the new head: 2803 passed, 2 failed
   (#122), coverage 96.97%. PostgreSQL not run locally.
-- Active agents: none on this branch. Blockers: the branch
-  conflicts with master in the two docs files and needs a rebase.
-- Next action: the coordinator rebases onto `origin/master`, pushes
-  with `--force-with-lease`, and the new head goes back to QA and
+- 2026-12-04 rebased onto `origin/master` `9062f72` and pushed as
+  `0da270e`.
+- 2026-12-04 third review round (local `fix-176`, not pushed): a URL
+  with an `@` that `make_url` does not read as the end of the role
+  and password (a `/` in the role, a `:///` typo, an `@` in the
+  query) is refused; the port must be 1 to 65535; a fixed-seed fuzz
+  test and redaction tests for the typed and `%3F` spellings were
+  added. SQLite CI command: 2864 passed, 2 failed (#122), coverage
+  96.76%; backup tests 169 passed. PostgreSQL not run locally.
+- Active agents: none on this branch. Blockers: none.
+- Next action: the coordinator pushes the new commits with
+  `--force-with-lease`, and the new head goes back to QA and
   Security, then `/review-pr 176`. Do not merge.
 
 ## Yahoo import in /ui (#172): 2026-12-02, in review

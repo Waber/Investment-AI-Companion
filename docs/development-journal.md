@@ -1,5 +1,45 @@
 # Development Journal
 
+## 2026-12-04 - Third review round on the backup URL (Refs #170)
+
+- Scope: one code commit and this docs commit on top of `fix-176`
+  at `0da270e` (already rebased onto `origin/master` `9062f72` and
+  pushed). Refs #170. #170 stays open. No Alembic revision. Not
+  rebased and not pushed by this agent.
+- `make_url` reads the text before `@` as role and password only
+  when the role has no `/`. `postgresql://me/x:pa?ss@127.0.0.1/db`
+  or a `:///` typo left the username unset, so `pa` became part of
+  the database name (`--dbname`, the default file name, "Restored
+  into database ...") and `?sslmode=Leak9@host` put text into
+  `PGSSLMODE`. The command now refuses a URL with an `@` and no
+  parsed username, with fixed text that says to write `/` in the
+  role as `%2F`. An empty role (`://:pw@host`) parses as `""` and
+  still works. With one `@` read as the user part, everything
+  between `://` and `@` is role or password, so no other field can
+  carry that text.
+- The port must be from 1 to 65535 (fixed message).
+- New `tests/test_postgres_backup_url_shapes.py`: the QA shapes for
+  backup (with and without `--output`) and restore; a fuzz test
+  (seed 176, 3000 URLs, about 1580 accepted) that checks argv,
+  environment values other than `PGPASSWORD`, the default file name,
+  and refusal messages for any character typed only in the
+  password; redaction of the typed spelling `p%40ss?w` and the
+  encoded spelling `pa%3Fss`; and the port range. Each new test was
+  run against a hand-made mutant (the new `@` rule removed,
+  `secrets.append(typed)` removed, the `quote` entry removed) and
+  fails on it. 40 seeds x 3000 URLs in a scratch run: none leaked.
+- `docs/postgres-backup.md` states the `%2F`, `:///`, and port
+  rules.
+- Verification: no `.env`, `DATABASE_URL` unset. The CI SQLite
+  command: 2864 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 260 deselected, coverage
+  96.76%, `scripts/postgres_backup.py` 92%. The backup test files
+  alone: 169 passed. black, isort, and flake8 clean on the changed
+  Python files. PostgreSQL integration not run here (no Docker and
+  no PostgreSQL on this Mac); CI covers it.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: about 08:45 to 08:53 CET on 2026-12-04.
+
 ## 2026-12-04 - Second QA and security round on the backup URL (Refs #170)
 
 - Scope: one code commit and this docs commit on top of local
