@@ -39,6 +39,9 @@
   96.85%, `scripts/postgres_backup.py` 94%. black, isort, and flake8
   clean on the changed Python files. PostgreSQL integration not run
   here (no PostgreSQL on this Mac); CI covers it.
+- Follow-up (coordinator, QA round 5 Low): a test that the PG*
+  variables come back after a check that succeeds. It fails when
+  they are restored only on an exception.
 - AI model: Claude Opus 5.5 (Claude Code), developer subagent.
 - Time: about 09:05 to 09:16 CET on 2026-12-04.
 
