@@ -1,5 +1,40 @@
 # Development Journal
 
+## 2026-12-04 - Seed-guard QA round 2 (Refs #171)
+
+- Scope: new commits on the local branch `fix-175` on top of
+  `a45597d` (pull request #175). No rebase and no push in this
+  step. Refs #171. No Alembic revision.
+- QA Minor 1: the success prints ran after the seed commit but
+  inside the broad `except Exception`. A stdout that failed there
+  (QA: `BrokenPipeError` with output piped to `head -n 7`) made the
+  command say "No sample rows were written" while AAPL, MSFT, and
+  TSLA were stored. Decision: `seed_sample_data` returns True after
+  its commit (False when it skips a database with a company) and no
+  longer prints the success line. `setup_database.py` prints it and
+  keeps a `seeded` flag; once it is set, any later error prints
+  "Database setup failed after the sample rows were written. AAPL,
+  MSFT, and TSLA are stored." Moving the prints out of the `try`
+  was rejected: a print error would then end in a raw traceback.
+- QA Minor 2: removing `db.rollback()` passed every test. Two
+  same-session tests in `tests/test_init_db.py` now fail without it:
+  a Python error after the companies flush (the session must hold no
+  flushed company) and a database error from a trigger (the session
+  must stay usable and empty). Checked by deleting the rollback.
+- QA probes: adopted into the existing files without duplicates. The
+  schema-error test checks the exact two stderr lines with and
+  without `--seed`; the failed-seed test checks the exact stderr
+  line; new tests pin a failure inside `open_database` and the
+  printable error list.
+- Verification: no `.env`, `DATABASE_URL` unset. The CI SQLite
+  command: 2725 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 258 deselected, coverage
+  97.22%. black, isort, and flake8 clean on the four changed Python
+  files. PostgreSQL not run locally; it runs in CI. No live market
+  data.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: 08:24 to 08:32 CET on 2026-12-04.
+
 ## 2026-12-04 - Seed-guard QA and Security fixes (Refs #171)
 
 - Scope: new commits on top of the reviewed head `3be7d3a` of pull

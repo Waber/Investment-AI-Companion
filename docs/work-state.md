@@ -4,8 +4,9 @@
 
 - Branch `cursor/block-seed-on-production-db-b891`, from master
   `71ec7d5`. Pull request #175. QA and Security reviewed head
-  `3be7d3a`. The fixes for their findings are new commits on top of
-  that head, made on the local branch `fix-175`; they are not pushed
+  `3be7d3a`, and QA reviewed `a45597d` again. The fixes for their
+  findings are new commits on top, made on the local branch
+  `fix-175`; they are not pushed
   yet. Refs #171. Refs #136. No Alembic revision. The agent does not
   merge. The branch conflicts with master in the two docs files and
   needs a rebase onto `origin/master` before the next review.
@@ -28,37 +29,24 @@
   now pin an empty companies table and URL-free refusals for
   unreadable and non-SQLite URLs. `DATABASE_SETUP.md` says what the
   override still changes (missing tables).
+- QA round 2 fixes (on `fix-175`): a failure after the seed commit,
+  such as a broken stdout during a success print, now says the sample
+  rows are stored instead of "No sample rows were written".
+  `seed_sample_data` returns True after its commit and
+  `setup_database.py` prints the success line. Same-session tests pin
+  the rollback in `seed_sample_data`.
 - Tests (2026-12-04, no `.env`, `DATABASE_URL` unset): the CI SQLite
-  command gives 2718 passed, 2 failed, 258 deselected, coverage
+  command gives 2725 passed, 2 failed, 258 deselected, coverage
   97.22%. The 2 failures are the known #122 tests in
-  `tests/test_price_bar_migration.py`. The seed-guard file is 61
-  passed. black, isort, and flake8 are clean on the changed Python
-  files. PostgreSQL was not run locally; it runs in CI after the
+  `tests/test_price_bar_migration.py`. black, isort, and flake8 are
+  clean on the changed Python files. PostgreSQL was not run locally; it runs in CI after the
   push. `setup_database.py` is outside the CI coverage set, same as
   before. No live market-data calls.
+- Active agents: none on this branch. Blockers: none.
+- Next action: the coordinator rebases onto `origin/master` and
+  pushes; then QA (and Security, for the error-handling change)
+  review the new head, then the Code Reviewer. Do not merge.
 
-  Exit status 1. The message is on stderr, names the reason, and
-  does not include the URL. The engine is imported only after the
-  URL check allows the command, so a refused PostgreSQL URL is not
-  contacted. An empty SQLite file can still be seeded.
-  `--allow-sample-seed` is the only override and is not an
-  environment variable. With that flag, the seeder still skips a
-  database that already has a company. A failed company check
-  refuses and does not print the driver error. Sample ratios stay
-  percents (Refs #136). `DATABASE_SETUP.md`, `README.md`,
-  `docs/ide-startup.md`, `docs/demo-data.md`, and
-  `DOCKER_INVESTIGATION.md` describe the v1.0 path: create the
-  database, create tables with no `--seed`, then import real
-  instruments.
-- Tests: no `.env`. SQLite 3.45.1, the CI command: 2688 passed,
-  258 deselected, coverage 97.22%. PostgreSQL 16.15,
-  `REQUIRE_POSTGRES=1`, DSN
-  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
-  258 passed, 2688 deselected. black, isort, and flake8 passed on
-  `setup_database.py` and `tests/test_setup_database_seed_guard.py`.
-  No live market-data calls. Coverage is the CI set (`app`, `main`,
-  `scripts`); `setup_database.py` is outside that set, same as
-  before.
 ## Local PostgreSQL backup and restore (Refs #170): 2026-12-04, in review
 
 - Branch `cursor/postgres-backup-restore-c3ac`, PR #176 to master,
@@ -133,9 +121,8 @@
   `notice=imported`. A price failure after metrics is
   `notice=partial`. An unknown notice is not echoed.
 - Active agents: none on this branch. Blockers: none.
-- Next action: the coordinator rebases onto `origin/master` and
-  pushes; then QA (and Security, for the error-handling change)
-  review the new head. Do not merge.
+- Next action: GitHub Actions (SQLite and PostgreSQL) on this head,
+  then review. Do not merge.
 
 ## Score review notes after #165 (Refs #164): 2026-12-01, in review
 
