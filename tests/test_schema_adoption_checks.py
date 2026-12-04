@@ -13,10 +13,16 @@ import warnings
 import pytest
 from sqlalchemy import CheckConstraint, MetaData, inspect, text
 from sqlalchemy.exc import SAWarning
+from sqlalchemy.schema import CreateTable
 
 from app.core.database import Base, create_db_engine
 from app.core.init_db import init_db
-from app.core.migrations import SchemaMismatchError
+from app.core.migrations import (
+    COMMENT_MESSAGE,
+    SchemaMismatchError,
+    _has_sql_comment,
+)
+from tests.company_migration import script_head
 
 
 def _digest(path):
@@ -177,3 +183,125 @@ def test_adoption_of_a_matching_database_raises_no_reflection_warning(
         warnings.simplefilter("error", UserWarning)
         init_db(bind=engine, adopt_existing=True)
     engine.dispose()
+
+
+def test_adoption_accepts_a_check_that_differs_only_outside_literals(
+    tmp_path,
+):
+    """Keyword case and spacing outside the quotes are not a difference."""
+    copy = _copy_of_models()
+    companies = copy.tables["companies"]
+    companies.constraints.discard(
+        _check(companies, "ck_companies_instrument_type")
+    )
+    companies.append_constraint(
+        CheckConstraint(
+            "instrument_type  in ('STOCK','ETF','ETC')",
+            name="ck_companies_instrument_type",
+        )
+    )
+    path = tmp_path / "spaced_check.db"
+    _build(path, copy)
+    engine = create_db_engine(f"sqlite:///{path}")
+
+    init_db(bind=engine, adopt_existing=True)
+
+    with engine.connect() as connection:
+        version = connection.execute(
+            text("SELECT version_num FROM alembic_version")
+        ).scalar()
+        kept = connection.execute(
+            text("SELECT ticker FROM companies WHERE ticker = 'KEEP'")
+        ).scalar()
+    engine.dispose()
+    assert version == script_head()
+    assert kept == "KEEP"
+
+
+_REAL_CHECK = (
+    "CONSTRAINT ck_companies_instrument_type "
+    "CHECK (instrument_type IN ('STOCK', 'ETF', 'ETC'))"
+)
+
+
+def _build_with_companies_sql(path, edit):
+    """A ``create_all`` file whose ``companies`` SQL went through ``edit``.
+
+    ``companies`` is created from the edited text first. ``create_all``
+    then skips it and builds the other tables, and the model's
+    ``companies`` indexes are created by hand.
+    """
+    engine = create_db_engine(f"sqlite:///{path}")
+    companies = Base.metadata.tables["companies"]
+    sql = str(CreateTable(companies).compile(dialect=engine.dialect))
+    edited = edit(sql)
+    assert edited != sql
+    with engine.begin() as connection:
+        connection.execute(text(edited))
+        for index in companies.indexes:
+            index.create(connection)
+    Base.metadata.create_all(bind=engine)
+    engine.dispose()
+
+
+def test_adoption_refuses_a_check_that_exists_only_in_a_comment(tmp_path):
+    """SQLAlchemy reads a CHECK out of a ``--`` comment as a live one.
+
+    The table has no CHECK. Without the comment refusal, adoption
+    would see ``ck_companies_instrument_type`` and stamp head.
+    """
+    path = tmp_path / "commented_check.db"
+    _build_with_companies_sql(
+        path,
+        lambda sql: sql.replace(
+            ", \n\t" + _REAL_CHECK, "\n\t-- , " + _REAL_CHECK + "\n"
+        ),
+    )
+
+    message = _assert_refused_and_unchanged(path)
+
+    assert message == COMMENT_MESSAGE
+
+
+def test_adoption_refuses_a_block_comment_in_an_index(tmp_path):
+    path = tmp_path / "commented_index.db"
+    _build(path, Base.metadata)
+    engine = create_db_engine(f"sqlite:///{path}")
+    with engine.begin() as connection:
+        connection.execute(text("DROP INDEX uq_companies_ticker"))
+        connection.execute(
+            text(
+                "CREATE INDEX uq_companies_ticker ON companies "
+                "(ticker /* unique upper(ticker) */)"
+            )
+        )
+    engine.dispose()
+
+    message = _assert_refused_and_unchanged(path)
+
+    assert message == COMMENT_MESSAGE
+
+
+@pytest.mark.parametrize(
+    ("sql", "expected"),
+    [
+        ("CREATE TABLE t (a TEXT) -- note", True),
+        ("CREATE TABLE t (a TEXT /* note */)", True),
+        ("CREATE TABLE t (a TEXT DEFAULT '--')", False),
+        ("CREATE TABLE t (a TEXT DEFAULT '/* x */')", False),
+        ('CREATE TABLE "t--x" (a TEXT)', False),
+        ("CREATE TABLE t (a TEXT DEFAULT 'it''s') -- note", True),
+        ("CREATE TABLE t (a INTEGER CHECK (a - -1 > 0))", False),
+    ],
+    ids=[
+        "line_comment",
+        "block_comment",
+        "dashes_in_literal",
+        "block_in_literal",
+        "dashes_in_identifier",
+        "escaped_quote_then_comment",
+        "minus_minus_with_space",
+    ],
+)
+def test_comment_detection_skips_quoted_text(sql, expected):
+    assert _has_sql_comment(sql) is expected

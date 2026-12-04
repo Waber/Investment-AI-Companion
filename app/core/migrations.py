@@ -24,7 +24,7 @@ import re
 import warnings
 from pathlib import Path
 
-from sqlalchemy import CheckConstraint, inspect, text
+from sqlalchemy import CheckConstraint, bindparam, inspect, text
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import SAWarning
 
@@ -48,6 +48,19 @@ _AUTOGENERATE_SKIPPED = (
 
 # A single-quoted SQL literal. A doubled quote ('') is an escaped quote.
 _SQL_LITERAL = re.compile(r"('(?:[^']|'')*')")
+
+# Quoted text SQLite allows in a CREATE statement: a literal, or an
+# identifier in double quotes or backticks. A comment marker inside
+# one of them is not a comment.
+_SQL_QUOTED = re.compile(
+    "|".join(
+        (
+            r"'(?:[^']|'')*'",
+            r'"(?:[^"]|"")*"',
+            r"`(?:[^`]|``)*`",
+        )
+    )
+)
 
 _COMPARED = (
     "tables, columns, column types, nullability, server defaults, "
@@ -85,6 +98,17 @@ MISMATCH_MESSAGE = (
     "database is not adopted by this command. " + _NO_MANUAL_STAMP
 )
 
+
+COMMENT_MESSAGE = (
+    "This database has tables and no alembic_version, and the stored "
+    "SQL of a table or index this version compares contains a SQL "
+    "comment (-- or /*). Nothing was changed. SQLite keeps the "
+    "CREATE text as written, and a comment can read like a constraint "
+    "that the table does not have, so such a database is not adopted. "
+    "Rebuild those tables without the comments, or build a new "
+    "database with `alembic upgrade head` and copy the rows into it. "
+    + _NO_MANUAL_STAMP
+)
 
 NOT_AT_HEAD_MESSAGE = (
     "This database has an Alembic version that is not the head of this "
@@ -190,6 +214,8 @@ def _prepare_connection(connection, *, adopt_existing, upgrade_versioned):
     if "alembic_version" not in names:
         if not adopt_existing:
             raise UnversionedDatabaseError(UNVERSIONED_MESSAGE)
+        if _sqlite_schema_has_comment(connection):
+            raise SchemaMismatchError(COMMENT_MESSAGE)
         if not _schema_matches_models(connection):
             raise SchemaMismatchError(MISMATCH_MESSAGE)
         command.stamp(config, "head")
@@ -239,6 +265,40 @@ def _end_read(connection):
     """
     if connection.in_transaction():
         connection.rollback()
+
+
+def _sqlite_schema_has_comment(connection):
+    """True when a compared table or index has a comment in its SQL.
+
+    SQLite reflects CHECK constraints by reading the stored
+    ``CREATE TABLE`` text, and ``_upper_ticker_index_present`` reads
+    the stored ``CREATE INDEX`` text. Neither skips comments, so
+    ``-- CONSTRAINT ck_x CHECK (...)`` reflects as a live, named
+    CHECK. Refusing any comment is simpler and safer than parsing
+    one out. PostgreSQL rewrites the definitions it stores, so it is
+    not checked.
+    """
+    if connection.dialect.name != "sqlite":
+        return False
+    tables = [table.name for table in Base.metadata.sorted_tables]
+    try:
+        rows = connection.execute(
+            text(
+                "SELECT sql FROM sqlite_master "
+                "WHERE type IN ('table', 'index') "
+                "AND tbl_name IN :tables AND sql IS NOT NULL"
+            ).bindparams(bindparam("tables", expanding=True)),
+            {"tables": tables},
+        ).scalars()
+        return any(_has_sql_comment(sql) for sql in rows)
+    finally:
+        _end_read(connection)
+
+
+def _has_sql_comment(sql):
+    """True when ``--`` or ``/*`` appears outside quoted text."""
+    unquoted = _SQL_QUOTED.sub(" ", sql)
+    return "--" in unquoted or "/*" in unquoted
 
 
 def _schema_matches_models(connection):
