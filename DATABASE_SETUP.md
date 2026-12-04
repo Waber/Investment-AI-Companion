@@ -49,6 +49,13 @@ Some revisions rebuild tables (`0006`, `0007`) or stop on duplicate
 tickers (`0003`). The backup is what lets you go back if a revision
 fails or changes data you did not expect.
 
+A database can also be ahead of the code. That happens when a newer
+branch applied a revision and you switched back to older code. Startup
+and `python setup_database.py` both stop with
+`DatabaseAheadOfCodeError` and change nothing, because these scripts
+cannot upgrade or downgrade from a revision they do not have. Switch
+to the newer code, or restore a backup taken before that upgrade.
+
 `--seed` still loads the sample companies after the schema exists.
 Use it only on a disposable database.
 
