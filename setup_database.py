@@ -60,6 +60,23 @@ _FAILED_AFTER_SEED_MESSAGE = (
     "Database setup failed after the sample rows were written. "
     "AAPL, MSFT, and TSLA are stored."
 )
+_OVERRIDE_WITHOUT_SEED_MESSAGE = (
+    "--allow-sample-seed needs --seed. Without --seed no sample rows "
+    "are loaded, so there is nothing to override."
+)
+
+
+def failure_pointer(exc: BaseException) -> str:
+    """Fixed text that points the owner at the troubleshooting tips.
+
+    Only the class name is used, for example ``OperationalError``.
+    A class name comes from code, not from the database. ``str(exc)``
+    can hold the URL and password, so it is never part of this line.
+    """
+    return (
+        f"Error type: {type(exc).__name__}. "
+        "See Troubleshooting in DATABASE_SETUP.md."
+    )
 
 
 class SeedRefused(RuntimeError):
@@ -158,8 +175,8 @@ def _parser() -> argparse.ArgumentParser:
         help=(
             "Load sample companies even when DATABASE_URL is "
             "PostgreSQL or the database already has companies. "
-            "Throwaway databases only. An existing company is "
-            "still left unchanged."
+            "Throwaway databases only. Needs --seed. An existing "
+            "company is still left unchanged."
         ),
     )
     return parser
@@ -171,7 +188,12 @@ def _refuse(message: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args = parser.parse_args(argv)
+    if args.allow_sample_seed and not args.seed:
+        # parser.error prints the usage line and exits with status 2,
+        # the same as any other bad argument.
+        parser.error(_OVERRIDE_WITHOUT_SEED_MESSAGE)
     # URL check before open_database(), so a PostgreSQL --seed does
     # not import the engine and does not connect.
     if args.seed and not args.allow_sample_seed:
@@ -228,6 +250,8 @@ def main(argv: list[str] | None = None) -> None:
         )
         if isinstance(exc, printable):
             print(str(exc), file=sys.stderr)
+        else:
+            print(failure_pointer(exc), file=sys.stderr)
         sys.exit(1)
 
 
