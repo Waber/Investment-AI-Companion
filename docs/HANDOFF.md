@@ -88,7 +88,10 @@ weight sets, revision `0011`, Refs #35).
 new revision revises the current head. `0001` creates `companies` and
 `financial_metrics` when they are missing, then adds its columns, so
 `alembic upgrade head` on an empty database builds the current schema.
-`init_db()` uses that upgrade. An unversioned database is adopted with
+`init_db()` uses that upgrade. At startup it builds only an empty
+database; a versioned database behind head stops startup until
+`python setup_database.py` upgrades it after a backup. An unversioned
+database is adopted with
 `python setup_database.py --adopt-existing` only when it already matches
 the models. No new baseline revision was added.
 
