@@ -41,6 +41,21 @@
   `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
   260 passed, 2696 deselected. black, isort, and flake8 passed on
   the changed Python files. No live market-data calls.
+- 2026-12-04 review fixes (Claude Code, local branch `fix-176` on
+  `5be8e6e`, not pushed): the URL is parsed once with `make_url`,
+  so no message shows any part of the password; database names with
+  `=`, `#`, spaces, or a `postgresql:` prefix are refused;
+  `postgres://` restores; the header check reads five bytes; QA's
+  gap tests are adopted; docs say to restore only your own dumps
+  and to use `pg_restore` 16.10 or later. An empty query value is
+  now ignored instead of refused. SQLite CI command: 2765 passed, 2
+  failed (#122), coverage 96.94%. PostgreSQL not run locally.
+- Active agents: none on this branch. Blockers: the branch
+  conflicts with master in the two docs files and needs a rebase.
+- Next action: the coordinator rebases onto `origin/master`, pushes
+  with `--force-with-lease`, and the new head goes back to QA and
+  Security, then `/review-pr 176`. Do not merge.
+
 
 ## Yahoo import in /ui (#172): 2026-12-02, in review
 
