@@ -13,6 +13,12 @@ from app.core import init_db as database_initializer
 from app.core.database import Base
 from app.core.migrations import UnversionedDatabaseError
 from app.models.database_models import CompanyDB, FinancialMetricsDB
+from tests.company_migration import (
+    LEGACY_COMPANIES,
+    LEGACY_METRICS,
+    script_head,
+    stamp,
+)
 
 
 @pytest.fixture
@@ -115,9 +121,51 @@ def test_one_missing_company_column_is_named(memory_engine, present):
 
     message = str(error.value)
     assert missing in message
-    assert present not in message.split(". An Alembic-managed", 1)[0]
-    assert "--adopt-existing" in message
+    assert present not in message.split(". This database", 1)[0]
+    assert "stamped with revision 0001 or a later one" in message
+    assert "the revision its tables really have" in message
+    assert "`alembic stamp base`" in message
+    assert "--adopt-existing" not in message
     assert "run `alembic stamp head`" not in message
+
+
+def test_the_company_schema_advice_upgrades_a_falsely_stamped_file(
+    tmp_path, capsys
+):
+    """Old companies stamped at head stops, and the advice repairs it.
+
+    The tables never had a revision applied, so ``alembic stamp base``
+    is the revision they really have. ``setup_database.py`` then runs
+    ``alembic upgrade head`` from the start of the chain.
+    """
+    engine = create_engine(f"sqlite:///{tmp_path / 'stamped.db'}")
+    with engine.begin() as connection:
+        connection.execute(text(LEGACY_COMPANIES))
+        connection.execute(text(LEGACY_METRICS))
+        connection.execute(
+            text(
+                "INSERT INTO companies (id, name, ticker) VALUES (1, 'K', 'K')"
+            )
+        )
+    with engine.connect() as connection:
+        stamp(connection, "head")
+
+    with pytest.raises(database_initializer.CompanySchemaError):
+        database_initializer.init_db(bind=engine)
+    with engine.connect() as connection:
+        stamp(connection, "base")
+    database_initializer.init_db(bind=engine)
+
+    with engine.connect() as connection:
+        version = connection.execute(
+            text("SELECT version_num FROM alembic_version")
+        ).scalar()
+        row = connection.execute(
+            text("SELECT ticker, instrument_type, isin FROM companies")
+        ).one()
+    engine.dispose()
+    assert version == script_head()
+    assert row == ("K", "STOCK", None)
 
 
 def test_missing_theses_table_is_left_for_create_all(memory_engine):
