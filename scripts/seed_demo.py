@@ -120,6 +120,19 @@ OLDER_DEMO_FILE_MESSAGE = (
     "`python -m scripts.run_demo` without --keep, to build it again."
 )
 
+DRY_RUN_OLDER_REVISION_MESSAGE = (
+    "This SQLite file is at an older Alembic revision. A dry run does "
+    "not upgrade it. Nothing was changed. Run the seed again with "
+    "--apply: it upgrades the demo file, then seeds it."
+)
+
+NEWER_DEMO_FILE_MESSAGE = (
+    "This SQLite file records an Alembic revision that this version of "
+    "the code does not have, so a newer version of the code built it. "
+    "Nothing was changed. Switch to that version of the code, or run "
+    "`python -m scripts.run_demo` without --keep to build it again."
+)
+
 
 class HttpClient:
     """Standard-library JSON client with no proxies or redirect following."""
@@ -1158,11 +1171,21 @@ def seed_sqlite_database(database_url, *, apply, fixture=None):
     real database uses. ``create_all`` would leave the file without
     ``alembic_version``, and application startup refuses such a file.
     A file an older demo built that way is refused here as well.
+
+    ``apply`` upgrades a demo file at an older revision: the file holds
+    disposable demo data, unlike a real database, whose upgrade is a
+    separate step after a backup. A dry run leaves that file as it is
+    and stops. A file from newer code is refused either way.
     """
     from sqlalchemy.orm import sessionmaker
 
     from app.core.database import Base, create_db_engine
-    from app.core.migrations import UnversionedDatabaseError, prepare_database
+    from app.core.migrations import (
+        DatabaseAheadOfCodeError,
+        DatabaseNotAtHeadError,
+        UnversionedDatabaseError,
+        prepare_database,
+    )
     from app.models.database_models import (
         CompanyDB,
         FinancialMetricsDB,
@@ -1181,9 +1204,13 @@ def seed_sqlite_database(database_url, *, apply, fixture=None):
         if missing:
             raise RuntimeError(f"Demo seed is missing tables: {missing}")
         try:
-            prepare_database(engine)
+            prepare_database(engine, upgrade_versioned=apply)
         except UnversionedDatabaseError as error:
             raise SeedError(OLDER_DEMO_FILE_MESSAGE) from error
+        except DatabaseNotAtHeadError as error:
+            raise SeedError(DRY_RUN_OLDER_REVISION_MESSAGE) from error
+        except DatabaseAheadOfCodeError as error:
+            raise SeedError(NEWER_DEMO_FILE_MESSAGE) from error
         session = sessionmaker(
             autocommit=False, autoflush=False, bind=engine
         )()
