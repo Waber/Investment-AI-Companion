@@ -44,7 +44,7 @@ dump, or, before any tool ran, the dump directory or file could
 not be created or the restore target could not be opened for the
 emptiness check. Exit 2 means the command refused the request
 before any tool ran: bad usage, a missing or refused URL, the live
-database as the target, a non-empty target, a missing or
+database as the target, a non-empty target, a missing, unreadable, or
 non-custom-format dump file, a path inside this repository, or an
 existing dump file.
 

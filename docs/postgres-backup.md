@@ -86,8 +86,12 @@ The command ignores `PG*` environment variables everywhere, so
 that a restore target is empty runs inside the command, and it
 connects with those variables removed. A URL without a port means
 port 5432, for that check and for `pg_dump` and `pg_restore`. The
-app itself may still follow `PGPORT` or `PGHOST`, so with one of
-them set, name the host and port in `DATABASE_URL`.
+app itself still follows `PG*` variables: `PGHOST` and `PGPORT` when
+`DATABASE_URL` leaves the host or port out, and `PGHOSTADDR` and
+`PGSERVICE` even when it names them. Unset those in the shell that
+runs the app, or name the host and port in `DATABASE_URL` and leave
+`PGHOSTADDR` and `PGSERVICE` unset, so the app and this command use
+the same server.
 
 Prefer the environment or `.env` for any URL that contains a
 password. `--target-url` overrides `RESTORE_DATABASE_URL`, but a

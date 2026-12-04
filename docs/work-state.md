@@ -32,7 +32,7 @@
     and exit codes.
 - Not done: off-site copies and encryption (#56), server backups,
   the local v1.0 setup note (#173).
-- Tests on the new head: the CI SQLite command gives 2868 passed,
+- Tests on the new head: the CI SQLite command gives 2869 passed,
   2 failed (#122, unrelated), 260 deselected, coverage 96.85%.
   PostgreSQL integration is not run on this Mac; CI runs it.
 - Active agents: none. Blockers: none.
