@@ -1116,12 +1116,18 @@ def test_the_v1_path_stamps_alembic_after_creating_tables():
     stamped = 0
     for block in _bash_blocks(setup):
         lines = [line.strip() for line in block.splitlines()]
-        if "python setup_database.py" not in lines:
+        creators = [
+            index
+            for index, line in enumerate(lines)
+            if line == "python setup_database.py"
+            or line.startswith("python -m uvicorn main:app")
+        ]
+        if not creators:
             continue
-        index = lines.index("python setup_database.py")
-        assert "alembic stamp head" in lines[index + 1 :]
+        start = creators[0] + 1
+        assert "alembic stamp head" in lines[start:]
         stamped += 1
-    assert stamped >= 1
+    assert stamped >= 2
     for relative in ("README.md", "DATABASE_SETUP.md"):
         text = " ".join((ROOT / relative).read_text().split())
         assert (
