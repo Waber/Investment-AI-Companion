@@ -154,7 +154,10 @@ of http(s) origins. A JSON list works too. The code default for
 Do not run `python setup_database.py --seed` on the real database.
 That command loads sample companies (AAPL, MSFT, TSLA). Create the
 database, run `python setup_database.py` with no `--seed`, then
-import real instruments. `--seed` still fills an empty throwaway
+`alembic stamp head` before you pull newer code, then import real
+instruments. `create_all` records no Alembic revision; without the
+stamp, a later `alembic upgrade head` fails at `0001` (see the
+`alembic stamp head` note below). `--seed` still fills an empty throwaway
 SQLite file. `--allow-sample-seed` overrides the refusal; do not
 pass it against the real database. The flag is not an environment
 variable. See [Database Setup](DATABASE_SETUP.md).

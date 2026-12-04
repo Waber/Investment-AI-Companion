@@ -1103,3 +1103,28 @@ def test_override_without_seed_does_not_open_the_database(monkeypatch, capsys):
     captured = capsys.readouterr()
     assert caught.value.code == 2
     assert URL_TOKEN not in captured.out + captured.err
+
+
+def test_the_v1_path_stamps_alembic_after_creating_tables():
+    """create_all records no Alembic revision.
+
+    Without ``alembic stamp head`` right after the tables are created,
+    the next ``alembic upgrade head`` fails at 0001 on the real
+    database.
+    """
+    setup = (ROOT / "DATABASE_SETUP.md").read_text()
+    stamped = 0
+    for block in _bash_blocks(setup):
+        lines = [line.strip() for line in block.splitlines()]
+        if "python setup_database.py" not in lines:
+            continue
+        index = lines.index("python setup_database.py")
+        assert "alembic stamp head" in lines[index + 1 :]
+        stamped += 1
+    assert stamped >= 1
+    for relative in ("README.md", "DATABASE_SETUP.md"):
+        text = " ".join((ROOT / relative).read_text().split())
+        assert (
+            "run `python setup_database.py` with no `--seed`, "
+            "then `alembic stamp head`" in text
+        ), relative
