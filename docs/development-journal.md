@@ -1,5 +1,249 @@
 # Development Journal
 
+## 2026-12-04 - Code review round 1 on the backup command (Refs #170)
+
+- Scope: four commits and this docs commit on top of `fix-176` at
+  `a3bfd3c` (the pushed PR #176 head, base `9062f72`). Refs #170.
+  No Alembic revision. Not rebased and not pushed by this agent.
+- F2: the restore emptiness check runs psycopg2 inside this
+  process, so libpq read `PGPORT`, `PGHOSTADDR`, `PGHOST`,
+  `PGSERVICE`, and the rest from the shell, and a URL without a port
+  left the port to libpq. `pg_restore` gets `--port=5432` and a
+  cleaned environment, so the check could inspect another server.
+  Ruling: the command ignores `PG*` variables everywhere. The engine
+  URL now carries port 5432 when the URL has none, and
+  `database_relations` runs inside a context manager that removes
+  every `PG*` key from `os.environ` and puts it back afterwards. A
+  context manager was chosen over deleting the keys in `main()` so a
+  caller (or a test) gets its environment back. The new test fakes
+  `psycopg2.connect`, sets the parent `PG*` variables (including
+  `PGPORT=1` and `PGHOSTADDR=127.0.0.2`), and checks the host, port
+  5432, database, role, an empty `PG*` environment at connect time,
+  and that the variables are restored. It failed before the fix.
+- F1: exit 1 is also returned before any tool runs (dump directory
+  or file not creatable, restore target not openable). The codes
+  stay; the module docstring and `docs/postgres-backup.md` now list
+  every case behind exit 1 and exit 2. Two tests pin exit 1 for the
+  directory and file cases.
+- F3: the "Check the copy" commands use `psql -h -p -U -d` instead
+  of `"$RESTORE_DATABASE_URL"`, which is empty when the URL lives in
+  `.env` and puts the password in argv when exported.
+- F4: the PR's work-state section is one current snapshot.
+- QA Minor: the fuzz test compares each refusal with the fixed
+  messages, built from example URLs without the fuzzed password,
+  instead of checking for no `q` or `z`.
+- F5 (PR body) left to the coordinator, as instructed.
+- Verification: no `.env`, `DATABASE_URL` unset. The CI SQLite
+  command: 2868 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 260 deselected, coverage
+  96.85%, `scripts/postgres_backup.py` 94%. black, isort, and flake8
+  clean on the changed Python files. PostgreSQL integration not run
+  here (no PostgreSQL on this Mac); CI covers it.
+- Follow-up after Code Reviewer round 2 (ready with fixes): the
+  app-alignment paragraph names PGHOSTADDR and PGSERVICE too (F6),
+  and the module docstring lists an unreadable dump file under
+  exit 2 (F7). Docs and a docstring only.
+- Follow-up (coordinator, QA round 5 Low): a test that the PG*
+  variables come back after a check that succeeds. It fails when
+  they are restored only on an exception.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: about 09:05 to 09:16 CET on 2026-12-04.
+
+## 2026-12-04 - Third review round on the backup URL (Refs #170)
+
+- Scope: one code commit and this docs commit on top of `fix-176`
+  at `0da270e` (already rebased onto `origin/master` `9062f72` and
+  pushed). Refs #170. #170 stays open. No Alembic revision. Not
+  rebased and not pushed by this agent.
+- `make_url` reads the text before `@` as role and password only
+  when the role has no `/`. `postgresql://me/x:pa?ss@127.0.0.1/db`
+  or a `:///` typo left the username unset, so `pa` became part of
+  the database name (`--dbname`, the default file name, "Restored
+  into database ...") and `?sslmode=Leak9@host` put text into
+  `PGSSLMODE`. The command now refuses a URL with an `@` and no
+  parsed username, with fixed text that says to write `/` in the
+  role as `%2F`. An empty role (`://:pw@host`) parses as `""` and
+  still works. With one `@` read as the user part, everything
+  between `://` and `@` is role or password, so no other field can
+  carry that text.
+- The port must be from 1 to 65535 (fixed message).
+- New `tests/test_postgres_backup_url_shapes.py`: the QA shapes for
+  backup (with and without `--output`) and restore; a fuzz test
+  (seed 176, 3000 URLs, about 1580 accepted) that checks argv,
+  environment values other than `PGPASSWORD`, the default file name,
+  and refusal messages for any character typed only in the
+  password; redaction of the typed spelling `p%40ss?w` and the
+  encoded spelling `pa%3Fss`; and the port range. Each new test was
+  run against a hand-made mutant (the new `@` rule removed,
+  `secrets.append(typed)` removed, the `quote` entry removed) and
+  fails on it. 40 seeds x 3000 URLs in a scratch run: none leaked.
+- `docs/postgres-backup.md` states the `%2F`, `:///`, and port
+  rules.
+- Verification: no `.env`, `DATABASE_URL` unset. The CI SQLite
+  command: 2864 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 260 deselected, coverage
+  96.76%, `scripts/postgres_backup.py` 92%. The backup test files
+  alone: 169 passed. black, isort, and flake8 clean on the changed
+  Python files. PostgreSQL integration not run here (no Docker and
+  no PostgreSQL on this Mac); CI covers it.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: about 08:45 to 08:53 CET on 2026-12-04.
+
+## 2026-12-04 - Second QA and security round on the backup URL (Refs #170)
+
+- Scope: one code commit and this docs commit on top of local
+  branch `fix-176` at `1743489`, after QA and Security reviewed that
+  head. Refs #170. #170 stays open. No Alembic revision. Not rebased
+  and not pushed by this agent.
+- `make_url` ends the password at the first `@`. With a second
+  unencoded `@` followed by `/`, the rest of the password became the
+  database name (`postgresql://owner:abc@/Leak9@127.0.0.1/...`) or
+  the host (`...abc@Leak9/ghi@127.0.0.1/x`) and reached `--dbname`,
+  `--host`, the default dump file name, and messages. The command
+  now refuses a URL with more than one `@` in its raw text, or an
+  `@` in the host or the database name, with one fixed message. The
+  raw count was chosen over field checks alone because a `?` after
+  the split sends the fragment into a query key that `make_url`
+  drops, leaving a host that looks normal. An encoded `%40` in the
+  role or password still works; a raw `@` in the role is now
+  refused (the old test that accepted it now uses `%40`).
+- A control character (any non-printable character, such as NUL or
+  a tab) in the role, password, host, or a query value is refused,
+  so `subprocess` never raises "embedded null byte". A comma in the
+  host is refused, because libpq reads it as a host list that the
+  live-database check cannot compare.
+- New tests in `tests/test_postgres_backup_url_fields.py`: both QA
+  URLs and three more split shapes, for backup (with and without
+  `--output`) and restore, check that nothing printed, no argv, and
+  no environment value holds the fragment. They also pin
+  case-insensitive redaction, `postgres:`/`POSTGRES://` and
+  non-printable database names, and a header read that counts bytes
+  from a 1 MB dump. The old header test, which only blocked
+  `read_bytes`, is removed. Each of these tests was checked against
+  a hand-made mutant of the code and fails on it.
+- `docs/postgres-backup.md` states the `@`, control-character, and
+  host-list rules.
+- Verification: no `.env`, `DATABASE_URL` unset. The CI SQLite
+  command: 2803 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 260 deselected, coverage
+  96.97%, `scripts/postgres_backup.py` 92%. The backup test files
+  alone: 147 passed. The 2765 recorded in the previous entry was
+  wrong; QA counted 2769 on that head. black, isort, and flake8
+  clean on the changed Python files. PostgreSQL integration not run
+  here (no Docker and no PostgreSQL on this Mac); CI covers it.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: about 08:25 to 08:32 CET on 2026-12-04.
+
+## 2026-12-04 - QA and security fixes on the backup command (Refs #170)
+
+- Scope: three new commits on top of PR #176 head `5be8e6e`, after
+  the QA and Security reviews of that head. Refs #170. #170 stays
+  open. No Alembic revision. No change to `tests.yml`. Not rebased
+  and not pushed by this agent.
+- The URL is parsed once, with SQLAlchemy `make_url`. The query
+  allowlist, the client command, the client environment, the
+  emptiness-check engine, and the redaction all come from that
+  result. Before, `urlsplit` and a regex read the same URL
+  differently, so `postgresql://owner:Q?Leak9@...` printed part of
+  the password, and a `/`, space, or `:` in the password escaped
+  redaction. Refusal messages are now fixed text, and redaction
+  uses the parsed password, ignoring case.
+- A database name with `=`, `#`, a space, or a `postgresql:` prefix
+  is refused. `pg_dump`/`pg_restore` read such a `--dbname` as a
+  connection string that overrides `--host` and `--port`. Refusing
+  was chosen over `PGDATABASE` because it does not depend on how
+  libpq expands environment defaults.
+- An unencoded `@` in the password is refused (write `%40`).
+  `postgres://` works for restore. `::` and short IPv4 forms such as
+  `127.1` count as this machine. The restore header check reads five
+  bytes. An empty query value is ignored, as `make_url` and the app
+  ignore it, instead of refused.
+- QA's 35 gap tests are in `tests/test_postgres_backup_behaviour.py`.
+  The URL regressions are in `tests/test_postgres_backup_url_safety.py`.
+  The duplicate existing-file test is removed.
+- `docs/postgres-backup.md`: restore only your own dumps; use
+  `pg_dump`/`pg_restore` 16.10 or later (CVE-2025-8714,
+  CVE-2025-8715); the URL and database-name rules.
+- Verification: no `.env`, `DATABASE_URL` unset. The CI SQLite
+  command: 2765 passed (QA counted 2769 on this head; see the next
+  entry), 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 260 deselected, coverage
+  96.94%, `scripts/postgres_backup.py` 92%. The backup test files
+  alone: 113 passed. black, isort, and flake8 clean on the changed
+  Python files. PostgreSQL integration not run here (no Docker and
+  no PostgreSQL on this Mac); CI covers it.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: about 08:05 to 08:17 CET on 2026-12-04.
+
+## 2026-12-03 - Private dump file and client environment (Refs #170)
+
+- Scope: one new commit on `cursor/postgres-backup-restore-c3ac`,
+  after the security review of `123066b`. Refs #170. #170 stays
+  open. No Alembic revision. No force-push and no rebase.
+- The dump file is created with `os.open`
+  (`O_CREAT|O_EXCL|O_WRONLY`, mode 0600) before `pg_dump` writes it.
+  `O_EXCL` refuses an existing file. A `finally` block removes the
+  file unless the dump succeeded, including when the command is
+  interrupted.
+- The client environment is an allowlist: `PATH`, `HOME`, `LANG`,
+  `LC_*`, `TMPDIR`, and only the `PG*` variables the command sets
+  from the URL. `PGSERVICEFILE`, `PGOPTIONS`, a parent `PGSSLMODE`,
+  and `PGPASSFILE` are not passed on.
+- `127.0.0.0/8`, `::1`, `localhost`, a Unix socket, and `0.0.0.0`
+  count as this machine. The same database name and port on one of
+  those is the live database.
+- Verification: no `.env`. SQLite 3.45.1, the CI command, 2696
+  passed, 260 deselected, coverage 96.80%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  260 passed, 2696 deselected. No live market data. black, isort,
+  and flake8 clean on the changed Python files.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 11:00 to 11:10 CET on 2026-12-03.
+
+## 2026-12-03 - Local PostgreSQL backup and restore (Refs #170)
+
+- Scope: one branch from master `71ec7d5`. That tip had not moved.
+  Refs #170. #170 stays open. No Alembic revision. No change to
+  models, migrations, collectors, scoring, or the `/ui` pages.
+- `scripts/postgres_backup.py` writes a custom-format dump
+  (`pg_dump -Fc`) and restores it with `pg_restore` into another
+  database. The password is read from `DATABASE_URL` (the
+  environment, then `.env`) and passed as `PGPASSWORD`. It is not
+  placed on the command line and it is not printed.
+  `RESTORE_DATABASE_URL` may also live in `.env`. `--target-url`
+  overrides it.
+- The default dump path on macOS is
+  `~/Library/Application Support/Investment-AI-Companion/backups/`
+  with a UTC timestamp in the file name. The directory is mode
+  `0700` and the file is mode `0600`. An existing file is left in
+  place. A path inside the repository is refused. `*.dump` is in
+  `.gitignore`.
+- Restore refuses the database named by `DATABASE_URL`, including
+  another loopback host, a different role, or the same name and
+  port when one URL is local. A target that already has relations
+  is refused unless `--allow-non-empty` is set. That flag does not
+  drop objects. `pg_restore` runs in one transaction. A failed
+  `pg_dump` removes a partial file. Exit 2 is a refusal. Exit 1 is
+  a tool failure.
+- Docs: `docs/postgres-backup.md` (macOS commands, a sample path,
+  and a retention habit) and a short pointer in `README.md`.
+  The sample path uses `~` and `$HOME`. Issue #173 can link to
+  that page. This change does not add `docs/RUN_V1_LOCAL.md`.
+- The PostgreSQL job installs `postgresql-client-16` so the
+  integration test can run `pg_dump` and `pg_restore`. The test
+  creates two databases beside `TEST_POSTGRES_DSN`, dumps one
+  known row, restores it into the empty database, and checks the
+  row. A second restore is refused and the row stays.
+- Verification: no `.env`. SQLite 3.45.1, the CI command, 2691
+  passed, 260 deselected, coverage 96.86%. PostgreSQL 16.15,
+  `REQUIRE_POSTGRES=1`, DSN
+  `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
+  260 passed, 2691 deselected. No live market data. black, isort,
+  and flake8 clean on the changed Python files.
+- AI model: Grok 4.7 (Cursor cloud agent).
+- Time: about 10:25 to 10:50 CET on 2026-12-03.
+
 ## 2026-12-02 - Import and refresh an instrument from Yahoo in /ui (Refs #172)
 
 - Scope: one branch from master `71ec7d5`. Refs #172. Refs #54.

@@ -1,5 +1,44 @@
 # Current Work State
 
+## Local PostgreSQL backup and restore (Refs #170): 2026-12-04, in review
+
+- Branch `cursor/postgres-backup-restore-c3ac`, PR #176 to master,
+  based on master `9062f72`. Refs #170. #170 stays open (the #173
+  setup note will link the page). No Alembic revision and no stored
+  data change. The CI PostgreSQL job installs `postgresql-client-16`.
+  The agent does not merge.
+- Head: `a3bfd3c` plus the code-review round-1 fixes, pushed by the
+  coordinator. CI on `a3bfd3c` was green (run 47292852930: SQLite
+  passed, PostgreSQL 260 passed). Check CI again on the new head.
+- Completed:
+  - `scripts/postgres_backup.py` backs up with `pg_dump -Fc` and
+    restores with `pg_restore` into a different empty database.
+    The URL is parsed once with `make_url`. The password goes to
+    the tool as `PGPASSWORD`, never on the command line, and no
+    message shows it.
+  - The dump file is created with `O_EXCL` and mode `0600` and
+    removed unless the dump succeeds. The default directory is
+    outside the repository; a path inside it is refused.
+  - Restore refuses the live database, a non-empty target (unless
+    `--allow-non-empty`), and URLs it will not use.
+  - `PG*` environment variables are ignored everywhere: the client
+    gets an allowlisted environment, and the in-process emptiness
+    check connects with every `PG*` variable removed and port 5432
+    when the URL has none.
+  - Exit 2: refused before any tool ran. Exit 1: something failed,
+    either the tool, or before it the dump directory or file could
+    not be created or the restore target could not be opened.
+  - `docs/postgres-backup.md` documents commands, checks, retention,
+    and exit codes.
+- Not done: off-site copies and encryption (#56), server backups,
+  the local v1.0 setup note (#173).
+- Tests on the new head: the CI SQLite command gives 2869 passed,
+  2 failed (#122, unrelated), 260 deselected, coverage 96.85%.
+  PostgreSQL integration is not run on this Mac; CI runs it.
+- Active agents: none. Blockers: none.
+- Next action: Code Review round 2 on the new head (`/review-pr
+  176`), then Przemek's merge decision. Do not merge.
+
 ## Yahoo import in /ui (#172): 2026-12-02, in review
 
 - Branch `cursor/yahoo-import-ui-172-eade`, from master `71ec7d5`.
