@@ -1,5 +1,45 @@
 # Development Journal
 
+## 2026-12-04 - QA and security fixes on the backup command (Refs #170)
+
+- Scope: three new commits on top of PR #176 head `5be8e6e`, after
+  the QA and Security reviews of that head. Refs #170. #170 stays
+  open. No Alembic revision. No change to `tests.yml`. Not rebased
+  and not pushed by this agent.
+- The URL is parsed once, with SQLAlchemy `make_url`. The query
+  allowlist, the client command, the client environment, the
+  emptiness-check engine, and the redaction all come from that
+  result. Before, `urlsplit` and a regex read the same URL
+  differently, so `postgresql://owner:Q?Leak9@...` printed part of
+  the password, and a `/`, space, or `:` in the password escaped
+  redaction. Refusal messages are now fixed text, and redaction
+  uses the parsed password, ignoring case.
+- A database name with `=`, `#`, a space, or a `postgresql:` prefix
+  is refused. `pg_dump`/`pg_restore` read such a `--dbname` as a
+  connection string that overrides `--host` and `--port`. Refusing
+  was chosen over `PGDATABASE` because it does not depend on how
+  libpq expands environment defaults.
+- An unencoded `@` in the password is refused (write `%40`).
+  `postgres://` works for restore. `::` and short IPv4 forms such as
+  `127.1` count as this machine. The restore header check reads five
+  bytes. An empty query value is ignored, as `make_url` and the app
+  ignore it, instead of refused.
+- QA's 35 gap tests are in `tests/test_postgres_backup_behaviour.py`.
+  The URL regressions are in `tests/test_postgres_backup_url_safety.py`.
+  The duplicate existing-file test is removed.
+- `docs/postgres-backup.md`: restore only your own dumps; use
+  `pg_dump`/`pg_restore` 16.10 or later (CVE-2025-8714,
+  CVE-2025-8715); the URL and database-name rules.
+- Verification: no `.env`, `DATABASE_URL` unset. The CI SQLite
+  command: 2765 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 260 deselected, coverage
+  96.94%, `scripts/postgres_backup.py` 92%. The backup test files
+  alone: 113 passed. black, isort, and flake8 clean on the changed
+  Python files. PostgreSQL integration not run here (no Docker and
+  no PostgreSQL on this Mac); CI covers it.
+- AI model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: about 08:05 to 08:17 CET on 2026-12-04.
+
 ## 2026-12-03 - Private dump file and client environment (Refs #170)
 
 - Scope: one new commit on `cursor/postgres-backup-restore-c3ac`,
