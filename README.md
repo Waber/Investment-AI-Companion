@@ -178,9 +178,16 @@ Startup runs `alembic upgrade head` through `init_db()`. An empty
 database gets the current schema from that chain. A database that
 already has an Alembic version is upgraded to head. A database that
 has tables and no `alembic_version` stops startup and changes nothing.
-`python setup_database.py --adopt-existing` checks columns, types,
-nullability, keys, and constraints. When they match, it records
-`alembic stamp head` and keeps the rows. A mismatch is refused.
+`python setup_database.py --adopt-existing` compares tables, columns,
+column types, nullability, server defaults, indexes (including the
+`upper(ticker)` index), unique constraints, foreign keys, and CHECK
+constraints with the models. CHECK constraints are compared by name;
+on SQLite the SQL text is compared too, while PostgreSQL stores a
+rewritten form, so there only the names are compared. Primary keys
+are not compared. When everything matches, it records
+`alembic stamp head` and keeps the rows. A mismatch is refused and
+nothing is changed. Do not run `alembic stamp head` by hand on tables
+that do not match: every later upgrade would skip what it records.
 `instrument_type` and `isin` on `companies` are revision `0001`, with
 the `ck_companies_instrument_type` CHECK and the `uq_companies_isin`
 unique index. `closed_at` on `theses` is revision `0008`. If one of

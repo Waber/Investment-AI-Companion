@@ -84,6 +84,8 @@ def test_init_db_rejects_an_unversioned_companies_table(
     assert "ck_companies_instrument_type" in message
     assert "uq_companies_isin" in message
     assert "Do not run `alembic upgrade head`" in message
+    assert "Do not run `alembic stamp head` by hand" in message
+    assert "CHECK constraints" in message
     with memory_engine.connect() as connection:
         columns = {
             column["name"]
@@ -114,6 +116,8 @@ def test_one_missing_company_column_is_named(memory_engine, present):
     message = str(error.value)
     assert missing in message
     assert present not in message.split(". An Alembic-managed", 1)[0]
+    assert "--adopt-existing" in message
+    assert "run `alembic stamp head`" not in message
 
 
 def test_missing_theses_table_is_left_for_create_all(memory_engine):
