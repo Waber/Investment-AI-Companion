@@ -22,6 +22,21 @@ SECRET = "test-secret-key-for-pytest-0123456789"
 # Distinct from any host or database name the refusal text may use.
 URL_TOKEN = "seed-guard-token"
 POSTGRES_URL = "postgresql://user:" + URL_TOKEN + "@127.0.0.1:1/" + URL_TOKEN
+FAILED_LINE = "Database setup failed. No sample rows were written."
+STORED_LINE = (
+    "Database setup failed after the sample rows were written. "
+    "AAPL, MSFT, and TSLA are stored."
+)
+
+
+def _pointer(error_type):
+    return (
+        "Error type: "
+        + error_type
+        + ". See Troubleshooting in DATABASE_SETUP.md."
+    )
+
+
 REAL_SENTENCE = (
     "Do not run `python setup_database.py --seed` on the real database."
 )
@@ -383,7 +398,7 @@ def test_setup_failure_prints_no_driver_text(monkeypatch, capsys):
     captured = capsys.readouterr()
     combined = captured.out + captured.err
     assert caught.value.code == 1
-    assert "Database setup failed." in captured.err
+    assert captured.err.splitlines() == [FAILED_LINE, _pointer("RuntimeError")]
     assert "seed-secret-password" not in combined
     assert "db.internal.example" not in combined
     assert "seed_guard_hidden" not in combined
@@ -683,7 +698,8 @@ def test_a_failed_seed_leaves_no_sample_rows(tmp_path):
     combined = completed.stdout + completed.stderr
     assert completed.returncode == 1
     assert completed.stderr.splitlines() == [
-        "Database setup failed. No sample rows were written."
+        FAILED_LINE,
+        _pointer("OperationalError"),
     ]
     assert "INSERT" not in combined
     assert "Traceback" not in combined
@@ -702,7 +718,10 @@ def test_override_connection_failure_hides_the_url_end_to_end(tmp_path):
 
     combined = completed.stdout + completed.stderr
     assert completed.returncode == 1
-    assert "Database setup failed." in completed.stderr
+    assert completed.stderr.splitlines() == [
+        FAILED_LINE,
+        _pointer("OperationalError"),
+    ]
     assert URL_TOKEN not in combined
     assert "127.0.0.1" not in combined
     assert "port 1" not in combined
@@ -867,12 +886,13 @@ def test_a_listed_error_type_is_printed(monkeypatch, capsys):
     assert "Run the documented migration first." in captured.err
 
 
-def test_a_failure_inside_open_database_prints_only_the_fixed_line(
+def test_a_failure_inside_open_database_prints_only_fixed_text(
     monkeypatch, capsys
 ):
-    """The printable types are not known yet, so nothing else is shown.
+    """The printable types are not known yet, so only fixed text shows.
 
-    Even a schema error type stays hidden when open_database raises it.
+    Even a schema error's message stays hidden when open_database
+    raises it. Its class name and the pointer are fixed text.
     """
     import setup_database
     from app.core.init_db import CompanySchemaError
@@ -888,7 +908,8 @@ def test_a_failure_inside_open_database_prints_only_the_fixed_line(
     captured = capsys.readouterr()
     assert caught.value.code == 1
     assert captured.err.splitlines() == [
-        "Database setup failed. No sample rows were written."
+        FAILED_LINE,
+        _pointer("CompanySchemaError"),
     ]
     assert URL_TOKEN not in captured.out + captured.err
 
@@ -995,8 +1016,8 @@ def test_a_stdout_failure_after_the_commit_says_the_rows_are_stored(
 
     assert code == 1
     assert capsys.readouterr().err.splitlines() == [
-        "Database setup failed after the sample rows were written. "
-        "AAPL, MSFT, and TSLA are stored."
+        STORED_LINE,
+        _pointer("BrokenPipeError"),
     ]
     assert _tickers(url) == ["AAPL", "MSFT", "TSLA"]
 
@@ -1010,6 +1031,75 @@ def test_a_stdout_failure_before_the_seed_writes_no_rows(
 
     assert code == 1
     assert capsys.readouterr().err.splitlines() == [
-        "Database setup failed. No sample rows were written."
+        FAILED_LINE,
+        _pointer("BrokenPipeError"),
     ]
     assert _tickers(url) == []
+
+
+def test_a_driver_error_prints_its_type_and_no_url(monkeypatch, capsys):
+    """A wrong password or a refused connection gets a pointer.
+
+    Only the class name is printed. The driver message, which holds
+    the URL, stays hidden.
+    """
+    from sqlalchemy.exc import OperationalError
+
+    import setup_database
+
+    def init_db():
+        raise OperationalError(
+            "SELECT 1", {}, Exception("password failed for " + POSTGRES_URL)
+        )
+
+    monkeypatch.setattr(
+        setup_database,
+        "open_database",
+        lambda: (object(), (lambda: None), init_db, lambda _db: None),
+    )
+
+    with pytest.raises(SystemExit) as caught:
+        setup_database.main([])
+
+    captured = capsys.readouterr()
+    assert caught.value.code == 1
+    assert captured.err.splitlines() == [
+        FAILED_LINE,
+        _pointer("OperationalError"),
+    ]
+    assert URL_TOKEN not in captured.out + captured.err
+    assert "SELECT" not in captured.err
+
+
+def test_the_pointer_names_a_section_that_exists():
+    setup = (ROOT / "DATABASE_SETUP.md").read_text()
+    assert "\n## Troubleshooting\n" in setup
+
+
+def test_override_without_seed_is_a_usage_error(tmp_path):
+    database = tmp_path / "plain.db"
+
+    completed = _run(["--allow-sample-seed"], _sqlite_url(database), tmp_path)
+
+    assert completed.returncode == 2
+    assert "--allow-sample-seed needs --seed" in completed.stderr
+    assert "Creating database tables" not in completed.stdout
+    assert not database.exists()
+
+
+def test_override_without_seed_does_not_open_the_database(monkeypatch, capsys):
+    import setup_database
+
+    monkeypatch.setattr(setup_database.settings, "DATABASE_URL", POSTGRES_URL)
+
+    def opened():
+        raise AssertionError("database was opened")
+
+    monkeypatch.setattr(setup_database, "open_database", opened)
+
+    with pytest.raises(SystemExit) as caught:
+        setup_database.main(["--allow-sample-seed"])
+
+    captured = capsys.readouterr()
+    assert caught.value.code == 2
+    assert URL_TOKEN not in captured.out + captured.err
