@@ -13,6 +13,9 @@ in an error, the script replaces it before printing the error.
 The client process is given ``PATH``, ``HOME``, ``LANG``, ``LC_*``,
 and ``TMPDIR`` from the parent, plus only the ``PG*`` variables
 this command sets. Other ``PG*`` variables are not inherited.
+The command ignores ``PG*`` variables everywhere: the restore
+emptiness check also connects with none of them set, and a URL
+without a port means 5432 for the check and for the tool alike.
 
 The default dump directory is outside the repository:
 
@@ -50,6 +53,7 @@ import re
 import socket
 import subprocess
 import sys
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -273,9 +277,11 @@ def parse_postgres_url(url):
         # SQLAlchemy 2 has no "postgres" dialect. pg_dump accepts
         # both spellings, so the engine gets the one SQLAlchemy knows.
         parsed = parsed.set(drivername="postgresql")
+    if parsed.port is None:
+        parsed = parsed.set(port=5432)
     return PgTarget(
         host,
-        5432 if parsed.port is None else parsed.port,
+        parsed.port,
         parsed.username or "",
         parsed.password or "",
         database,
@@ -467,18 +473,42 @@ def user_relation_names(connection):
     return [f"{schema}.{name}" for schema, name in rows]
 
 
+@contextmanager
+def _without_libpq_environment():
+    """Remove every ``PG*`` variable from ``os.environ`` for a while.
+
+    psycopg2 runs libpq inside this process, and libpq reads
+    ``PGHOST``, ``PGHOSTADDR``, ``PGPORT``, ``PGSERVICE``, and the
+    rest from the process environment when it connects. The client
+    tool never sees them (:func:`child_environment`), so the check
+    must not either. The variables are put back afterwards.
+    """
+    saved = {
+        key: value for key, value in os.environ.items() if key[:2] == "PG"
+    }
+    for key in saved:
+        del os.environ[key]
+    try:
+        yield
+    finally:
+        os.environ.update(saved)
+
+
 def database_relations(url):
     """Open ``url`` and return :func:`user_relation_names`.
 
-    The engine gets the URL :func:`parse_postgres_url` read, so this
-    check opens the same database ``pg_restore`` will.
+    The engine gets the URL :func:`parse_postgres_url` read, with the
+    port set, and connects with no ``PG*`` variable in the
+    environment. ``pg_restore`` gets the same host, port, role, and
+    database, so this check opens the database ``pg_restore`` will.
     """
-    engine = create_engine(parse_postgres_url(url).engine_url)
-    try:
-        with engine.connect() as connection:
-            return user_relation_names(connection)
-    finally:
-        engine.dispose()
+    with _without_libpq_environment():
+        engine = create_engine(parse_postgres_url(url).engine_url)
+        try:
+            with engine.connect() as connection:
+                return user_relation_names(connection)
+        finally:
+            engine.dispose()
 
 
 def _parser():
