@@ -46,6 +46,12 @@
   database behind head: it stops with `DatabaseNotAtHeadError`, which
   says to back up (`python -m scripts.postgres_backup backup`, PR
   #176) and then run `python setup_database.py`.
+- Round-2 fixes (local `fix-177`, three commits after `10e261c`, not
+  pushed): CHECK SQL keeps quoted literals as written; a dry-run demo
+  seed no longer upgrades an older file (`--apply` and `--keep` still
+  do); a database at a revision this code does not have stops startup
+  and setup with `DatabaseAheadOfCodeError`. SQLite CI command: 2694
+  passed, 2 known #122 failures, coverage 97.12%.
 - Tests on the fixes: SQLite CI command 2685 passed, 267 deselected,
   coverage 97.11%; failures were the two known #122 tests plus one
   caused by a leftover `demo/` from the manual demo run (passes after
@@ -59,8 +65,6 @@
 - Next action: the coordinator rebases `fix-177` onto master, pushes,
   and waits for both CI jobs; then QA and Security on the new head,
   then code review. Do not merge.
-
-  `setup_database.py`) were not edited. Blockers: none.
 
 ## Yahoo import in /ui (#172): 2026-12-02, in review
 

@@ -1,5 +1,40 @@
 # Development Journal
 
+## 2026-12-04 - Round-2 QA and security fixes on the empty-database migrations (Refs #8, Refs #10)
+
+- Scope: three commits on local `fix-177` after `10e261c`, for the
+  round-2 QA and Security findings on PR #177. No rebase, no push, no
+  new Alembic revision. `setup_database.py` is not edited. The
+  `scripts.postgres_backup` references stay (PR #176 lands first).
+- CHECK text: `_folded_sql` folded case and whitespace inside quoted
+  literals, so a CHECK listing `'stock'` or `'ST OCK'` was adopted and
+  then rejected `'STOCK'`. It now folds only outside single-quoted
+  literals (a doubled quote stays inside the literal).
+- Demo seed: a dry run (no `--apply`) migrated an older demo file, which
+  went against the startup ruling. Decision: the seed passes
+  `upgrade_versioned=apply`. A dry run on a file at `0008` stops with a
+  fixed `SeedError` and leaves it at `0008`. `--apply`, and so
+  `run_demo --keep`, still upgrades it, because the demo file is
+  disposable demo data; a real database keeps the backup-then-setup
+  step. `docs/RUN_DEMO.md` says both.
+- Ahead of head: a database at a revision these scripts do not have got
+  the behind-head advice, and `setup_database.py` then failed with
+  "Can't locate revision". `_at_head` now raises
+  `DatabaseAheadOfCodeError` on startup and on explicit setup, with a
+  fixed message: switch to the newer code or restore a backup. The demo
+  seed maps it to its own fixed message. `DATABASE_SETUP.md` explains
+  it. The new messages have no URL, host, path, or SQL.
+- Verification: each fix had its test fail first. SQLite CI command
+  (`python -m pytest -q -p no:cacheprovider -W error::DeprecationWarning
+  --cov=app --cov=main --cov=scripts --cov-branch
+  --cov-report=term-missing --cov-fail-under=80`, `DATABASE_URL` unset):
+  2694 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 267 deselected, coverage
+  97.12%. black, isort, and flake8 clean on the changed files.
+  PostgreSQL not run locally (no server on this Mac); CI runs it.
+- Model: Claude Opus 5.5 (Claude Code), developer subagent.
+- Time: about 08:40 (start not read from the clock) to 08:55 CET.
+
 ## 2026-12-04 - QA and security fixes on the empty-database migrations (Refs #8, Refs #10)
 
 - Scope: new commits on the PR #177 head `eaba23e`, for the QA and
