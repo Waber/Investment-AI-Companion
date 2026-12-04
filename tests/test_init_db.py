@@ -168,6 +168,23 @@ def test_seed_sample_data_inserts_companies_and_apple_metrics(session):
     assert sorted(row.period_end.year for row in metrics) == [2022, 2023]
 
 
+def test_sample_rows_are_stored_as_synthetic_demo_data(session):
+    """Made-up sample figures must not look like the owner's own data.
+
+    The /ui synthetic badge reads ``is_synthetic``, and a ``manual``
+    source reads as data the owner typed in.
+    """
+    database_initializer.seed_sample_data(session)
+
+    companies = session.query(CompanyDB).all()
+    assert len(companies) == 3
+    assert {row.is_synthetic for row in companies} == {True}
+    assert {row.source for row in companies} == {"demo"}
+    metrics = session.query(FinancialMetricsDB).all()
+    assert len(metrics) == 2
+    assert {row.source for row in metrics} == {"demo"}
+
+
 def test_known_tickers_match_the_write_pattern():
     """Seed and demo tickers already match the PR #61 pattern.
 

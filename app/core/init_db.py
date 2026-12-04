@@ -4,7 +4,11 @@ from sqlalchemy import inspect
 from sqlalchemy.orm import Session
 
 from app.core.database import Base, engine
-from app.models.database_models import CompanyDB, FinancialMetricsDB
+from app.models.database_models import (
+    RECORD_SOURCE_DEMO,
+    CompanyDB,
+    FinancialMetricsDB,
+)
 
 # create_all adds a missing table. It does not add columns to one
 # that is already there. These two arrived in revision 0001.
@@ -136,6 +140,8 @@ def _add_sample_rows(db: Session) -> None:
             country="USA",
             exchange="NASDAQ",
             currency="USD",
+            is_synthetic=True,
+            source=RECORD_SOURCE_DEMO,
         ),
         CompanyDB(
             name="Microsoft Corporation",
@@ -150,6 +156,8 @@ def _add_sample_rows(db: Session) -> None:
             country="USA",
             exchange="NASDAQ",
             currency="USD",
+            is_synthetic=True,
+            source=RECORD_SOURCE_DEMO,
         ),
         CompanyDB(
             name="Tesla, Inc.",
@@ -165,6 +173,8 @@ def _add_sample_rows(db: Session) -> None:
             country="USA",
             exchange="NASDAQ",
             currency="USD",
+            is_synthetic=True,
+            source=RECORD_SOURCE_DEMO,
         ),
     ]
 
@@ -192,6 +202,7 @@ def _add_sample_rows(db: Session) -> None:
                 gross_margin=44.1,
                 net_margin=25.3,
                 pe_ratio=31.2,
+                source=RECORD_SOURCE_DEMO,
             ),
             FinancialMetricsDB(
                 company_id=apple.id,
@@ -206,6 +217,7 @@ def _add_sample_rows(db: Session) -> None:
                 gross_margin=43.3,
                 net_margin=24.6,
                 pe_ratio=25.8,
+                source=RECORD_SOURCE_DEMO,
             ),
         ]
 
