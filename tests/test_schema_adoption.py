@@ -6,6 +6,7 @@ from sqlalchemy import inspect, text
 from app.core.database import Base, create_db_engine
 from app.core.init_db import init_db
 from app.core.migrations import (
+    OpenTransactionError,
     SchemaMismatchError,
     UnversionedDatabaseError,
     prepare_database,
@@ -174,4 +175,30 @@ def test_init_db_finds_the_revisions_from_another_directory(
     init_db(bind=engine)
     with engine.connect() as connection:
         assert _version(connection) == head
+    engine.dispose()
+
+
+def test_prepare_database_leaves_a_caller_transaction_alone(tmp_path):
+    """Uncommitted work on the given connection is not rolled back.
+
+    The function refuses to run instead, and the caller's commit
+    still stores the row.
+    """
+    engine = create_db_engine(f"sqlite:///{tmp_path / 'caller.db'}")
+    init_db(bind=engine)
+    with engine.connect() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO companies (name, ticker) VALUES ('Kept', 'KEEP')"
+            )
+        )
+        with pytest.raises(OpenTransactionError) as error:
+            prepare_database(connection)
+        assert "Nothing was changed" in str(error.value)
+        connection.commit()
+    with engine.connect() as connection:
+        assert (
+            connection.execute(text("SELECT ticker FROM companies")).scalar()
+            == "KEEP"
+        )
     engine.dispose()

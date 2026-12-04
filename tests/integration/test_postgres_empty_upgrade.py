@@ -224,6 +224,7 @@ def test_postgres_versioned_schema_upgrades_without_adoption(postgres_engine):
             connection.commit()
             upgrade_to(connection, "0008")
             assert _version(connection) == "0008"
+            connection.commit()
             init_db(bind=connection)
             assert _version(connection) == script_head()
         finally:
