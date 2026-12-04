@@ -91,15 +91,20 @@ def init_db():
     print("Database tables created successfully!")  # logs instead of print?
 
 
-def seed_sample_data(db: Session):
+def seed_sample_data(db: Session) -> bool:
     """
     Add sample data to the database for testing purposes.
     This is optional and only used during development.
+
+    Returns True when the sample rows were committed and False when
+    the database already had a company. The caller prints the success
+    line. A print that fails after the commit must not look like a
+    failed seed, so nothing is printed here once the rows are stored.
     """
     # Check if we already have data
     if db.query(CompanyDB).first():
         print("Database already contains data, skipping seed.")
-        return
+        return False
 
     print("Seeding database with sample data...")
 
@@ -112,7 +117,7 @@ def seed_sample_data(db: Session):
     except Exception:
         db.rollback()
         raise
-    print("Sample data seeded successfully!")
+    return True
 
 
 def _add_sample_rows(db: Session) -> None:
