@@ -96,7 +96,7 @@ Do not run `python setup_database.py --seed` on the real database. The legacy se
 - **3 Sample Companies**: Apple, Microsoft, Tesla
 - **2 Financial Records**: Apple's 2022-2023 annual metrics, with ratios stored as percents
 
-It runs only against an empty SQLite file unless `--allow-sample-seed` is passed. A database that already has a company is left unchanged either way.
+It runs only against an empty SQLite file unless `--allow-sample-seed` is passed. Without the flag, a database that already has a company is refused before any table is created. With the flag, missing tables are still created, but no sample rows are added beside an existing company. The seed is one transaction: if it fails, no sample rows are written.
 
 ## Troubleshooting
 
