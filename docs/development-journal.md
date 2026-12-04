@@ -1,5 +1,24 @@
 # Development Journal
 
+## 2026-12-04 - Rebase the fund AUM branch onto master again (Refs #142)
+
+- Scope: rebase pull request #167 (`cursor/fund-aum-decimal-b33b`)
+  from `3fb5cb2` onto master `9062f72`, which holds the #172 Yahoo
+  import. Przemek asked for the rebase. #169 carries the old commits
+  and is to be closed without a merge.
+- Conflicts: only `docs/development-journal.md` and
+  `docs/work-state.md`, in all seven commits. Both sides added entries
+  at the top; both are kept, the newer #172 entries above the #142
+  ones. Outside those two files, the change from the old head to the
+  new head is exactly the change from `71ec7d5` to `9062f72`.
+- Verification: no `.env`. macOS, the CI SQLite command on the
+  rebased head: 2728 passed, 2 failed, 262 deselected, coverage
+  96.75%. The two failures are the `tests/test_price_bar_migration.py`
+  float-boundary tests (#122), the same as on master on this machine.
+  `alembic heads`: `0012`. PostgreSQL runs in GitHub Actions.
+- AI model: Claude Opus 5.5 (Claude Code).
+- Time: about 07:55 to 08:15 CET on 2026-12-04.
+
 ## 2026-12-02 - Import and refresh an instrument from Yahoo in /ui (Refs #172)
 
 - Scope: one branch from master `71ec7d5`. Refs #172. Refs #54.
@@ -85,6 +104,7 @@
 ## 2026-12-03 - Percent-encoded notice (Refs #172)
 
 - Test-only follow-up of `5d95032`: the unknown-notice test parses the PL and EN language-switch `next` values on the full page and the HTMX fragment, requires no `notice` param, rejects `%3Cscript%3E`, and keeps the other query params.
+
 ## 2026-12-02 - Code review round 1 on the fund AUM branch (Refs #142)
 
 - Scope: `/review-pr 167` on `d5aa770` (CI green, SQLite and
