@@ -100,7 +100,9 @@ tables, columns, column types, nullability, server defaults, indexes
 keys, and CHECK constraints. CHECK constraints are compared by name.
 On SQLite their SQL text is compared too. PostgreSQL stores a
 rewritten form of a CHECK, so there only the names are compared.
-Primary keys are not compared. When everything matches, it records
+On SQLite, a compared table or index whose stored SQL has a comment
+(`--` or `/*`) is refused: a comment can read like a constraint the
+table does not have. Primary keys are not compared. When everything matches, it records
 the current revision with `alembic stamp head` and keeps the rows. A
 mismatch stops with no changes. Do not run `alembic stamp head` by
 hand on a database whose tables do not match: every later upgrade
