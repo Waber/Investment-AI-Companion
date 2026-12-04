@@ -39,6 +39,10 @@
   96.85%, `scripts/postgres_backup.py` 94%. black, isort, and flake8
   clean on the changed Python files. PostgreSQL integration not run
   here (no PostgreSQL on this Mac); CI covers it.
+- Follow-up after Code Reviewer round 2 (ready with fixes): the
+  app-alignment paragraph names PGHOSTADDR and PGSERVICE too (F6),
+  and the module docstring lists an unreadable dump file under
+  exit 2 (F7). Docs and a docstring only.
 - Follow-up (coordinator, QA round 5 Low): a test that the PG*
   variables come back after a check that succeeds. It fails when
   they are restored only on an exception.
