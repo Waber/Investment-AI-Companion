@@ -8,22 +8,26 @@ Existing rows become STOCK. The ISIN column is null until a caller
 sets one.
 
 An empty database has no ``companies`` table. This revision creates
-that table, and ``financial_metrics``, in the shape they had before
-this revision's own columns. The ALTER below then adds
-``instrument_type`` and ``isin``. Later revisions add the columns and
-tables that arrived after this one. ``revision`` and ``down_revision``
-stay as they were, so a revision that revises ``0011`` still applies
-on top of this chain.
+that table with its own ``instrument_type`` and ``isin`` columns, and
+``financial_metrics`` in the shape it had before ``source``. The
+CHECK is a named, column-level constraint inside ``CREATE TABLE``, so
+SQLite stores and reflects ``ck_companies_instrument_type`` as the
+models declare it, and a batch rebuild keeps it. A table-level CHECK
+would stop SQLite's ``DROP COLUMN`` in the downgrade. Later
+revisions add the columns and tables that arrived after this one.
+``revision`` and ``down_revision`` stay as they were, so a revision
+that revises ``0011`` still applies on top of this chain.
 
-A database that already has ``companies`` takes only the ALTER. That
+A database that already has ``companies`` takes the ALTER below. That
 is the path an older ``create_all`` database uses. The new tables are
 not built again, and a short ``financial_metrics`` stub is left for
 revision ``0009`` to extend.
 
 SQLite cannot ADD CONSTRAINT, and rebuilding the table would drop
-``companies`` while ``financial_metrics`` still points at it. The
-CHECK is therefore part of the ADD COLUMN on SQLite, and a named
-constraint on PostgreSQL. Neither path copies the table.
+``companies`` while ``financial_metrics`` still points at it. On that
+path the CHECK is therefore part of the ADD COLUMN on SQLite, which
+leaves it unnamed, and a named constraint on PostgreSQL. Neither path
+copies the table.
 
 Downgrade removes the columns this revision added. It does not drop
 ``companies`` or ``financial_metrics``: a database that already had
@@ -69,10 +73,10 @@ def _table_exists(bind, table):
     return row is not None
 
 
-def _create_companies_before_this_revision() -> None:
+def _create_companies_at_this_revision() -> None:
     """The ``companies`` columns that revisions after this one do not add.
 
-    ``instrument_type`` and ``isin`` are added below. ``is_synthetic``
+    ``is_synthetic``
     and ``source`` are revision ``0009``. The ticker indexes are
     revisions ``0003`` and ``0007``. ``ix_companies_id`` and
     ``ix_companies_name`` are not created by a later revision, so they
@@ -104,9 +108,20 @@ def _create_companies_before_this_revision() -> None:
         sa.Column(
             "last_data_update", sa.DateTime(timezone=True), nullable=True
         ),
+        sa.Column(
+            "instrument_type",
+            sa.String(length=8),
+            sa.CheckConstraint(
+                _TYPE_CHECK, name="ck_companies_instrument_type"
+            ),
+            nullable=False,
+            server_default=sa.text("'STOCK'"),
+        ),
+        sa.Column("isin", sa.String(length=12), nullable=True),
     )
     op.create_index("ix_companies_id", "companies", ["id"])
     op.create_index("ix_companies_name", "companies", ["name"])
+    _create_isin_index()
 
 
 def _create_financial_metrics_before_source() -> None:
@@ -172,17 +187,27 @@ def _create_financial_metrics_before_source() -> None:
     )
 
 
-def _ensure_base_tables(bind) -> None:
-    """Create the pre-0001 tables when this database does not have them."""
-    if not _table_exists(bind, "companies"):
-        _create_companies_before_this_revision()
-    if not _table_exists(bind, "financial_metrics"):
-        _create_financial_metrics_before_source()
+def _create_isin_index() -> None:
+    op.create_index(
+        "uq_companies_isin",
+        "companies",
+        ["isin"],
+        unique=True,
+    )
 
 
 def upgrade() -> None:
     bind = op.get_bind()
-    _ensure_base_tables(bind)
+    built_companies = not _table_exists(bind, "companies")
+    if built_companies:
+        _create_companies_at_this_revision()
+    if not _table_exists(bind, "financial_metrics"):
+        _create_financial_metrics_before_source()
+    if not built_companies:
+        _add_columns_to_existing_companies(bind)
+
+
+def _add_columns_to_existing_companies(bind) -> None:
     if bind.dialect.name == "sqlite":
         op.execute(
             "ALTER TABLE companies ADD COLUMN instrument_type "
@@ -208,12 +233,7 @@ def upgrade() -> None:
         "companies",
         sa.Column("isin", sa.String(length=12), nullable=True),
     )
-    op.create_index(
-        "uq_companies_isin",
-        "companies",
-        ["isin"],
-        unique=True,
-    )
+    _create_isin_index()
 
 
 def downgrade() -> None:

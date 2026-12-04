@@ -8,13 +8,20 @@ schema the models describe. Revision ids stay ``0001`` through
 
 from sqlalchemy import inspect, text
 
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from app.core.database import create_db_engine
+from app.core.migrations import _check_constraints_match, _folded_sql
 from tests.company_migration import (
     assert_empty_metadata_diff,
     downgrade_base,
+    downgrade_to,
     script_head,
     upgrade_head,
+    without_unreflectable_ticker_index,
 )
+
+_MODEL_CHECK = _folded_sql("instrument_type IN ('STOCK', 'ETF', 'ETC')")
 
 
 def test_upgrade_head_on_an_empty_sqlite_database_matches_the_models(tmp_path):
@@ -43,4 +50,65 @@ def test_upgrade_head_on_an_empty_sqlite_database_matches_the_models(tmp_path):
             )
         ).one()
         assert row == ("Kept", "KEEP", "STOCK")
+    engine.dispose()
+
+
+def _companies_checks(connection):
+    return [
+        (reflected["name"], _folded_sql(reflected["sqltext"]))
+        for reflected in inspect(connection).get_check_constraints("companies")
+    ]
+
+
+def test_upgrade_head_on_sqlite_names_the_instrument_type_check(tmp_path):
+    """The CHECK reflects by name with the SQL the model declares.
+
+    Adoption compares CHECK constraints by name and SQL, so a file that
+    ``upgrade head`` built must pass the same comparison.
+    """
+    engine = create_db_engine(f"sqlite:///{tmp_path / 'named.db'}")
+    with engine.connect() as connection:
+        upgrade_head(connection)
+
+        assert _companies_checks(connection) == [
+            ("ck_companies_instrument_type", _MODEL_CHECK)
+        ]
+        assert _check_constraints_match(connection) is True
+    engine.dispose()
+
+
+def test_a_batch_rebuild_of_companies_keeps_the_check(tmp_path):
+    engine = create_db_engine(f"sqlite:///{tmp_path / 'rebuilt.db'}")
+    with engine.connect() as connection:
+        upgrade_head(connection)
+        connection.commit()
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        with without_unreflectable_ticker_index():
+            operations = Operations(MigrationContext.configure(connection))
+            with operations.batch_alter_table("companies", recreate="always"):
+                pass
+        connection.commit()
+
+        assert _companies_checks(connection) == [
+            ("ck_companies_instrument_type", _MODEL_CHECK)
+        ]
+    engine.dispose()
+
+
+def test_downgrading_0001_on_an_upgrade_head_file_drops_its_columns(
+    tmp_path,
+):
+    engine = create_db_engine(f"sqlite:///{tmp_path / 'down.db'}")
+    with engine.connect() as connection:
+        upgrade_head(connection)
+        downgrade_to(connection, "0001")
+        downgrade_base(connection)
+
+        columns = {
+            column["name"]
+            for column in inspect(connection).get_columns("companies")
+        }
+        assert "instrument_type" not in columns
+        assert "isin" not in columns
+        assert _companies_checks(connection) == []
     engine.dispose()
