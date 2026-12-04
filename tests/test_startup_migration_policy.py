@@ -15,7 +15,10 @@ import main
 from app.core import init_db as database_initializer
 from app.core.config import Settings
 from app.core.database import create_db_engine
-from app.core.migrations import DatabaseNotAtHeadError
+from app.core.migrations import (
+    DatabaseAheadOfCodeError,
+    DatabaseNotAtHeadError,
+)
 from tests.company_migration import (
     LEGACY_COMPANIES,
     LEGACY_METRICS,
@@ -110,3 +113,55 @@ def test_explicit_setup_still_upgrades_a_database_behind_head(tmp_path):
 
     assert _version(engine) == script_head()
     engine.dispose()
+
+
+def _ahead_of_head(path):
+    """A file at a revision these scripts do not have.
+
+    That happens after switching back from a branch with a newer
+    revision that was already applied.
+    """
+    engine = create_db_engine(f"sqlite:///{path}")
+    database_initializer.init_db(bind=engine)
+    with engine.begin() as connection:
+        connection.execute(
+            text("UPDATE alembic_version SET version_num = '9999_newer'")
+        )
+    engine.dispose()
+
+
+def _assert_newer_code_message(message):
+    assert "newer version of the code" in message
+    assert "Nothing was changed" in message
+    assert "restore a backup" in message
+    assert "setup_database.py" not in message
+    assert "/" not in message
+    assert "\\" not in message
+
+
+def test_startup_stops_on_a_database_ahead_of_head(tmp_path, monkeypatch):
+    path = tmp_path / "ahead.db"
+    _ahead_of_head(path)
+    before = _digest(path)
+
+    engine = create_db_engine(f"sqlite:///{path}")
+    with pytest.raises(DatabaseAheadOfCodeError) as error:
+        _start(monkeypatch, engine)
+    engine.dispose()
+
+    _assert_newer_code_message(str(error.value))
+    assert _digest(path) == before
+
+
+def test_explicit_setup_stops_on_a_database_ahead_of_head(tmp_path):
+    path = tmp_path / "ahead_setup.db"
+    _ahead_of_head(path)
+    before = _digest(path)
+
+    engine = create_db_engine(f"sqlite:///{path}")
+    with pytest.raises(DatabaseAheadOfCodeError) as error:
+        database_initializer.init_db(bind=engine)
+    engine.dispose()
+
+    _assert_newer_code_message(str(error.value))
+    assert _digest(path) == before

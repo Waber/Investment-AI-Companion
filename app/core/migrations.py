@@ -8,7 +8,8 @@ runs ``upgrade head`` only when the caller asks for it
 (``upgrade_versioned=True``, the default for ``setup_database.py``).
 Application startup passes ``False``: it stops with
 ``DatabaseNotAtHeadError`` so the owner can take a backup and run the
-upgrade on purpose.
+upgrade on purpose. A revision these scripts do not have raises
+``DatabaseAheadOfCodeError`` on both paths.
 
 Tables without ``alembic_version`` are not migrated on their own.
 Replaying ``0001`` would alter tables that ``create_all`` already
@@ -95,11 +96,26 @@ NOT_AT_HEAD_MESSAGE = (
     "and start the application again."
 )
 
+AHEAD_OF_CODE_MESSAGE = (
+    "This database records an Alembic revision that this version of the "
+    "code does not have, so a newer version of the code built or "
+    "upgraded it. Nothing was changed. Switch to that newer version of "
+    "the code, or restore a backup taken before that upgrade."
+)
+
 OPEN_TRANSACTION_MESSAGE = (
     "prepare_database was given a connection with an open transaction. "
     "Nothing was changed. Commit or roll back that transaction first: "
     "the migration runs in a transaction of its own."
 )
+
+
+class DatabaseAheadOfCodeError(RuntimeError):
+    """``alembic_version`` names a revision this code does not have.
+
+    A newer version of the code applied it. Nothing ran: no revision
+    here can upgrade or downgrade from a revision it cannot find.
+    """
 
 
 class DatabaseNotAtHeadError(RuntimeError):
@@ -186,13 +202,22 @@ def _prepare_connection(connection, *, adopt_existing, upgrade_versioned):
 
 
 def _at_head(connection, config):
-    """True when ``alembic_version`` names exactly the script heads."""
+    """True when ``alembic_version`` names exactly the script heads.
+
+    A revision the script directory does not know raises
+    ``DatabaseAheadOfCodeError``. Without this check the caller would
+    get the "behind head" advice, and the upgrade it suggests fails
+    with Alembic's "Can't locate revision".
+    """
     try:
         current = MigrationContext.configure(connection).get_current_heads()
     finally:
         _end_read(connection)
-    heads = ScriptDirectory.from_config(config).get_heads()
-    return set(current) == set(heads)
+    script = ScriptDirectory.from_config(config)
+    known = {revision.revision for revision in script.walk_revisions()}
+    if not set(current) <= known:
+        raise DatabaseAheadOfCodeError(AHEAD_OF_CODE_MESSAGE)
+    return set(current) == set(script.get_heads())
 
 
 def _config(connection):
