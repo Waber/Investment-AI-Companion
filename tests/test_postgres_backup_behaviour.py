@@ -404,3 +404,58 @@ def test_a_symlinked_directory_into_the_repository_is_refused(tmp_path):
 
     assert code == 2
     assert not (REPO_ROOT / "docs" / "qa-probe.dump").exists()
+
+
+PARENT_PG = {key: value for key, value in DROPPED.items() if key[:2] == "PG"}
+PARENT_PG["PGHOSTADDR"] = "127.0.0.2"
+
+
+def _record_connect(monkeypatch, seen):
+    """Replace psycopg2.connect. Record what it was asked to open and
+    which PG* variables libpq would have read at that moment."""
+    import psycopg2
+
+    def fake_connect(*args, **kwargs):
+        seen.append(
+            {
+                "kwargs": kwargs,
+                "env": {k: v for k, v in os.environ.items() if k[:2] == "PG"},
+            }
+        )
+        raise psycopg2.OperationalError("stop before connecting")
+
+    monkeypatch.setattr(psycopg2, "connect", fake_connect)
+    for key, value in PARENT_PG.items():
+        monkeypatch.setenv(key, value)
+
+
+@pytest.mark.parametrize(
+    ("url", "host"),
+    [
+        (
+            "postgresql://owner:s3cret@127.0.0.1/investment_ai_restore",
+            "127.0.0.1",
+        ),
+        ("postgresql://owner:s3cret@/investment_ai_restore", None),
+    ],
+)
+def test_the_emptiness_check_opens_what_pg_restore_opens(
+    tmp_path, monkeypatch, url, host
+):
+    seen = []
+    _record_connect(monkeypatch, seen)
+
+    code = main(
+        ["restore", str(_dump(tmp_path))],
+        environ={"DATABASE_URL": LIVE, "RESTORE_DATABASE_URL": url},
+        runner=_fail_if_called,
+    )
+
+    assert code == 1
+    [connect] = seen
+    assert connect["env"] == {}
+    assert connect["kwargs"]["port"] == 5432
+    assert connect["kwargs"].get("host") == host
+    assert connect["kwargs"]["dbname"] == "investment_ai_restore"
+    assert connect["kwargs"]["user"] == "owner"
+    assert {key: os.environ[key] for key in PARENT_PG} == PARENT_PG

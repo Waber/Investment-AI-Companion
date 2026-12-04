@@ -80,6 +80,15 @@ named in the URL. It does not inherit other `PG*` variables, such
 as `PGSERVICEFILE`, `PGOPTIONS`, a parent `PGSSLMODE`, or
 `PGPASSFILE`.
 
+The command ignores `PG*` environment variables everywhere, so
+`PGHOST`, `PGHOSTADDR`, `PGPORT`, `PGSERVICE`, `PGDATABASE`,
+`PGUSER`, and the rest set in your shell change nothing. The check
+that a restore target is empty runs inside the command, and it
+connects with those variables removed. A URL without a port means
+port 5432, for that check and for `pg_dump` and `pg_restore`. The
+app itself may still follow `PGPORT` or `PGHOST`, so with one of
+them set, name the host and port in `DATABASE_URL`.
+
 Prefer the environment or `.env` for any URL that contains a
 password. `--target-url` overrides `RESTORE_DATABASE_URL`, but a
 URL on the command line can appear in shell history and in `ps`.
