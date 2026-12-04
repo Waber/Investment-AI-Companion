@@ -371,7 +371,7 @@ def remove_database_files(path: Path) -> None:
 
 
 def seed_demo_database(plan: DemoPlan, *, reset: bool) -> dict:
-    """Create tables and seed ``demo-v2`` into this plan's file.
+    """Build the schema and seed ``demo-v2`` into this plan's file.
 
     The guard runs again here so a caller cannot skip it. ``reset``
     deletes the file first, which is how a second run stays free of
