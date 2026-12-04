@@ -286,12 +286,30 @@ Startup also refuses to serve when `theses` exists without
 Alembic head of the version that built it, then runs
 `alembic upgrade head` in every case. A file from before 2026-10-21
 19:35 CEST has no `theses` table, so this check does not apply to it.
-For a file built from `master`, the head depends on when it was
-created (CEST; each time is when that revision reached `master`):
+A database built after `0008` has `closed_at` and can still lack
+later columns, so adoption refuses it; it takes the same steps. For a
+file built from `master`, the head depends on when it was created:
 
 - from 2026-10-21 19:35 until 2026-10-22 12:08: `alembic stamp 0005`;
 - from 2026-10-22 12:08 until 2026-10-23 13:02: `alembic stamp 0006`;
-- after 2026-10-23 13:02: `alembic stamp 0007`.
+- from 2026-10-23 13:02 until 2026-11-07 08:30: `alembic stamp 0007`;
+- from 2026-11-07 08:30 until 2026-11-10 10:45: `alembic stamp 0008`
+  (`theses.closed_at`);
+- from 2026-11-10 10:45 until 2026-11-12 16:20: `alembic stamp 0009`
+  (`source` and `is_synthetic` on `companies`, `source` on
+  `financial_metrics`);
+- from 2026-11-12 16:20 until 2026-11-20 14:28: `alembic stamp 0010`
+  (the `fund_attributes` table);
+- after 2026-11-20 14:28: `alembic stamp 0011` (the `score_weights`
+  table). While `0011` is the head, prefer
+  `python setup_database.py --adopt-existing`: it checks the schema
+  before that stamp.
+
+Near a boundary, or when the build date is not known, the rule is the
+same: stamp the newest revision whose tables and columns the database
+already has, then upgrade. Times are Europe/Warsaw (CEST until
+2026-10-25, CET after); each time is when that revision reached
+`master`.
 
 The same company name may be stored on two tickers, on create and on
 update. `BRK.A` and `BRK.B` can both be named Berkshire Hathaway.
