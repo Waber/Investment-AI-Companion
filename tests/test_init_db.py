@@ -50,7 +50,7 @@ def test_init_db_creates_tables_on_configured_engine(
 
     tables = set(inspect(memory_engine).get_table_names())
     assert {"companies", "financial_metrics"} <= tables
-    assert "Database tables created successfully!" in capsys.readouterr().out
+    assert "Database schema is at the Alembic head." in capsys.readouterr().out
 
 
 def test_missing_company_table_is_left_for_create_all(memory_engine):

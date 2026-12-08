@@ -113,7 +113,7 @@ def init_db(bind=None, *, adopt_existing=False, upgrade_versioned=True):
     )
     require_company_instrument_columns(target)
     require_thesis_closed_at_column(target)
-    print("Database tables created successfully!")  # logs instead of print?
+    print("Database schema is at the Alembic head.")
 
 
 def seed_sample_data(db: Session) -> bool:
