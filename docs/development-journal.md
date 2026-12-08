@@ -1,5 +1,50 @@
 # Development Journal
 
+## 2026-12-08 - Rebase the empty-database migrations onto the seed guard (Refs #8, Refs #10)
+
+- Scope: rebase pull request #177 from `0c63be0` onto master
+  `af300d7`, after Przemek merged #176, #175, and #167, and do the
+  code review round 1 leftovers F4 (PR body) and F6 (setup output).
+  Przemek asked for the rebase. No new Alembic revision; `0012` is the
+  head.
+- Conflicts: `setup_database.py` only in the first commit. The #175
+  version is the base, with `--adopt-existing` and
+  `init_db(adopt_existing=...)` added and the module docstring saying
+  the command runs `alembic upgrade head`. `app/core/init_db.py` keeps
+  `RECORD_SOURCE_DEMO` and drops `Base`. `tests/test_init_db.py` keeps
+  the #175 seed tests and the no-`create_all` test. The setup docs and
+  the journal and work state keep both sides.
+- Fit commit: #175 told the owner to run `alembic stamp head` after
+  `python setup_database.py`, because that built tables with
+  `create_all`. Setup now records the revision, so the hand stamp is
+  gone from `DATABASE_SETUP.md`, `README.md`, and
+  `DOCKER_INVESTIGATION.md`, and the doc test checks that no setup
+  block stamps by hand (it fails when the stamp line comes back). The
+  `--seed` bash block this branch had added is removed, as the seed
+  guard requires. The e2e seed-guard tests built unversioned files,
+  which setup now refuses before it seeds; they build the schema with
+  Alembic, abort the metrics insert with a trigger, and stamp head for
+  the schema-error cases. README and `docs/api-demo.md` add `0012`
+  (after 2026-12-08 12:04) to the stamp list.
+- F6: setup printed "Creating database tables" and "tables created"
+  while it migrates or adopts, and `init_db` printed the success line
+  again. Setup now names the step; `init_db` prints "Database schema
+  is at the Alembic head." The four migration errors carry fixed text
+  with no URL, so `printable_setup_errors` lists them. The new tests
+  (output, adoption output, unversioned and mismatch messages) failed
+  first.
+- F4: the PR body describes startup, `0001`, the head `0012`, the
+  #175 integration, an Undo section, and this test run.
+- Known gap: the commits between the first one and the fit commit
+  have the old seed-guard tests, which fail there. The head passes.
+- Verification: no `.env`. macOS, the CI SQLite command: 3037 passed,
+  2 failed (#122, as on master on this machine), 273 deselected,
+  coverage 96.54%. black, isort, and flake8 clean on the changed
+  Python files. `alembic heads`: `0012`. PostgreSQL runs in GitHub
+  Actions.
+- AI model: Claude Opus 5.5 (Claude Code).
+- Time: about 12:05 to 12:22 CET on 2026-12-08.
+
 ## 2026-12-04 - Code review round 1 fixes on the empty-database migrations (Refs #8, Refs #10)
 
 - Scope: five commits on local `fix-177`, on top of the pushed PR #177
@@ -197,6 +242,7 @@
   imports that were already there (`Session` and `engine`) are gone.
 - AI model: Grok 4.7 (Cursor cloud agent).
 - Time: about 10:54 to 11:15 CET on 2026-12-03.
+
 ## 2026-12-08 - Rebase the fund AUM branch and code review round 2 (Refs #142)
 
 - Scope: rebase pull request #167 from `e800238` onto master

@@ -1,14 +1,12 @@
 # Current Work State
 
-## Empty-database migrations (Refs #8, Refs #10): 2026-12-04, in review
+## Empty-database migrations (Refs #8, Refs #10): 2026-12-08, in review
 
-- PR #177, branch `cursor/migrations-from-empty-efd9`. Pushed head
-  `b1532d7` on master `9062f72`; both CI jobs passed there. Code
-  review round 1 at that head: not ready. Four review-fix commits
-  after it are on the local branch `fix-177` and are not pushed yet:
-  `5127e56`, `4e5108f`, `469b753`, `a29332a`. No new Alembic
-  revision: `0011` is still the head and `0001.down_revision` is
-  still `None`. The agent does not merge.
+- PR #177, branch `cursor/migrations-from-empty-efd9`, rebased onto
+  master `af300d7` on 2026-12-08 after #176, #175, and #167 merged
+  (Przemek asked for the rebase). No new Alembic revision: the head is
+  `0012` from #167, and `0001.down_revision` is still `None`. The
+  agent does not merge.
 - What the code does now:
   - An empty database (SQLite or PostgreSQL) is built by
     `alembic upgrade head`. `0001` creates `companies` with
@@ -24,49 +22,40 @@
     on tables without `alembic_version` (`UnversionedDatabaseError`).
   - `python setup_database.py` upgrades a versioned database to head.
     `--adopt-existing` stamps head only when the live schema matches
-    the models (autogenerate diff, server defaults, `upper(ticker)`
-    index, CHECK names and, on SQLite, CHECK SQL). On SQLite it also
-    refuses a compared table or index whose stored SQL has a `--` or
-    `/*` comment. A mismatch changes nothing.
-  - The demo seed (`scripts.seed_demo`, used by `scripts.run_demo`)
-    builds its file with the same Alembic path. A dry run does not
-    upgrade an older demo file; `--apply` does.
-  - `CompanySchemaError` now tells a database stamped past `0001`
-    without the columns to stamp the revision its tables really have
-    (`alembic stamp base` when none) before the upgrade. README and
-    `docs/api-demo.md` list the stamp revision by build date up to
-    `0011`.
-- Latest test run (local `fix-177` at `a29332a`, SQLite 3.54.1,
-  `DATABASE_URL` unset, the CI SQLite command): 2747 passed, 2 failed
-  (the known #122 float-boundary tests in
-  `tests/test_price_bar_migration.py`, which also fail on master
-  locally and pass in CI), 267 deselected, coverage 96.88%. black,
-  isort, and flake8 clean on the changed files. PostgreSQL not run
-  locally (no server on this Mac); CI runs it after the push.
-- Not done here (the coordinator does them at the rebase): the
-  `scripts.postgres_backup` references (F1), the PR body (F4), and the
-  `setup_database.py` output (F6). Owner question open: issue #10
-  says adoption stamps `0001` and upgrades and that startup runs
-  `upgrade head`; this branch stamps head and stops startup behind
-  head.
-- Dependencies: PR #176 must merge first, because
-  `NOT_AT_HEAD_MESSAGE`, README, and `DATABASE_SETUP.md` name
-  `python -m scripts.postgres_backup backup` and
-  `docs/postgres-backup.md`, which #176 adds. PR #175 rewrites
-  `setup_database.py`; the coordinator resolves that conflict at the
-  rebase and keeps `init_db(...)` on the default
-  `upgrade_versioned=True` there. PR #167 adds revision `0012` on
-  `0011`.
-- Active agents: none on this branch.
-- Next action: after #176 and #175 merge, the coordinator rebases
-  `fix-177` onto `origin/master`, resolves `setup_database.py`, does
-  F4 and F6, pushes with `--force-with-lease`, and waits for both CI
-  jobs. Then QA and Security on the new head, then code review round
-  2. Przemek decides the merge.
+    the models. The seed guard from #175 is kept. Setup now says it
+    runs `alembic upgrade head` (or checks before the stamp) and
+    prints the fixed text of the four migration errors (F6).
+  - The docs no longer ask for `alembic stamp head` after
+    `python setup_database.py`; the seed-guard tests build their files
+    with Alembic. README and `docs/api-demo.md` list the stamp
+    revision for a `create_all` file up to `0012`.
+- Rebase: conflicts with #175 in `setup_database.py`,
+  `app/core/init_db.py`, `tests/test_init_db.py`, and the setup docs;
+  both sides kept. Two commits on top: "Fit the seed guard to the
+  Alembic setup" and "Say what setup does and print the migration
+  guidance" (F6). The PR body is rewritten (F4). F1 (the
+  `scripts.postgres_backup` references) holds now that #176 is on
+  master. Commits between the first one and the fit commit carry the
+  #175 hand-stamp text and the old seed-guard tests, which fail
+  there; the branch head passes.
+- Tests on the head (2026-12-08, macOS, no `.env`, the CI SQLite
+  command): 3037 passed, 2 failed (the known #122 float-boundary
+  tests in `tests/test_price_bar_migration.py`, which also fail on
+  master locally and pass in CI), 273 deselected, coverage 96.54%.
+  black, isort, and flake8 clean on the changed Python files.
+  PostgreSQL not run locally (no server on this Mac); CI runs it.
+- Owner question open: issue #10 says adoption stamps `0001` and
+  upgrades and that startup runs `upgrade head`; this branch stamps
+  head and stops startup behind head.
+- Active agents: none on this branch. Blockers: none.
+- Next action: both CI jobs on the pushed head, then QA and Security
+  on that head, then code review round 2 (the round-1 report was not
+  kept, so round 2 starts from the journal). Przemek decides the
+  merge. `0001` always needs Przemek's review.
 
-  `setup_database.py`) were not edited. Blockers: none.
-## Seed guard for setup_database.py (Refs #171): 2026-12-04, in review
+## Seed guard for setup_database.py (Refs #171): 2026-12-04, merged
 
+- Merged to master on 2026-12-08.
 - Branch `cursor/block-seed-on-production-db-b891`, rebased onto
   master `38f03d2` (with #176) on 2026-12-08. Pull request #175.
   The Code Reviewer reviewed `fe95ece` (round 1). The round-1 fixes
@@ -202,8 +191,9 @@
 - Next action: GitHub Actions (SQLite and PostgreSQL) on this head,
   then review. Do not merge.
 
-## Fund AUM as Decimal (#142): 2026-12-01, in review
+## Fund AUM as Decimal (#142): 2026-12-01, merged
 
+- Merged to master on 2026-12-08. #169 closed without a merge.
 - Branch `cursor/fund-aum-decimal-b33b`, from `origin/master`
   `d328773`, rebased onto master `7f4273a` (with #176 and #175) on
   2026-12-08 at Przemek's request. Pull request #167. #169 carries
