@@ -3,11 +3,12 @@
 ## Seed guard for setup_database.py (Refs #171): 2026-12-04, in review
 
 - Branch `cursor/block-seed-on-production-db-b891`, rebased onto
-  master `9062f72`. Pull request #175. The Code Reviewer reviewed
-  `fe95ece` (round 1). The round-1 fixes are pushed on top of it;
-  QA and Security passed that head (`cadd0c6`), and a small docs and
-  doc-test commit follows. Refs #171. Refs #136. No Alembic revision. The
-  agent does not merge.
+  master `38f03d2` (with #176) on 2026-12-08. Pull request #175.
+  The Code Reviewer reviewed `fe95ece` (round 1). The round-1 fixes
+  are pushed on top of it; QA and Security passed `cadd0c6`, and the
+  Code Reviewer round 2 said ready with fixes (F6, docs only, done).
+  The rebase conflicted only in the journal and this file. Refs #171.
+  Refs #136. No Alembic revision. The agent does not merge.
 - Completed: `python setup_database.py --seed` refuses a PostgreSQL
   URL (including `postgres://`, a driver suffix, and the code
   default when `DATABASE_URL` is unset), any other non-SQLite URL,
@@ -49,12 +50,18 @@
   clean on the changed Python files. PostgreSQL was not run locally; it runs in CI after the
   push. `setup_database.py` is outside the CI coverage set, same as
   before. No live market-data calls.
+- After the rebase onto `38f03d2` (2026-12-08, macOS, no `.env`,
+  the CI SQLite command): 2944 passed, 2 failed, 260 deselected,
+  coverage 96.85%. The 2 failures are the known #122 tests in
+  `tests/test_price_bar_migration.py`, as on master on this machine.
 - Active agents: none on this branch. Blockers: none.
-- Next action: Code Reviewer round 2 on the pushed head, then
-  Przemek's merge decision ("Rebase and merge"). Do not merge.
+- Next action: both CI jobs on the rebased head, then Przemek's
+  merge decision ("Rebase and merge"). Do not merge. PR #167 and
+  PR #177 rebase after this one merges.
 
-## Local PostgreSQL backup and restore (Refs #170): 2026-12-04, in review
+## Local PostgreSQL backup and restore (Refs #170): 2026-12-04, merged
 
+- Merged to master on 2026-12-08 (head `38f03d2`).
 - Branch `cursor/postgres-backup-restore-c3ac`, PR #176 to master,
   based on master `9062f72`. Refs #170. #170 stays open (the #173
   setup note will link the page). No Alembic revision and no stored
