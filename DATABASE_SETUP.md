@@ -14,20 +14,17 @@ This guide explains how to set up the PostgreSQL database for the Investment AI 
 
 PostgreSQL is the real local database. Do not run `python setup_database.py --seed` on the real database. That command loads three sample companies (Apple, Microsoft, and Tesla). Their ratios are stored as percents, which is not the unit the score uses.
 
-Safe path: create the database, create tables without sample rows, record the Alembic revision, then import real instruments.
+Safe path: create the database, build the schema without sample rows, then import real instruments.
 
 ```bash
 # 1. Create the database (the manual commands below do the same).
 createdb investment_ai
 
-# 2. Create tables. This does not load sample companies.
+# 2. Build the current schema. This does not load sample companies.
 python setup_database.py
-
-# 3. Record the Alembic revision of this version.
-alembic stamp head
 ```
 
-`python setup_database.py` builds the tables with `create_all`, which records no Alembic revision. `alembic stamp head` records that this version built them, so a later `alembic upgrade head` applies only the newer revisions. Stamp only the empty database that this version's `python setup_database.py` just built, and do it before you pull newer code: a stamp taken after a pull would skip the revisions that pull added.
+`python setup_database.py` runs `alembic upgrade head`, so the database records its Alembic revision. A later `alembic upgrade head` applies only the newer revisions. Do not run `alembic stamp head` on it.
 
 Then import real instruments through the application (the company forms, or the data-collection endpoints). Do not pass `--seed`.
 
@@ -50,12 +47,7 @@ python setup_database.py
 
 # 3. Start the application
 python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
-
-# 3. After the first start, record the Alembic revision of this version.
-alembic stamp head
 ```
-
-Startup also uses `create_all`, so step 3 is needed for the same reason as in the safe path above.
 
 Startup on an empty database runs the same upgrade. A database at
 the current head starts normally.
@@ -85,13 +77,6 @@ and `python setup_database.py` both stop with
 `DatabaseAheadOfCodeError` and change nothing, because these scripts
 cannot upgrade or downgrade from a revision they do not have. Switch
 to the newer code, or restore a backup taken before that upgrade.
-
-`--seed` still loads the sample companies after the schema exists.
-Use it only on a disposable database.
-
-```bash
-python setup_database.py --seed
-```
 
 A database that already has tables and no `alembic_version` is left
 unchanged. `--adopt-existing` compares it with the current models:
@@ -228,7 +213,7 @@ GRANT ALL PRIVILEGES ON DATABASE investment_ai TO username;
 
 ## Local v1.0 and production
 
-The owner's local v1.0 database is PostgreSQL with real instruments. Create the database, run `python setup_database.py` with no `--seed`, then `alembic stamp head` before you pull newer code, then import real instruments. The stamp records the revision that `create_all` does not, so a later `alembic upgrade head` works. Do not run `python setup_database.py --seed` on the real database.
+The owner's local v1.0 database is PostgreSQL with real instruments. Create the database, run `python setup_database.py` with no `--seed`, then import real instruments. That command runs `alembic upgrade head`, so a later `alembic upgrade head` applies only the newer revisions. Do not run `python setup_database.py --seed` on the real database.
 
 A throwaway SQLite file is the only database `--seed` fills without `--allow-sample-seed`.
 
