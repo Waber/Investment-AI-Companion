@@ -140,10 +140,10 @@
 ## Fund AUM as Decimal (#142): 2026-12-01, in review
 
 - Branch `cursor/fund-aum-decimal-b33b`, from `origin/master`
-  `d328773`, rebased onto master `71ec7d5` on 2026-12-02 (Przemek
-  asked for the conflicts to be resolved). Pull request #167; #169
-  points at the same commits only to start CI. Refs #142. One
-  Alembic head: `0012` revises `0011`.
+  `d328773`, rebased onto master `7f4273a` (with #176 and #175) on
+  2026-12-08 at Przemek's request. Pull request #167. #169 carries
+  the commits from before the 2026-12-04 rebase; close it without a
+  merge. Refs #142. One Alembic head: `0012` revises `0011`.
 - Done: `fund_attributes.aum` is a decimal end to end. PostgreSQL
   stores `NUMERIC(24, 8)` (sixteen digits before the point, so
   `1e15` fits; `Numeric(20, 8)` stops below one trillion). SQLite
@@ -176,11 +176,12 @@
   `REQUIRE_POSTGRES=1`, DSN
   `postgresql://postgres:postgres@127.0.0.1:5432/investment_test`:
   262 passed, 2662 deselected. No live market data.
-- After the rebase onto `71ec7d5` (macOS, the CI SQLite command):
-  2663 passed, 2 failed, 262 deselected, coverage 96.68%. The two
-  failures are the #122 float-boundary tests in
+- Tests on this head (2026-12-08, macOS, no `.env`, the CI SQLite
+  command): 2981 passed, 2 failed, 264 deselected, coverage 96.63%.
+  The two failures are the #122 float-boundary tests in
   `tests/test_price_bar_migration.py`, which fail the same way on
-  clean master on this machine. PostgreSQL not run locally.
+  clean master on this machine. `alembic heads`: `0012`. PostgreSQL
+  runs in GitHub Actions.
 - QA and Security on `174ef70` (CI green there): the edit form
   showed `UnreadableAum()`, a stored tiny exponent was not rounded,
   non-ASCII digits were accepted, and the SQLite check sentence was
@@ -191,12 +192,19 @@
 - Code review round 1 (`/review-pr 167`, terminal only) on
   `d5aa770`: 1 Critical (stale docstrings on the AUM cap), 3 Minor
   (wrong 422 sentence from `1e20`, an untested boolean check, no undo
-  steps in the body). All fixed; 2689 passed, the same 2 #122
-  failures, coverage 96.97%.
-- Next action: GitHub Actions on this head, then Przemek's merge
-  decision. #169 has the
-  same commits and only exists to start CI; close it, do not merge
-  both.
+  steps in the body). All fixed.
+- Code review round 2 (terminal only) on `e800238`: ready with fixes,
+  2 Minor. F5: an amount that rounded up to `1e16` got "aum exceeds
+  Numeric(24, 8)", and one just above `1e15` rounded down and was
+  accepted; both now get the cap sentence, because the write model
+  and the repository compare with `AUM_MAX` before rounding. F6: this
+  section and the PR body named the pre-rebase base and commits.
+  Both fixed.
+- Next action: both CI jobs on this head, then Przemek's merge
+  decision ("Rebase and merge"). Close #169 without a merge. Open
+  for Przemek: close #142 by hand after the merge (the body says
+  Refs), and whether `docs/api-demo.md` should say that the score
+  API prints AUM with 8 places.
 
 ## Score review notes after #165 (Refs #164): 2026-12-01, in review
 
