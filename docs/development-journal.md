@@ -1,5 +1,37 @@
 # Development Journal
 
+## 2026-12-08 - Rebase the fund AUM branch and code review round 2 (Refs #142)
+
+- Scope: rebase pull request #167 from `e800238` onto master
+  `7f4273a`, after Przemek merged #176 and #175, and fix the two
+  Minor findings of code review round 2 (terminal only, on
+  `e800238`). Przemek asked for both.
+- Rebase: only the last commit conflicted, in
+  `docs/development-journal.md` (both sides added entries at the
+  top). Both are kept in date order. Outside the journal and work
+  state, the change from the old head is exactly master's
+  `9062f72..7f4273a`.
+- F5: an amount from `9999999999999999.999999995` up to just below
+  `1e16` passed the `>= AUM_LIMIT` check, rounded up to `1e16`, and
+  got "aum exceeds Numeric(24, 8)". An amount just above `1e15`, such
+  as `1000000000000000.000000004`, rounded down and was stored as
+  `1e15`. The write model and `_aum_amount` now compare with
+  `AUM_MAX` before rounding, and the check after rounding is gone.
+  Every amount above the cap gets "aum must not be greater than
+  1e15", as `docs/api-demo.md` says. The four new cases in the two
+  cap tests failed before the fix.
+- F6: the work-state section names the current base, the test run on
+  this head, and round 2. The PR body's Verification paragraph is
+  updated.
+- Verification: no `.env`. macOS, the CI SQLite command: 2981 passed,
+  2 failed (#122, as on master on this machine), 264 deselected,
+  coverage 96.63%. black, isort, and flake8 clean on the changed
+  Python files. `alembic heads`: `0012`. PostgreSQL runs in GitHub
+  Actions.
+- AI model: Claude Opus 5.5 (Claude Code); Code Reviewer subagent on
+  the same model.
+- Time: about 11:49 to 11:55 CET on 2026-12-08.
+
 ## 2026-12-08 - Rebase the seed guard onto master with #176 (Refs #171)
 
 - Scope: rebase pull request #175
