@@ -163,6 +163,8 @@ It runs only against an empty SQLite file unless `--allow-sample-seed` is passed
 
 When `python setup_database.py` fails, it prints `Database setup failed.` and a line such as `Error type: OperationalError. See Troubleshooting in DATABASE_SETUP.md.` The driver's own message is not printed, because it can contain the URL and the password. `OperationalError` usually means one of the issues below, or a wrong user or password in `DATABASE_URL`.
 
+Some failures print their own fixed guidance instead of the `Error type` line, because that text holds no URL: a database with tables and no `alembic_version` (run `python setup_database.py --adopt-existing` when the tables match this version), an adoption the schema check refused, a database at a revision this code does not have, and a table missing columns from revision `0001` or `0008`.
+
 ### Common Issues
 
 1. **Connection Refused**

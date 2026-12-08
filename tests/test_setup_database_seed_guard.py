@@ -194,7 +194,7 @@ def test_cli_refuses_postgresql_without_writing_sample_rows(tmp_path):
     assert "AAPL" in completed.stderr
     assert "No sample rows were written" in completed.stderr
     assert URL_TOKEN not in combined
-    assert "Creating database tables" not in combined
+    assert "Running `alembic upgrade head`" not in combined
     assert "Sample data seeded successfully" not in combined
 
 
@@ -303,7 +303,7 @@ def test_code_default_url_is_refused_when_the_variable_is_unset(tmp_path):
     assert "PostgreSQL" in completed.stderr
     assert "Refusing to seed" in completed.stderr
     assert "investment_ai" not in combined
-    assert "Creating database tables" not in combined
+    assert "Running `alembic upgrade head`" not in combined
 
 
 def test_unreadable_sqlite_path_refuses_without_echoing_the_path(tmp_path):
@@ -355,7 +355,7 @@ def test_abbreviated_override_is_rejected_for_postgresql(flag, tmp_path):
     assert flag in completed.stderr
     assert URL_TOKEN not in combined
     assert "127.0.0.1" not in combined
-    assert "Creating database tables" not in combined
+    assert "Running `alembic upgrade head`" not in combined
     assert "Sample data seeded successfully" not in combined
     assert "Refusing to seed" not in combined
 
@@ -680,7 +680,7 @@ def test_a_refused_company_check_does_not_create_tables(tmp_path):
     combined = completed.stdout + completed.stderr
     assert completed.returncode == 1
     assert "already has companies" in completed.stderr
-    assert "Creating database tables" not in combined
+    assert "Running `alembic upgrade head`" not in combined
     assert _table_names(path) == ["companies"]
 
 
@@ -789,7 +789,7 @@ def test_near_misses_of_the_override_are_usage_errors(args, tmp_path):
     combined = completed.stdout + completed.stderr
     assert completed.returncode == 2
     assert URL_TOKEN not in combined
-    assert "Creating database tables" not in combined
+    assert "Running `alembic upgrade head`" not in combined
     assert "Refusing to seed" not in combined
 
 
@@ -934,13 +934,24 @@ def test_a_failure_inside_open_database_prints_only_fixed_text(
     assert URL_TOKEN not in captured.out + captured.err
 
 
-def test_the_printable_errors_are_the_two_schema_errors():
+def test_the_printable_errors_are_the_fixed_text_errors():
+    """The schema errors and the migration errors hold no URL."""
     import setup_database
     from app.core.init_db import CompanySchemaError, ThesisSchemaError
+    from app.core.migrations import (
+        DatabaseAheadOfCodeError,
+        DatabaseNotAtHeadError,
+        SchemaMismatchError,
+        UnversionedDatabaseError,
+    )
 
     assert set(setup_database.printable_setup_errors()) == {
         CompanySchemaError,
         ThesisSchemaError,
+        DatabaseAheadOfCodeError,
+        DatabaseNotAtHeadError,
+        SchemaMismatchError,
+        UnversionedDatabaseError,
     }
 
 
@@ -1103,7 +1114,7 @@ def test_override_without_seed_is_a_usage_error(tmp_path):
 
     assert completed.returncode == 2
     assert "--allow-sample-seed needs --seed" in completed.stderr
-    assert "Creating database tables" not in completed.stdout
+    assert "Running `alembic upgrade head`" not in completed.stdout
     assert not database.exists()
 
 

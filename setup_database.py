@@ -152,8 +152,21 @@ def printable_setup_errors() -> tuple[type[Exception], ...]:
     ``app.core.init_db`` imports the engine.
     """
     from app.core.init_db import CompanySchemaError, ThesisSchemaError
+    from app.core.migrations import (
+        DatabaseAheadOfCodeError,
+        DatabaseNotAtHeadError,
+        SchemaMismatchError,
+        UnversionedDatabaseError,
+    )
 
-    return (CompanySchemaError, ThesisSchemaError)
+    return (
+        CompanySchemaError,
+        ThesisSchemaError,
+        DatabaseAheadOfCodeError,
+        DatabaseNotAtHeadError,
+        SchemaMismatchError,
+        UnversionedDatabaseError,
+    )
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -225,10 +238,14 @@ def main(argv: list[str] | None = None) -> None:
                 _refuse(_COMPANIES_MESSAGE)
 
         print("🚀 Setting up database for Investment AI Companion...")
-        # Migrate to head, or stamp head when --adopt-existing matches.
-        print("📋 Creating database tables...")
+        if args.adopt_existing:
+            print(
+                "📋 Checking the existing tables against the models "
+                "before `alembic stamp head`..."
+            )
+        else:
+            print("📋 Running `alembic upgrade head`...")
         init_db(adopt_existing=args.adopt_existing)
-        print("✅ Database tables created successfully!")
 
         if args.seed:
             print("🌱 Seeding database with sample data...")
@@ -241,7 +258,7 @@ def main(argv: list[str] | None = None) -> None:
                 print("Sample data seeded successfully!")
         else:
             print(
-                "Tables are ready. Do not run "
+                "The schema is ready. Do not run "
                 "python setup_database.py --seed "
                 "on the real database. Import real instruments instead."
             )
