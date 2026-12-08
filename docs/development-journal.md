@@ -1,5 +1,22 @@
 # Development Journal
 
+## 2026-12-08 - Rebase the seed guard onto master with #176 (Refs #171)
+
+- Scope: rebase pull request #175
+  (`cursor/block-seed-on-production-db-b891`) from `77b702c` onto
+  master `38f03d2`, after Przemek merged #176. Przemek asked for the
+  rebase.
+- Conflicts: only `docs/development-journal.md` and
+  `docs/work-state.md`. Both sides added entries at the top; both are
+  kept, the #171 entries above the #170 ones. Outside those two files,
+  the change from the old head to the new head is exactly the change
+  from `9062f72` to `38f03d2`. The #176 work-state section is marked
+  merged.
+- Verification: see the work-state section for the test run on the
+  rebased head. PostgreSQL runs in GitHub Actions.
+- AI model: Claude Opus 5.5 (Claude Code).
+- Time: about 11:36 to 11:50 CET on 2026-12-08.
+
 ## 2026-12-04 - Seed-guard QA round 4 notes (Refs #171)
 
 - Scope: one commit on pushed head `cadd0c6` (pull request #175).
@@ -217,6 +234,7 @@
   `fastapi.testclient` and is not from this change.
 - AI model: Grok 4.7 (Cursor cloud agent).
 - Time: about 10:25 to 10:40 CET on 2026-12-03.
+
 ## 2026-12-04 - Code review round 1 on the backup command (Refs #170)
 
 - Scope: four commits and this docs commit on top of `fix-176` at
