@@ -61,7 +61,6 @@ createdb investment_ai
 source venv/bin/activate
 pip install -r requirements.txt
 python setup_database.py
-alembic stamp head   # see DATABASE_SETUP.md
 python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
 

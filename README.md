@@ -153,12 +153,11 @@ of http(s) origins. A JSON list works too. The code default for
 `postgresql://investment_ai@localhost:5432/investment_ai`.
 Do not run `python setup_database.py --seed` on the real database.
 That command loads sample companies (AAPL, MSFT, TSLA). Create the
-database, run `python setup_database.py` with no `--seed`, then
-`alembic stamp head` before you pull newer code, then import real
-instruments. `create_all` records no Alembic revision; without the
-stamp, a later `alembic upgrade head` fails at `0001` (see the
-`alembic stamp head` note below). `--seed` still fills an empty throwaway
-SQLite file. `--allow-sample-seed` overrides the refusal; do not
+database, run `python setup_database.py` with no `--seed`, then import
+real instruments. That command builds the schema with
+`alembic upgrade head`, so the database records its Alembic revision
+and needs no `alembic stamp head`. `--seed` still fills an empty
+throwaway SQLite file. `--allow-sample-seed` overrides the refusal; do not
 pass it against the real database. The flag is not an environment
 variable. See [Database Setup](DATABASE_SETUP.md).
 
@@ -252,8 +251,10 @@ the process stops before it serves and names the missing columns.
     `financial_metrics`);
   - from 2026-11-12 16:20 until 2026-11-20 14:28: `alembic stamp 0010`
     (the `fund_attributes` table);
-  - after 2026-11-20 14:28: `alembic stamp 0011` (the `score_weights`
-    table). While `0011` is the head, prefer
+  - from 2026-11-20 14:28 until 2026-12-08 12:04: `alembic stamp 0011`
+    (the `score_weights` table);
+  - after 2026-12-08 12:04: `alembic stamp 0012` (`fund_attributes.aum`
+    as a decimal). While `0012` is the head, prefer
     `python setup_database.py --adopt-existing`: it checks the schema
     before that stamp.
 

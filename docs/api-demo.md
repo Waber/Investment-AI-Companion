@@ -300,8 +300,10 @@ file built from `master`, the head depends on when it was created:
   `financial_metrics`);
 - from 2026-11-12 16:20 until 2026-11-20 14:28: `alembic stamp 0010`
   (the `fund_attributes` table);
-- after 2026-11-20 14:28: `alembic stamp 0011` (the `score_weights`
-  table). While `0011` is the head, prefer
+- from 2026-11-20 14:28 until 2026-12-08 12:04: `alembic stamp 0011`
+  (the `score_weights` table);
+- after 2026-12-08 12:04: `alembic stamp 0012` (`fund_attributes.aum`
+  as a decimal). While `0012` is the head, prefer
   `python setup_database.py --adopt-existing`: it checks the schema
   before that stamp.
 

@@ -74,12 +74,31 @@ def _sqlite_url(path):
     return "sqlite:///" + path.resolve().as_posix()
 
 
-def _insert_company(url):
-    from app.core.database import Base
-    from app.models.database_models import CompanyDB
+def _alembic_head():
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    config = Config(str(ROOT / "alembic.ini"))
+    config.set_main_option("script_location", str(ROOT / "alembic"))
+    return ScriptDirectory.from_config(config).get_current_head()
+
+
+def _build_schema(url):
+    """The schema ``python setup_database.py`` builds: Alembic at head."""
+    from app.core.migrations import prepare_database
 
     engine = create_engine(url)
-    Base.metadata.create_all(bind=engine)
+    try:
+        prepare_database(engine)
+    finally:
+        engine.dispose()
+
+
+def _insert_company(url):
+    from app.models.database_models import CompanyDB
+
+    _build_schema(url)
+    engine = create_engine(url)
     session = sessionmaker(bind=engine)()
     try:
         session.add(CompanyDB(name="Existing", ticker="EXST"))
@@ -379,7 +398,7 @@ def test_setup_failure_prints_no_driver_text(monkeypatch, capsys):
     )
     monkeypatch.setattr(setup_database.settings, "DATABASE_URL", url)
 
-    def init_db():
+    def init_db(adopt_existing=False):
         raise RuntimeError(
             "connection to server at db.internal.example failed: "
             + url
@@ -449,7 +468,7 @@ def test_override_reaches_the_seeder_for_postgresql(monkeypatch, capsys):
     )
     calls = []
 
-    def init_db():
+    def init_db(adopt_existing=False):
         calls.append("init")
 
     def seed_sample_data(_db):
@@ -478,7 +497,7 @@ def test_creating_tables_without_seed_still_runs_for_postgresql(
 
     calls = []
 
-    def init_db():
+    def init_db(adopt_existing=False):
         calls.append("init")
 
     def seed_sample_data(_db):
@@ -668,26 +687,19 @@ def test_a_refused_company_check_does_not_create_tables(tmp_path):
 def test_a_failed_seed_leaves_no_sample_rows(tmp_path):
     """The failure line says no sample rows were written: keep it true.
 
-    create_all keeps an older financial_metrics table without the
-    metric columns, so the metrics insert fails after the companies
-    were added. The seed is one transaction, so the companies are
-    rolled back as well.
+    A trigger aborts the metrics insert after the companies were
+    added. The seed is one transaction, so the companies are rolled
+    back as well.
     """
-    from app.core.database import Base
-    from app.models.database_models import CompanyDB
-
-    url = _sqlite_url(tmp_path / "old-metrics.db")
+    url = _sqlite_url(tmp_path / "aborted-metrics.db")
+    _build_schema(url)
     engine = create_engine(url)
     try:
-        Base.metadata.create_all(bind=engine, tables=[CompanyDB.__table__])
         with engine.begin() as connection:
             connection.execute(
                 text(
-                    "CREATE TABLE financial_metrics ("
-                    "id INTEGER PRIMARY KEY, "
-                    "company_id INTEGER NOT NULL REFERENCES companies(id), "
-                    "period_end DATETIME NOT NULL, "
-                    "period_type VARCHAR(20) NOT NULL)"
+                    "CREATE TRIGGER abort_metrics BEFORE INSERT ON "
+                    "financial_metrics BEGIN SELECT RAISE(ABORT, 'stop'); END"
                 )
             )
     finally:
@@ -699,7 +711,7 @@ def test_a_failed_seed_leaves_no_sample_rows(tmp_path):
     assert completed.returncode == 1
     assert completed.stderr.splitlines() == [
         FAILED_LINE,
-        _pointer("OperationalError"),
+        _pointer("IntegrityError"),
     ]
     assert "INSERT" not in combined
     assert "Traceback" not in combined
@@ -803,12 +815,20 @@ def test_a_schema_error_prints_its_upgrade_guidance(
     They name the Alembic command to run and hold no URL, so the
     owner sees them. stderr is the fixed line plus that text and
     nothing else, with and without --seed. The path in the URL is
-    still not printed.
+    still not printed. Only a database stamped at a revision while its
+    table has an older shape reaches these checks: an unversioned one
+    stops earlier.
     """
     path = tmp_path / URL_TOKEN
     path.mkdir()
     database = path / "old.db"
-    _create_sqlite_tables(database, old_table)
+    _create_sqlite_tables(
+        database,
+        old_table,
+        "CREATE TABLE alembic_version "
+        "(version_num VARCHAR(32) NOT NULL PRIMARY KEY)",
+        f"INSERT INTO alembic_version VALUES ('{_alembic_head()}')",
+    )
 
     for args in ([], ["--seed"]):
         completed = _run(args, _sqlite_url(database), tmp_path)
@@ -839,7 +859,7 @@ def test_other_errors_stay_hidden_beside_the_schema_errors(
     """
     import setup_database
 
-    def init_db():
+    def init_db(adopt_existing=False):
         raise RuntimeError("companies is missing isin " + URL_TOKEN)
 
     monkeypatch.setattr(
@@ -865,7 +885,7 @@ def test_a_listed_error_type_is_printed(monkeypatch, capsys):
     class FixedTextError(RuntimeError):
         pass
 
-    def init_db():
+    def init_db(adopt_existing=False):
         raise FixedTextError("Run the documented migration first.")
 
     monkeypatch.setattr(
@@ -976,7 +996,7 @@ def _seed_with_broken_stdout(line, monkeypatch, url):
 
     engine = create_engine(url)
 
-    def init_db():
+    def init_db(adopt_existing=False):
         Base.metadata.create_all(bind=engine)
 
     monkeypatch.setattr(setup_database.settings, "DATABASE_URL", url)
@@ -1047,7 +1067,7 @@ def test_a_driver_error_prints_its_type_and_no_url(monkeypatch, capsys):
 
     import setup_database
 
-    def init_db():
+    def init_db(adopt_existing=False):
         raise OperationalError(
             "SELECT 1", {}, Exception("password failed for " + POSTGRES_URL)
         )
@@ -1105,32 +1125,25 @@ def test_override_without_seed_does_not_open_the_database(monkeypatch, capsys):
     assert URL_TOKEN not in captured.out + captured.err
 
 
-def test_the_v1_path_stamps_alembic_after_creating_tables():
-    """create_all records no Alembic revision.
+def test_the_v1_path_does_not_stamp_by_hand():
+    """``python setup_database.py`` runs ``alembic upgrade head``.
 
-    Without ``alembic stamp head`` right after the tables are created,
-    the next ``alembic upgrade head`` fails at 0001 on the real
-    database.
+    The database it builds records its revision. A hand stamp after it
+    is not needed, and the same habit on a database an older version
+    built would skip the revisions added since.
     """
-    setup = (ROOT / "DATABASE_SETUP.md").read_text()
-    stamped = 0
-    for block in _bash_blocks(setup):
-        lines = [line.strip() for line in block.splitlines()]
-        creators = [
-            index
-            for index, line in enumerate(lines)
-            if line == "python setup_database.py"
-            or line.startswith("python -m uvicorn main:app")
-        ]
-        if not creators:
-            continue
-        start = creators[0] + 1
-        assert "alembic stamp head" in lines[start:]
-        stamped += 1
-    assert stamped >= 2
+    for relative in ("DATABASE_SETUP.md", "DOCKER_INVESTIGATION.md"):
+        text = (ROOT / relative).read_text()
+        for block in _bash_blocks(text):
+            lines = [line.strip() for line in block.splitlines()]
+            if "python setup_database.py" not in lines:
+                continue
+            assert not any(
+                line.startswith("alembic stamp") for line in lines
+            ), relative
     for relative in ("README.md", "DATABASE_SETUP.md"):
         text = " ".join((ROOT / relative).read_text().split())
         assert (
             "run `python setup_database.py` with no `--seed`, "
-            "then `alembic stamp head`" in text
+            "then import real instruments" in text
         ), relative
