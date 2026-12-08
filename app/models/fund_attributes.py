@@ -32,12 +32,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.models.aum_amount import (
-    AUM_LIMIT,
-    UnreadableAum,
-    aum_to_json,
-    quantize_aum,
-)
+from app.models.aum_amount import UnreadableAum, aum_to_json, quantize_aum
 from app.models.company import normalize_currency
 from app.validation.text import TextValidationError, clean_text
 
@@ -190,16 +185,15 @@ class FundAttributesWrite(BaseModel):
             value = Decimal(0)
         if value < 0:
             raise ValueError("aum must not be negative")
-        # Checked before quantizing: from 1e20 up, 8 places need more
-        # than the 28 digits of the default context, and quantize
-        # would call a finite amount "not a finite decimal".
-        if value >= AUM_LIMIT:
+        # Checked before quantizing. From 1e20 up, 8 places need more
+        # than the 28 digits of the default context, and just below
+        # 1e16 a ninth decimal rounds up to a value Numeric(24, 8)
+        # cannot hold. Either way the owner should read the cap.
+        if value > AUM_MAX:
             raise ValueError("aum must not be greater than 1e15")
         quantized = quantize_aum(value)
         if quantized == 0:
             quantized = Decimal(0)
-        if quantized > AUM_MAX:
-            raise ValueError("aum must not be greater than 1e15")
         return quantized
 
     @field_validator("aum_currency", mode="before")

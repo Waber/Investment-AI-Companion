@@ -370,13 +370,30 @@ async def _post_aum(client, ticker, aum):
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "aum",
-    ["1e16", 1e20, 10**20, "1e30"],
-    ids=["text-1e16", "float-1e20", "int-1e20", "text-1e30"],
+    [
+        "1000000000000000.000000004",
+        "9999999999999999.999999999",
+        "1e16",
+        1e20,
+        10**20,
+        "1e30",
+    ],
+    ids=[
+        "text-rounds-down-to-1e15",
+        "text-rounds-to-1e16",
+        "text-1e16",
+        "float-1e20",
+        "int-1e20",
+        "text-1e30",
+    ],
 )
 async def test_api_names_the_cap_for_any_finite_amount_above_it(client, aum):
     """Above 1e20 quantizing to 8 places overflows the 28-digit context.
 
-    The answer is still the cap, not "not a finite decimal".
+    Just below 1e16, a ninth decimal rounds up to 1e16, which does not
+    fit Numeric(24, 8). The answer is still the cap in both cases, not
+    "not a finite decimal" or the column type. An amount above 1e15 that
+    would round down to it is above the cap too.
     """
     response = await _post_aum(client, f"QCAP{len(str(aum))}", aum)
     assert response.status_code == 422, response.text
@@ -392,7 +409,19 @@ async def test_api_refuses_a_boolean_aum(client):
 
 
 @pytest.mark.parametrize(
-    "bad", [Decimal("1e20"), "1e30"], ids=["decimal-1e20", "text-1e30"]
+    "bad",
+    [
+        Decimal("1000000000000000.000000004"),
+        Decimal("9999999999999999.999999999"),
+        Decimal("1e20"),
+        "1e30",
+    ],
+    ids=[
+        "decimal-rounds-down-to-1e15",
+        "decimal-rounds-to-1e16",
+        "decimal-1e20",
+        "text-1e30",
+    ],
 )
 def test_repository_names_the_cap_for_any_finite_amount_above_it(
     tmp_path, bad
