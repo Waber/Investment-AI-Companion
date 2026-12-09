@@ -96,7 +96,10 @@ On SQLite their SQL text is compared too. PostgreSQL stores a
 rewritten form of a CHECK, so there only the names are compared.
 On SQLite, a compared table or index whose stored SQL has a comment
 (`--` or `/*`) is refused: a comment can read like a constraint the
-table does not have. Primary keys are not compared. When everything matches, it records
+table does not have. On SQLite, a trigger or a view that uses a
+compared table is refused too, because triggers and views are not
+compared. PostgreSQL triggers and views are not checked. Column
+collations are not compared on either database. Primary keys are not compared. When everything matches, it records
 the current revision with `alembic stamp head` and keeps the rows. A
 mismatch stops with no changes. `--adopt-existing` never builds or
 upgrades: on an empty database, or on a database that already has an

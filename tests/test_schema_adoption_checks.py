@@ -19,6 +19,7 @@ from app.core.database import Base, create_db_engine
 from app.core.init_db import init_db
 from app.core.migrations import (
     COMMENT_MESSAGE,
+    TRIGGER_OR_VIEW_MESSAGE,
     SchemaMismatchError,
     _has_sql_comment,
 )
@@ -341,3 +342,45 @@ def test_adoption_refuses_a_block_comment_in_an_index(tmp_path):
 )
 def test_comment_detection_skips_quoted_text(sql, expected):
     assert _has_sql_comment(sql) is expected
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "CREATE TRIGGER keep_name BEFORE UPDATE ON companies "
+        "BEGIN SELECT RAISE(ABORT, 'no'); END",
+        "CREATE TRIGGER copy_note AFTER INSERT ON notes "
+        "BEGIN UPDATE companies SET name = name; END",
+        "CREATE VIEW active_companies AS "
+        'SELECT id FROM "companies" WHERE is_active',
+    ],
+    ids=["trigger_on_table", "trigger_body", "view"],
+)
+def test_adoption_refuses_a_trigger_or_view_on_a_compared_table(
+    tmp_path, statement
+):
+    path = tmp_path / "trigger.db"
+    _build(path, Base.metadata)
+    engine = create_db_engine(f"sqlite:///{path}")
+    with engine.begin() as connection:
+        connection.execute(text(statement))
+    engine.dispose()
+
+    assert _assert_refused_and_unchanged(path) == TRIGGER_OR_VIEW_MESSAGE
+
+
+def test_adoption_accepts_a_view_that_uses_no_compared_table(tmp_path):
+    path = tmp_path / "view.db"
+    _build(path, Base.metadata)
+    engine = create_db_engine(f"sqlite:///{path}")
+    with engine.begin() as connection:
+        connection.execute(text("CREATE VIEW one AS SELECT 1 AS value"))
+
+    init_db(bind=engine, adopt_existing=True)
+
+    with engine.connect() as connection:
+        version = connection.execute(
+            text("SELECT version_num FROM alembic_version")
+        ).scalar()
+    engine.dispose()
+    assert version == script_head()
