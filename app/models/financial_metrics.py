@@ -18,6 +18,7 @@ from app.models.statement_amount import (
 )
 
 STATEMENT_AMOUNT_MAX = Decimal("1e18")
+_AMOUNT_RANGE = "amount must be from -1e18 to 1e18"
 _AMOUNT_JSON = (
     " as a JSON string with 8 decimal places. A JSON number or a "
     "numeric string is accepted on input, from -1e18 to 1e18. "
@@ -119,9 +120,12 @@ class FinancialMetricsWrite(FinancialMetricsBase):
     def _amount_fits(cls, value: Optional[Decimal]) -> Optional[Decimal]:
         if value is None:
             return None
-        if abs(value) > STATEMENT_AMOUNT_MAX:
-            raise ValueError("amount must be from -1e18 to 1e18")
-        quantized = quantize_statement_amount(value)
+        try:
+            if value.copy_abs() > STATEMENT_AMOUNT_MAX:
+                raise ValueError(_AMOUNT_RANGE)
+            quantized = quantize_statement_amount(value)
+        except ArithmeticError as exc:
+            raise ValueError(_AMOUNT_RANGE) from exc
         if quantized == 0:
             return Decimal(0)
         return quantized

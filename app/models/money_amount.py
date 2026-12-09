@@ -1,6 +1,6 @@
 """Exact money columns: ``Numeric(p, s)`` on PostgreSQL, text on SQLite."""
 
-from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
+from decimal import ROUND_HALF_EVEN, Decimal
 
 from sqlalchemy import Numeric, Text
 from sqlalchemy.types import TypeDecorator
@@ -18,10 +18,10 @@ def quantize_amount(value, *, precision, scale, label):
     quantum = Decimal(1).scaleb(-scale)
     try:
         quantized = value.quantize(quantum, rounding=ROUND_HALF_EVEN)
-    except InvalidOperation as exc:
+    except ArithmeticError as exc:
         raise ValueError(f"{label} is not a finite decimal") from exc
     limit = Decimal(10) ** (precision - scale)
-    if not quantized.is_finite() or abs(quantized) >= limit:
+    if not quantized.is_finite() or quantized.copy_abs() >= limit:
         raise ValueError(f"{label} exceeds Numeric({precision}, {scale})")
     return quantized
 
@@ -73,7 +73,7 @@ class MoneyAmount(TypeDecorator):
             if value == 0:
                 value = Decimal(0)
             quantized = self.quantize(value)
-        except (InvalidOperation, ValueError) as exc:
+        except (ArithmeticError, ValueError) as exc:
             raise ValueError(f"{self.label} is not a finite decimal") from exc
         if quantized == 0:
             quantized = Decimal(0)
@@ -97,5 +97,5 @@ class MoneyAmount(TypeDecorator):
             # hold ``1e-50000000``; rounding keeps the edit form from
             # printing it digit by digit.
             return self.quantize(number)
-        except (InvalidOperation, ValueError, ArithmeticError):
+        except (ArithmeticError, ValueError):
             return self.unreadable()
