@@ -3,45 +3,43 @@
 ## Empty-database migrations (Refs #8, Refs #10): 2026-12-09, in review
 
 - PR #177, branch `cursor/migrations-from-empty-efd9`, on master
-  `af300d7`. Pushed head `3d486d2` was reviewed (code review round 1:
-  F1 to F5 and two questions). The round-1 fixes are local commits
-  on top of `3d486d2`, not pushed: the coordinator pushes. The agent
-  does not merge.
-- This round adds Alembic revision `0013` (head; revises `0012`) and
-  an API contract change: `revenue`, `net_income`, `total_assets`,
+  `af300d7`. Pushed head `800f11a` had QA round 3 and security
+  round 1. The fixes for both are eight local commits on top of
+  `800f11a` (`074f298` to `c1bb309`), not pushed: the coordinator
+  pushes. The agent does not merge.
+- The PR adds Alembic revision `0013` (head; revises `0012`) and an
+  API contract change: `revenue`, `net_income`, `total_assets`,
   `total_liabilities` and `total_equity` are JSON strings with 8
   decimal places. The PR body has to say both before Przemek decides.
-- Done this round:
-  - Money as Numeric (open question 8, Przemek, 2026-12-09): the five
-    amounts are `Numeric(28, 8)` (8-place text on SQLite) through a
-    shared `MoneyAmount` type that `AumAmount` also uses. `0013`
-    converts float rows exactly and refuses NaN, infinity, text and
-    1e20 or more before any change. API cap 1e18 in absolute value.
-  - F2: adoption compares primary keys, and on PostgreSQL the id
-    sequence or identity.
-  - D1: `init_db()` no longer upgrades by default; setup passes True.
-  - D2: tables plus an empty `alembic_version` get
-    `EmptyVersionTableError` with fixed text on adoption, and before
-    any upgrade when the tables already match the models. The
-    pre-`0001` legacy path still upgrades from base.
-  - F4, F5, and the QA round-2 probes (N04, N20, N21, N31, N32, N42,
-    and the `trigger_body` case).
+- Done earlier: money as `Numeric(28, 8)` through `MoneyAmount`,
+  revision `0013`, F2 primary-key adoption check, D1, D2, F4, F5, and
+  the QA round-2 probes (journal, 2026-12-09 round 1 entry). Round 3
+  QA on `800f11a`: 3129 passed, 91 mutants with 66 killed, AUM
+  refactor equivalent (42,204 checks, 0 mismatches). `/ui` verified
+  in Chrome by the coordinator on 2026-12-09.
+- Done this round: M1 (overflowing amount is 422, not 500), N3 (cap
+  named in the `/ui` form, `error.amount_range` in PL and EN), N4
+  (underscore refused), N2 (stored zero reads as plain zero), L2
+  (SQLite id must be the rowid; PostgreSQL id default must use the
+  column's own sequence), N1 (0013 stops on a leftover
+  `_alembic_tmp_financial_metrics`; 0012 recovery documented), L1
+  (0013 docstring notes; SQLite downgrade writes NULL for an
+  unreadable cell), QA gaps 1 to 5, and the `DATABASE_SETUP.md`
+  troubleshooting entries.
 - Not done: PostgreSQL not run locally (CI runs it, including the new
-  `0013`, primary-key, and sequence tests). The `/ui` table and edit
-  form change was not driven in Chrome. The README and api-demo
-  stamp list says "until/after PR #177 reached `master`"; put the
-  merge time there when it lands.
-- Tests (2026-12-09, macOS, no `.env`, the CI SQLite command): 3129
-  passed, 2 failed (the known #122 tests), 285 deselected, coverage
-  96.67%. black, isort, flake8 clean on the changed Python files.
-  `alembic heads`: `0013`. SQLite CLI round trip and
-  `scripts/smoke_demo.py` on loopback passed.
+  other-sequence adoption test). The AUM API still accepts
+  `"1_000"` (not in this round's list; follow-up). The README and
+  api-demo stamp list says "until/after PR #177 reached `master`";
+  put the merge time there when it lands.
+- Tests (2026-12-09, macOS, no `.env`, the CI SQLite command): 3176
+  passed, 2 failed (the known #122 tests), 287 deselected, coverage
+  96.70%. black, isort, flake8 clean on the changed Python files.
+  `alembic heads`: `0013`.
 - Active agents: none on this branch. Blockers: none.
-- Next action: the coordinator pushes, updates the PR body (revision
-  `0013`, the JSON contract change, the D2 behaviour, open question 8
-  decided). Then both CI jobs, QA and Security on the new head
-  (security-relevant: write paths and error handling), and code
-  review round 2 on the delta. Przemek decides the merge.
+- Next action: the coordinator pushes. Then both CI jobs, QA and
+  Security on the new head (security-relevant: write paths, error
+  handling, migrations), and code review on the delta since
+  `800f11a`. Przemek decides the merge.
 
 ## Seed guard for setup_database.py (Refs #171): 2026-12-04, merged
 
