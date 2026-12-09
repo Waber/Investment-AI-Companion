@@ -23,6 +23,7 @@ from app.core.migrations import (
     SchemaMismatchError,
     _generates_ids,
     _has_sql_comment,
+    _owned_sequence,
     prepare_database,
 )
 from tests.company_migration import script_head
@@ -450,24 +451,118 @@ def test_a_view_refusal_leaves_no_transaction_on_a_caller_connection(
     engine.dispose()
 
 
-class _Columns:
-    def __init__(self, *columns):
-        self.columns = columns
-
-    def get_columns(self, _table_name):
-        return list(self.columns)
+_OWN = "nextval('t_id_seq'::regclass)"
 
 
 @pytest.mark.parametrize(
-    ("column", "expected"),
+    ("column", "sequence", "expected"),
     [
-        ({"name": "id", "default": "nextval('t_id_seq'::regclass)"}, True),
-        ({"name": "id", "default": None, "identity": {"start": 1}}, True),
-        ({"name": "id", "default": None}, False),
-        ({"name": "id", "default": "0"}, False),
-        ({"name": "other", "default": "nextval('t_id_seq'::regclass)"}, False),
+        ({"name": "id", "default": _OWN}, "t_id_seq", True),
+        (
+            {"name": "id", "default": None, "identity": {"start": 1}},
+            "t_id_seq",
+            True,
+        ),
+        ({"name": "id", "default": None}, "t_id_seq", False),
+        ({"name": "id", "default": "0"}, "t_id_seq", False),
+        ({"name": "other", "default": _OWN}, "t_id_seq", False),
+        ({"name": "id", "default": _OWN}, "u_id_seq", False),
+        ({"name": "id", "default": _OWN}, None, False),
+        (
+            {"name": "id", "default": "nextval('t_id_seq'::regclass) + 1"},
+            "t_id_seq",
+            False,
+        ),
     ],
-    ids=["sequence", "identity", "no_default", "constant", "other_column"],
+    ids=[
+        "own_sequence",
+        "identity",
+        "no_default",
+        "constant",
+        "other_column",
+        "another_tables_sequence",
+        "no_owned_sequence",
+        "expression",
+    ],
 )
-def test_postgres_id_needs_a_sequence_or_identity(column, expected):
-    assert _generates_ids(_Columns(column), "t", "id") is expected
+def test_postgres_id_needs_its_own_sequence_or_identity(
+    column, sequence, expected
+):
+    assert _generates_ids([column], "id", sequence) is expected
+
+
+def _watchlist_edited(path, old, new):
+    _build(path, Base.metadata)
+    engine = create_db_engine(f"sqlite:///{path}")
+    watchlist = Base.metadata.tables["watchlist_items"]
+    sql = str(CreateTable(watchlist).compile(dialect=engine.dialect))
+    edited = sql.replace(old, new)
+    assert edited != sql
+    with engine.begin() as connection:
+        connection.execute(text("DROP TABLE watchlist_items"))
+        connection.execute(text(edited))
+    engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("\tid INTEGER NOT NULL, \n", "\tid INT NOT NULL, \n"),
+        ("\tid INTEGER NOT NULL, \n", "\tid BIGINT NOT NULL, \n"),
+        (")\n\n", ") WITHOUT ROWID\n\n"),
+    ],
+    ids=["int", "bigint", "without_rowid"],
+)
+def test_adoption_refuses_an_id_that_is_not_the_rowid(tmp_path, old, new):
+    path = tmp_path / "not_rowid.db"
+    _watchlist_edited(path, old, new)
+
+    _assert_refused_and_unchanged(path)
+
+
+def test_adoption_accepts_a_lowercase_integer_id(tmp_path):
+    path = tmp_path / "lowercase.db"
+    _watchlist_edited(
+        path, "\tid INTEGER NOT NULL, \n", "\tid integer NOT NULL, \n"
+    )
+    engine = create_db_engine(f"sqlite:///{path}")
+
+    init_db(bind=engine, adopt_existing=True)
+
+    with engine.connect() as connection:
+        version = connection.execute(
+            text("SELECT version_num FROM alembic_version")
+        ).scalar()
+    engine.dispose()
+    assert version == script_head()
+
+
+class _Scalar:
+    def __init__(self, value):
+        self.value = value
+
+    def scalar(self):
+        return self.value
+
+
+class _Connection:
+    def __init__(self):
+        self.calls = []
+
+    def execute(self, statement, parameters):
+        self.calls.append((str(statement), parameters))
+        return _Scalar("watchlist_items_id_seq")
+
+
+def test_owned_sequence_asks_postgres_for_the_columns_sequence():
+    connection = _Connection()
+
+    sequence = _owned_sequence(connection, "watchlist_items", "id")
+
+    assert sequence == "watchlist_items_id_seq"
+    assert connection.calls == [
+        (
+            "SELECT pg_get_serial_sequence(:table, :column)::regclass::text",
+            {"table": "watchlist_items", "column": "id"},
+        )
+    ]
