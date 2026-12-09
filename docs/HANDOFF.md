@@ -83,8 +83,8 @@ revision `0010`), #130 (delete fund attributes), #132 and #134
 `/review-pr`, Refs #102), and #135 (the backend instrument score and
 weight sets, revision `0011`, Refs #35).
 
-`alembic/versions` runs `0001` to `0011` in one chain
-(`0011_score_weights.py` is the head). Run `alembic heads` to check; a
+`alembic/versions` runs `0001` to `0012` in one chain
+(`0012_fund_aum_decimal.py` is the head). Run `alembic heads` to check; a
 new revision revises the current head. `0001` creates `companies` and
 `financial_metrics` when they are missing, then adds its columns, so
 `alembic upgrade head` on an empty database builds the current schema.

@@ -2,8 +2,8 @@
 
 The chain used to start by altering ``companies``, which startup
 created with ``create_all``. An empty database has to reach the same
-schema the models describe. Revision ids stay ``0001`` through
-``0011``: a later revision still revises ``0011``.
+schema the models describe. The revision ids did not change, so a
+later revision still revises the head, ``0012``.
 """
 
 import sys

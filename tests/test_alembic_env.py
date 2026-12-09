@@ -111,3 +111,12 @@ def test_autogenerate_imports_utc_datetime(tmp_path):
     assert "sa.Numeric(24, 8)" in source
     assert "PriceAmount" not in source
     assert "AumAmount" not in source
+
+
+def test_the_handoff_names_the_current_head():
+    script = ScriptDirectory.from_config(Config(str(ROOT / "alembic.ini")))
+    head = script.get_revision(script.get_heads()[0])
+    handoff = " ".join((ROOT / "docs" / "HANDOFF.md").read_text().split())
+
+    assert f"`0001` to `{head.revision}` in one chain" in handoff
+    assert f"(`{Path(head.path).name}` is the head)" in handoff
