@@ -1,7 +1,7 @@
 """Build or record the schema with Alembic.
 
 An empty database runs ``upgrade head``. The revisions from ``0001``
-to the head (``0012``) create the tables the models describe.
+to the head (``0013``) create the tables the models describe.
 
 A database that already has ``alembic_version`` and is behind head
 runs ``upgrade head`` only when the caller asks for it

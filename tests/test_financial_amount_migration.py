@@ -1,0 +1,230 @@
+"""Revision 0013 on SQLite: statement amounts move from FLOAT to text."""
+
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import inspect, text
+
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from app.core.database import create_db_engine
+from tests.company_migration import (
+    assert_empty_metadata_diff,
+    downgrade_to,
+    upgrade_to,
+)
+
+COLUMNS = (
+    "revenue",
+    "net_income",
+    "total_assets",
+    "total_liabilities",
+    "total_equity",
+)
+
+# One row per case: (revenue, net_income, total_assets,
+# total_liabilities, total_equity) as floats, then the expected text.
+EXACT = (
+    (
+        (383285000000.0, 96995000000.0, 352755000000.0, None, 62146000000.0),
+        (
+            "383285000000.00000000",
+            "96995000000.00000000",
+            "352755000000.00000000",
+            None,
+            "62146000000.00000000",
+        ),
+    ),
+    (
+        (0.1, -1234.5, 0, 10.25, -0.0),
+        (
+            "0.10000000",
+            "-1234.50000000",
+            "0.00000000",
+            "10.25000000",
+            "0.00000000",
+        ),
+    ),
+    (
+        (9999999999999998.0, 1e19, 9.999999999999998e19, 1e-9, -4e-9),
+        (
+            "9999999999999998.00000000",
+            "10000000000000000000.00000000",
+            "99999999999999980000.00000000",
+            "0.00000000",
+            "0.00000000",
+        ),
+    ),
+)
+
+
+def _version(connection):
+    return connection.execute(
+        text("SELECT version_num FROM alembic_version")
+    ).scalar()
+
+
+def _types(connection):
+    return {
+        column["name"]: str(column["type"]).upper()
+        for column in inspect(connection).get_columns("financial_metrics")
+    }
+
+
+def _at_0012(path):
+    engine = create_db_engine(f"sqlite:///{path}")
+    connection = engine.connect()
+    upgrade_to(connection, "0012")
+    connection.commit()
+    connection.execute(
+        text("INSERT INTO companies (id, name, ticker) VALUES (1, 'K', 'K')")
+    )
+    return engine, connection
+
+
+def _insert(connection, row_id, values):
+    connection.execute(
+        text(
+            "INSERT INTO financial_metrics (id, company_id, period_end, "
+            "period_type, roe, revenue, net_income, total_assets, "
+            "total_liabilities, total_equity) VALUES (:id, 1, :end, "
+            "'annual', 0.25, :revenue, :net_income, :total_assets, "
+            ":total_liabilities, :total_equity)"
+        ),
+        {
+            "id": row_id,
+            "end": f"20{10 + row_id}-12-31 00:00:00",
+            **dict(zip(COLUMNS, values)),
+        },
+    )
+
+
+def _stored(connection, row_id):
+    return connection.execute(
+        text(
+            "SELECT revenue, net_income, total_assets, total_liabilities, "
+            "total_equity FROM financial_metrics WHERE id = :id"
+        ),
+        {"id": row_id},
+    ).one()
+
+
+def test_alembic_head_is_0013_revising_0012():
+    script = ScriptDirectory.from_config(Config("alembic.ini"))
+    assert script.get_heads() == ["0013"]
+    assert script.get_revision("0013").down_revision == "0012"
+    assert script.get_revision("0012").down_revision == "0011"
+
+
+def test_0013_converts_float_amounts_exactly_and_downgrades(tmp_path):
+    engine, connection = _at_0012(tmp_path / "amounts.db")
+    try:
+        for row_id, (raw, _expected) in enumerate(EXACT, start=1):
+            _insert(connection, row_id, raw)
+        _insert(connection, 9, (None,) * 5)
+        connection.commit()
+        assert "FLOAT" in _types(connection)["revenue"]
+
+        upgrade_to(connection, "0013")
+        connection.commit()
+
+        assert _version(connection) == "0013"
+        types = _types(connection)
+        for column in COLUMNS:
+            assert types[column] == "TEXT"
+        assert "FLOAT" in types["roe"]
+        for row_id, (_raw, expected) in enumerate(EXACT, start=1):
+            assert tuple(_stored(connection, row_id)) == expected
+        assert tuple(_stored(connection, 9)) == (None,) * 5
+        assert connection.execute(
+            text("SELECT roe FROM financial_metrics WHERE id = 1")
+        ).scalar() == pytest.approx(0.25)
+        assert_empty_metadata_diff(connection)
+
+        downgrade_to(connection, "0012")
+        connection.commit()
+        assert _version(connection) == "0012"
+        assert "FLOAT" in _types(connection)["revenue"]
+        first = _stored(connection, 1)
+        assert first.revenue == 383285000000.0
+        assert isinstance(first.revenue, float)
+        assert first.total_liabilities is None
+        second = _stored(connection, 2)
+        assert second.revenue == pytest.approx(0.1)
+        assert second.net_income == -1234.5
+
+        upgrade_to(connection, "0013")
+        connection.commit()
+        for row_id, (_raw, expected) in enumerate(EXACT, start=1):
+            assert tuple(_stored(connection, row_id)) == expected
+    finally:
+        connection.close()
+        engine.dispose()
+
+
+def test_0013_reads_back_through_the_model_as_decimals(tmp_path):
+    from sqlalchemy.orm import Session
+
+    from app.models.database_models import FinancialMetricsDB
+
+    engine, connection = _at_0012(tmp_path / "model.db")
+    _insert(connection, 1, EXACT[0][0])
+    _insert(connection, 2, EXACT[1][0])
+    connection.commit()
+    upgrade_to(connection, "0013")
+    connection.commit()
+    connection.close()
+
+    with Session(engine) as session:
+        first = session.get(FinancialMetricsDB, 1)
+        second = session.get(FinancialMetricsDB, 2)
+        assert first.revenue == Decimal("383285000000")
+        assert isinstance(first.revenue, Decimal)
+        assert first.total_liabilities is None
+        assert second.revenue == Decimal("0.1")
+        assert second.net_income == Decimal("-1234.5")
+        assert second.total_assets == Decimal(0)
+    engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["'NaN'", "1e999", "-1e999", "1e20", "-1e20", "'abc'"],
+    ids=["nan", "infinity", "minus_infinity", "limit", "minus_limit", "text"],
+)
+def test_0013_refuses_an_amount_that_does_not_fit(tmp_path, bad):
+    engine, connection = _at_0012(tmp_path / "bad.db")
+    _insert(connection, 1, (10.5, None, None, None, None))
+    _insert(connection, 2, (1.0, None, None, None, None))
+    _insert(connection, 3, (None, None, None, None, 2.0))
+    connection.execute(
+        text(f"UPDATE financial_metrics SET total_equity = {bad} WHERE id = 3")
+    )
+    connection.execute(
+        text(f"UPDATE financial_metrics SET net_income = {bad} WHERE id = 2")
+    )
+    connection.commit()
+    before = connection.execute(
+        text("SELECT * FROM financial_metrics ORDER BY id")
+    ).all()
+    connection.close()
+
+    with pytest.raises(RuntimeError) as error:
+        with engine.connect() as connection:
+            upgrade_to(connection, "0013")
+
+    assert type(error.value).__name__ == "OversizedStatementAmountError"
+    assert str(error.value) == (
+        "financial_metrics ids 2, 3 have a revenue, net income, total "
+        "assets, total liabilities, or total equity outside "
+        "Numeric(28, 8), or one that is not finite. "
+        "This upgrade did not change those rows."
+    )
+    with engine.connect() as connection:
+        assert _version(connection) == "0012"
+        assert "FLOAT" in _types(connection)["revenue"]
+        after = connection.execute(
+            text("SELECT * FROM financial_metrics ORDER BY id")
+        ).all()
+        assert after == before
+    engine.dispose()

@@ -75,7 +75,7 @@ def test_0011_creates_an_empty_weight_table_and_downgrade_keeps_rows(
 
             upgrade_head(connection)
             connection.commit()
-            assert _version(connection) == "0012"
+            assert _version(connection) == "0013"
             assert "score_weights" in inspect(connection).get_table_names()
             assert _names(connection) == _COLUMNS
             assert _score_diff(connection) == []
@@ -125,7 +125,7 @@ def test_0011_creates_an_empty_weight_table_and_downgrade_keeps_rows(
             )
             upgrade_head(connection)
             connection.commit()
-            assert _version(connection) == "0012"
+            assert _version(connection) == "0013"
             assert (
                 connection.execute(
                     text("SELECT COUNT(*) FROM score_weights")

@@ -1,0 +1,195 @@
+"""store financial_metrics money amounts exactly
+
+Revision ID: 0013
+Revises: 0012
+Create Date: 2026-12-09
+"""
+
+import math
+import warnings
+from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
+
+import sqlalchemy as sa
+from sqlalchemy.exc import SAWarning
+
+from alembic import op
+
+revision = "0013"
+down_revision = "0012"
+branch_labels = None
+depends_on = None
+
+_TABLE = "financial_metrics"
+_COLUMNS = (
+    "revenue",
+    "net_income",
+    "total_assets",
+    "total_liabilities",
+    "total_equity",
+)
+_NUMERIC = sa.Numeric(28, 8)
+_ABS_LIMIT = "100000000000000000000"
+_LIMIT = Decimal(_ABS_LIMIT)
+_QUANTUM = Decimal("0.00000001")
+_TICKER_INDEX = (
+    "Skipped unsupported reflection of "
+    "expression-based index uq_companies_ticker"
+)
+
+
+class OversizedStatementAmountError(RuntimeError):
+    """A legacy amount does not fit ``NUMERIC(28, 8)``; nothing changed."""
+
+
+def upgrade() -> None:
+    bind = op.get_bind()
+    columns = _present_columns(bind)
+    if not columns:
+        return
+    if bind.dialect.name == "postgresql":
+        bind.execute(sa.text("SET LOCAL extra_float_digits = 3"))
+        _reject(_postgres_bad_ids(bind, columns))
+        for column in columns:
+            _alter_postgres(column, _NUMERIC, sa.Float(), _pg_rounded(column))
+        return
+    bad, canonical = _sqlite_legacy_rows(bind, columns)
+    _reject(bad)
+    _rebuild_sqlite(columns, sa.Float(), sa.Text())
+    _write_sqlite_canonical_text(bind, canonical)
+
+
+def downgrade() -> None:
+    bind = op.get_bind()
+    columns = _present_columns(bind)
+    if not columns:
+        return
+    if bind.dialect.name == "postgresql":
+        for column in columns:
+            _alter_postgres(
+                column, sa.Float(), _NUMERIC, f"{column}::double precision"
+            )
+        return
+    _rebuild_sqlite(columns, sa.Text(), sa.Float())
+
+
+def _present_columns(bind):
+    present = {
+        column["name"] for column in sa.inspect(bind).get_columns(_TABLE)
+    }
+    return tuple(column for column in _COLUMNS if column in present)
+
+
+def _pg_rounded(column):
+    return f"ROUND(({column}::text)::numeric, 8)"
+
+
+def _reject(ids) -> None:
+    if not ids:
+        return
+    listed = ", ".join(str(item) for item in ids)
+    raise OversizedStatementAmountError(
+        f"financial_metrics ids {listed} have a revenue, net income, "
+        "total assets, total liabilities, or total equity outside "
+        "Numeric(28, 8), or one that is not finite. "
+        "This upgrade did not change those rows."
+    )
+
+
+def _postgres_bad_ids(bind, columns):
+    nonfinite = "'NaN'::float8, 'Infinity'::float8, '-Infinity'::float8"
+    tests = " OR ".join(
+        f"({column} IS NOT NULL AND ({column}::float8 IN ({nonfinite}) "
+        f"OR abs({_pg_rounded(column)}) >= {_ABS_LIMIT}))"
+        for column in columns
+    )
+    rows = bind.execute(
+        sa.text(f"SELECT id FROM {_TABLE} WHERE {tests} ORDER BY id")
+    ).fetchall()
+    return [row.id for row in rows]
+
+
+def _sqlite_legacy_rows(bind, columns):
+    selected = ", ".join(columns)
+    rows = bind.execute(
+        sa.text(f"SELECT id, {selected} FROM {_TABLE} ORDER BY id")
+    ).fetchall()
+    bad = []
+    ready = {}
+    for row in rows:
+        texts = {}
+        for column in columns:
+            value = getattr(row, column)
+            if value is None:
+                continue
+            try:
+                quantized = _quantized_legacy(value)
+            except (InvalidOperation, ValueError):
+                quantized = None
+            if (
+                quantized is None
+                or not quantized.is_finite()
+                or abs(quantized) >= _LIMIT
+            ):
+                bad.append(row.id)
+                break
+            texts[column] = format(quantized, "f")
+        else:
+            if texts:
+                ready[row.id] = texts
+    return bad, ready
+
+
+def _alter_postgres(column, new_type, old_type, using) -> None:
+    op.alter_column(
+        _TABLE,
+        column,
+        existing_type=old_type,
+        type_=new_type,
+        existing_nullable=True,
+        postgresql_using=using,
+    )
+
+
+def _rebuild_sqlite(columns, old_type, new_type) -> None:
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            message=_TICKER_INDEX,
+            category=SAWarning,
+        )
+        with op.batch_alter_table(_TABLE) as batch:
+            for column in columns:
+                batch.alter_column(
+                    column,
+                    existing_type=old_type,
+                    type_=new_type,
+                    existing_nullable=True,
+                )
+
+
+def _write_sqlite_canonical_text(bind, canonical) -> None:
+    for row_id, texts in canonical.items():
+        assignments = ", ".join(f"{column} = :{column}" for column in texts)
+        bind.execute(
+            sa.text(f"UPDATE {_TABLE} SET {assignments} WHERE id = :id"),
+            {"id": row_id, **texts},
+        )
+
+
+def _legacy_decimal(value) -> Decimal:
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return Decimal("NaN")
+        return Decimal(repr(value))
+    if isinstance(value, int) and not isinstance(value, bool):
+        return Decimal(value)
+    return Decimal(str(value))
+
+
+def _quantized_legacy(value) -> Decimal:
+    quantized = _legacy_decimal(value).quantize(
+        _QUANTUM, rounding=ROUND_HALF_EVEN
+    )
+    if quantized.is_zero():
+        return abs(quantized)
+    return quantized

@@ -83,8 +83,8 @@ revision `0010`), #130 (delete fund attributes), #132 and #134
 `/review-pr`, Refs #102), and #135 (the backend instrument score and
 weight sets, revision `0011`, Refs #35).
 
-`alembic/versions` runs `0001` to `0012` in one chain
-(`0012_fund_aum_decimal.py` is the head). Run `alembic heads` to check; a
+`alembic/versions` runs `0001` to `0013` in one chain
+(`0013_financial_amounts_decimal.py` is the head). Run `alembic heads` to check; a
 new revision revises the current head. `0001` creates `companies` and
 `financial_metrics` when they are missing, then adds its columns, so
 `alembic upgrade head` on an empty database builds the current schema.
@@ -93,7 +93,9 @@ database; a versioned database behind head stops startup until
 `python setup_database.py` upgrades it after a backup. An unversioned
 database is adopted with
 `python setup_database.py --adopt-existing` only when it already matches
-the models. No new baseline revision was added.
+the models. No new baseline revision was added. `0001` still creates
+the `financial_metrics` money columns as FLOAT; `0013` converts them
+to `NUMERIC(28, 8)` (the 8-place text on SQLite).
 
 #33 (notes and theses): the backend (#91) and the UI and JSON API
 (#104, merged 2026-11-07) are on `master`. The issue is still open.

@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from decimal import Decimal
 
 from sqlalchemy import inspect
 from sqlalchemy.engine import Connection
@@ -235,10 +236,10 @@ def _add_sample_rows(db: Session) -> None:
                 company_id=apple.id,
                 period_end=datetime(2023, 12, 31, tzinfo=timezone.utc),
                 period_type="annual",
-                revenue=383285000000.0,  # $383.285 billion
-                net_income=96995000000.0,  # $96.995 billion
-                total_assets=352755000000.0,
-                total_equity=62146000000.0,
+                revenue=Decimal("383285000000"),  # $383.285 billion
+                net_income=Decimal("96995000000"),  # $96.995 billion
+                total_assets=Decimal("352755000000"),
+                total_equity=Decimal("62146000000"),
                 roe=15.6,  # 15.6%
                 roa=27.5,  # 27.5%
                 gross_margin=44.1,
@@ -250,10 +251,10 @@ def _add_sample_rows(db: Session) -> None:
                 company_id=apple.id,
                 period_end=datetime(2022, 12, 31, tzinfo=timezone.utc),
                 period_type="annual",
-                revenue=394328000000.0,  # $394.328 billion
-                net_income=96995000000.0,  # $96.995 billion
-                total_assets=346747000000.0,
-                total_equity=50672000000.0,
+                revenue=Decimal("394328000000"),  # $394.328 billion
+                net_income=Decimal("96995000000"),  # $96.995 billion
+                total_assets=Decimal("346747000000"),
+                total_equity=Decimal("50672000000"),
                 roe=19.1,  # 19.1%
                 roa=28.0,  # 28.0%
                 gross_margin=43.3,
