@@ -7,6 +7,7 @@ stub, so they never reach that lifespan.
 
 import asyncio
 import hashlib
+import sqlite3
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -153,6 +154,36 @@ def test_dry_run_seed_refuses_an_unversioned_demo_file(tmp_path, capsys):
     captured = capsys.readouterr()
     assert code == 1
     assert "no alembic_version" in captured.err
+    assert "Nothing was changed" in captured.err
+    assert str(database) not in captured.err
+    assert _digest(database) == before
+
+
+@pytest.mark.parametrize("apply", [False, True], ids=["dry_run", "apply"])
+def test_seed_refuses_a_demo_file_with_only_a_revision(
+    tmp_path, capsys, apply
+):
+    database = tmp_path / "version_only.db"
+    connection = sqlite3.connect(database)
+    try:
+        connection.execute(
+            "CREATE TABLE alembic_version "
+            "(version_num VARCHAR(32) NOT NULL PRIMARY KEY)"
+        )
+        connection.execute(
+            "INSERT INTO alembic_version VALUES (?)", (script_head(),)
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    before = _digest(database)
+    argv = ["--database-url", f"sqlite:///{database}"]
+
+    code = seed_demo.main(argv + ["--apply"] if apply else argv)
+
+    captured = capsys.readouterr()
+    assert code == 1
+    assert "records an Alembic revision and has no tables" in captured.err
     assert "Nothing was changed" in captured.err
     assert str(database) not in captured.err
     assert _digest(database) == before

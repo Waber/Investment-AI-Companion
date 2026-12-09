@@ -7,6 +7,7 @@ unchanged. ``python setup_database.py`` stays the explicit upgrade.
 
 import asyncio
 import hashlib
+import sqlite3
 
 import pytest
 from sqlalchemy import inspect, text
@@ -18,10 +19,12 @@ from app.core.database import Base, create_db_engine
 from app.core.migrations import (
     ADOPT_VERSIONED_MESSAGE,
     NOTHING_TO_ADOPT_MESSAGE,
+    VERSION_WITHOUT_TABLES_MESSAGE,
     DatabaseAheadOfCodeError,
     DatabaseNotAtHeadError,
     SchemaMismatchError,
     UnversionedDatabaseError,
+    VersionWithoutTablesError,
 )
 from tests.company_migration import (
     LEGACY_COMPANIES,
@@ -232,3 +235,69 @@ def test_adoption_leaves_a_database_at_head_unchanged(tmp_path):
     engine.dispose()
 
     assert _digest(path) == before
+
+
+def _only_a_version_table(path, revision):
+    connection = sqlite3.connect(path)
+    try:
+        connection.execute(
+            "CREATE TABLE alembic_version "
+            "(version_num VARCHAR(32) NOT NULL PRIMARY KEY)"
+        )
+        if revision is not None:
+            connection.execute(
+                "INSERT INTO alembic_version VALUES (?)", (revision,)
+            )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+@pytest.mark.parametrize("revision", ["head", "0008", "9999_newer"])
+def test_startup_refuses_a_revision_with_no_tables(
+    tmp_path, monkeypatch, revision
+):
+    path = tmp_path / "version_only.db"
+    _only_a_version_table(
+        path, script_head() if revision == "head" else revision
+    )
+    before = _digest(path)
+
+    engine = create_db_engine(f"sqlite:///{path}")
+    with pytest.raises(VersionWithoutTablesError) as error:
+        _start(monkeypatch, engine)
+    engine.dispose()
+
+    assert str(error.value) == VERSION_WITHOUT_TABLES_MESSAGE
+    assert _digest(path) == before
+
+
+@pytest.mark.parametrize("adopt_existing", [False, True])
+def test_setup_refuses_a_revision_with_no_tables(tmp_path, adopt_existing):
+    path = tmp_path / "version_only_setup.db"
+    _only_a_version_table(path, script_head())
+    before = _digest(path)
+
+    engine = create_db_engine(f"sqlite:///{path}")
+    with pytest.raises(VersionWithoutTablesError):
+        database_initializer.init_db(
+            bind=engine, adopt_existing=adopt_existing
+        )
+    engine.dispose()
+
+    assert _digest(path) == before
+
+
+def test_startup_builds_a_database_with_only_an_empty_version_table(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "version_table_only.db"
+    _only_a_version_table(path, None)
+
+    engine = create_db_engine(f"sqlite:///{path}")
+    _start(monkeypatch, engine)
+
+    assert _version(engine) == script_head()
+    with engine.connect() as connection:
+        assert "companies" in inspect(connection).get_table_names()
+    engine.dispose()

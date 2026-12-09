@@ -249,3 +249,36 @@ def test_setup_on_a_file_at_head_says_there_is_nothing_to_upgrade(tmp_path):
     )
     assert "Running `alembic" not in completed.stdout
     assert _digest(path) == before
+
+
+def test_a_revision_with_no_tables_prints_its_fixed_text(tmp_path):
+    from app.core.migrations import VERSION_WITHOUT_TABLES_MESSAGE
+    from tests.company_migration import script_head
+
+    folder = tmp_path / "PRIVATE-FOLDER-NAME"
+    folder.mkdir()
+    path = folder / "version_only.db"
+    connection = sqlite3.connect(path)
+    try:
+        connection.execute(
+            "CREATE TABLE alembic_version "
+            "(version_num VARCHAR(32) NOT NULL PRIMARY KEY)"
+        )
+        connection.execute(
+            "INSERT INTO alembic_version VALUES (?)", (script_head(),)
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    before = _digest(path)
+
+    completed = _run([], path, tmp_path)
+
+    assert completed.returncode == 1
+    assert completed.stderr.splitlines() == [
+        SETUP_FAILED,
+        VERSION_WITHOUT_TABLES_MESSAGE,
+    ]
+    assert "PRIVATE-FOLDER-NAME" not in completed.stdout + completed.stderr
+    assert "Running `alembic" not in completed.stdout
+    assert _digest(path) == before

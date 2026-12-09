@@ -9,7 +9,9 @@ runs ``upgrade head`` only when the caller asks for it
 Application startup passes ``False``: it stops with
 ``DatabaseNotAtHeadError`` so the owner can take a backup and run the
 upgrade on purpose. A revision these scripts do not have raises
-``DatabaseAheadOfCodeError`` on both paths.
+``DatabaseAheadOfCodeError`` on both paths. A revision with no other
+tables raises ``VersionWithoutTablesError``; an ``alembic_version``
+table with no row and no other tables is empty.
 
 Tables without ``alembic_version`` are not migrated on their own.
 Replaying ``0001`` would alter tables that ``create_all`` already
@@ -138,6 +140,16 @@ NOTHING_TO_ADOPT_MESSAGE = (
     "`alembic upgrade head`."
 )
 
+VERSION_WITHOUT_TABLES_MESSAGE = (
+    "This database records an Alembic revision and has no other "
+    "tables. Nothing was changed. The revision says the tables were "
+    "built, so `alembic upgrade head` would not build them again. "
+    "Check that DATABASE_URL names the database you meant, and on "
+    "PostgreSQL the schema. If the tables are gone, restore a backup. "
+    "To build new tables here instead, drop the alembic_version table, "
+    "then run `python setup_database.py`."
+)
+
 AHEAD_OF_CODE_MESSAGE = (
     "This database records an Alembic revision that this version of the "
     "code does not have, so a newer version of the code built or "
@@ -180,6 +192,14 @@ class UnversionedDatabaseError(RuntimeError):
 
     Startup raises this instead of guessing which revision the tables
     came from. The database is left as it was.
+    """
+
+
+class VersionWithoutTablesError(RuntimeError):
+    """``alembic_version`` has a revision and there are no other tables.
+
+    Building the schema would contradict the recorded revision, so
+    nothing ran.
     """
 
 
@@ -246,6 +266,8 @@ def _prepare_connection(connection, *, adopt_existing, upgrade_versioned, say):
     user_tables = names - {"alembic_version"}
     config = _config(connection)
     if not user_tables:
+        if "alembic_version" in names and _recorded_revisions(connection):
+            raise VersionWithoutTablesError(VERSION_WITHOUT_TABLES_MESSAGE)
         if adopt_existing:
             raise SchemaMismatchError(NOTHING_TO_ADOPT_MESSAGE)
         say("The database has no tables. Running `alembic upgrade head`...")
@@ -298,15 +320,19 @@ def _revisions(connection, config):
     with Alembic's "Can't locate revision". After it, every id in the
     result comes from these scripts, not from the database.
     """
-    try:
-        current = MigrationContext.configure(connection).get_current_heads()
-    finally:
-        _end_read(connection)
+    current = _recorded_revisions(connection)
     script = ScriptDirectory.from_config(config)
     known = {revision.revision for revision in script.walk_revisions()}
     if not set(current) <= known:
         raise DatabaseAheadOfCodeError(AHEAD_OF_CODE_MESSAGE)
     return tuple(current), tuple(script.get_heads())
+
+
+def _recorded_revisions(connection):
+    try:
+        return MigrationContext.configure(connection).get_current_heads()
+    finally:
+        _end_read(connection)
 
 
 def _config(connection):

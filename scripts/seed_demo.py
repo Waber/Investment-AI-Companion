@@ -126,6 +126,12 @@ DRY_RUN_OLDER_REVISION_MESSAGE = (
     "--apply: it upgrades the demo file, then seeds it."
 )
 
+REVISION_WITHOUT_TABLES_MESSAGE = (
+    "This SQLite file records an Alembic revision and has no tables. "
+    "Nothing was changed. Delete the file, or run "
+    "`python -m scripts.run_demo` without --keep, to build it again."
+)
+
 NEWER_DEMO_FILE_MESSAGE = (
     "This SQLite file records an Alembic revision that this version of "
     "the code does not have, so a newer version of the code built it. "
@@ -1184,6 +1190,7 @@ def seed_sqlite_database(database_url, *, apply, fixture=None):
         DatabaseAheadOfCodeError,
         DatabaseNotAtHeadError,
         UnversionedDatabaseError,
+        VersionWithoutTablesError,
         prepare_database,
     )
     from app.models.database_models import (
@@ -1211,6 +1218,8 @@ def seed_sqlite_database(database_url, *, apply, fixture=None):
             raise SeedError(DRY_RUN_OLDER_REVISION_MESSAGE) from error
         except DatabaseAheadOfCodeError as error:
             raise SeedError(NEWER_DEMO_FILE_MESSAGE) from error
+        except VersionWithoutTablesError as error:
+            raise SeedError(REVISION_WITHOUT_TABLES_MESSAGE) from error
         session = sessionmaker(
             autocommit=False, autoflush=False, bind=engine
         )()
