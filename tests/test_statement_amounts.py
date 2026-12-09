@@ -207,6 +207,9 @@ def test_the_read_model_does_not_apply_the_write_cap():
         (Decimal("-0"), "0.00000000"),
         (12, "12.00000000"),
         (Decimal("1e-50"), "0.00000000"),
+        (Decimal("-1e-9"), "0.00000000"),
+        (Decimal("0.000000025"), "0.00000002"),
+        (1.000000015, "1.00000002"),
     ],
 )
 def test_the_sqlite_column_stores_the_canonical_text(value, expected):

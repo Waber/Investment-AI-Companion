@@ -55,6 +55,10 @@ EXACT = (
             "0.00000000",
         ),
     ),
+    (
+        (1.000000025, None, None, None, None),
+        ("1.00000002", None, None, None, None),
+    ),
 )
 
 
