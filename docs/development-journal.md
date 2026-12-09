@@ -1,5 +1,87 @@
 # Development Journal
 
+## 2026-12-09 - Security round 1 and QA round 3 fixes on the empty-database migrations (Refs #8, Refs #10)
+
+- Scope: the security review (M1, L1, L2, N1 to N4) and QA round 3
+  test gaps on PR #177 head `800f11a`. Przemek approved fixing all of
+  it in this PR. Eight local commits on
+  `cursor/migrations-from-empty-efd9`, not pushed: the coordinator
+  pushes. Revisions `0002` to `0012` are unchanged; `0013` changed.
+- Round 3 QA result on `800f11a`, recorded here: 3129 passed, 91
+  mutants with 66 killed, and the `AumAmount` refactor checked
+  equivalent with 42,204 checks and 0 mismatches. The coordinator
+  verified `/ui` in Chrome on 2026-12-09: a decimal revenue saved
+  exactly and the edit form prefill was exact.
+- M1: `abs()` on a `Decimal` with an exponent above Emax raises
+  `decimal.Overflow`, an `ArithmeticError` that Pydantic does not
+  turn into a validation error, so `"1e999999999"`, `"-1E+425000000"`
+  and a long digit string were HTTP 500. The cap check uses
+  `copy_abs()`, which only flips the sign and never rounds, and an
+  `ArithmeticError` in the check or the quantize step becomes the cap
+  `ValueError` (422). `quantize_amount`, `MoneyAmount` and 0013's
+  legacy reader catch `ArithmeticError` and use `copy_abs()`. Checked
+  and left alone: the AUM validator only compares (comparisons do not
+  round), the price `abs()` calls run on an already quantized value,
+  and the UI AUM and TER parsers already catch it. A form field above
+  1024 KB is refused by Starlette with HTTP 400 before the form is
+  read, so the `/ui` tests use one million digits; a test pins that
+  the 2,000,000-digit post is 400 with nothing written.
+- N3: the `/ui` metrics form shows `error.amount_range` ("Podaj
+  kwotę od -1e18 do 1e18 albo zostaw pole puste." / "Enter an amount
+  from -1e18 to 1e18, or leave the field empty.") when the model
+  message names the cap. The API message already named it.
+  `1e309` and a 5,000-digit amount moved from the finite-number test
+  to a cap test. `DATABASE_SETUP.md` says the columns hold up to 1e20
+  and the API and form accept 1e18.
+- N4: `_amount_in` refuses `_` in a string, as the TER and AUM form
+  parsers do. The AUM API (`FundAttributesCreate`) still accepts
+  `"1_000"`; that is outside this list and is left for a follow-up.
+- N2: `MoneyAmount.process_result_value` returns `Decimal(0)` for a
+  value that quantizes to zero, so a cell such as `-0.00000000` is
+  not shown as `-0`.
+- L2: SQLite adoption requires the autoincrement id to be declared
+  `INTEGER` (`PRAGMA table_info`) with no primary-key index of origin
+  `pk` (`PRAGMA index_list`). The index check also refuses
+  `WITHOUT ROWID` and a column-level `PRIMARY KEY DESC`, which are not
+  rowid aliases either. PostgreSQL adoption requires an identity, or a
+  default equal to `nextval('<seq>'::regclass)` where `<seq>` is
+  `pg_get_serial_sequence(table, 'id')::regclass::text`. Reading
+  Alembic's `autogen_column_reflect` showed why: it drops a `nextval`
+  default when the sequence is owned by any column with the same
+  name, so `companies_id_seq` on `watchlist_items.id` passed the
+  diff. Reading `alembic/ddl/impl.py`, an identity id is still
+  refused by Alembic's identity comparison, because the models have
+  none; that was not run on PostgreSQL.
+- N1: 0013 checks `sqlite_master` for `_alembic_tmp_financial_metrics`
+  before the upgrade and the downgrade and raises
+  `LeftoverBatchCopyError` with a fixed message (no URL). The check
+  runs before the column read, so it also covers a missing
+  `financial_metrics`. A check in 0012 would have changed 0012, so
+  the 0012 recovery step is in the `DATABASE_SETUP.md`
+  troubleshooting section, with 0013's.
+- L1: the 0013 docstring says the downgrade is lossy (nearest double)
+  and that PostgreSQL `ROUND` rounds a tie away from zero while SQLite
+  and the app round half-even. The SQLite downgrade now writes NULL
+  for a cell that does not read as a finite double (`abc`, `NaN`,
+  `1e400`), where the batch copy cast it to 0.0 or infinity.
+- QA gaps 1 to 5: cap on PUT and on the `/ui` edit, half-even ties
+  (`1.000000025` in the migration table, API `0.000000025`, the
+  column bind), the `-1e-9` and float `1.000000015` binds, the AUM
+  column limits, and the troubleshooting entries for
+  `OversizedStatementAmountError`, `OversizedAumError`, the leftover
+  copy, and `EmptyVersionTableError`. The fixed-guidance list now
+  names the behind-head and empty-version cases.
+- Verification (macOS, no `.env`, `DATABASE_URL` unset, no `demo/`
+  in the worktree, the CI SQLite command): 3176 passed, 2 failed (the
+  known #122 tests in `tests/test_price_bar_migration.py`), 287
+  deselected, coverage 96.70%. black, isort, and flake8 clean on the
+  13 changed Python files. `alembic heads`: `0013 (head)`. PostgreSQL
+  was not run (no server on this Mac); the new integration test (an
+  id default from another table's sequence, and from an unowned
+  sequence) runs in CI.
+- AI model: Claude Opus 5.5 (Claude Code).
+- Time: about 15:17 to 15:36 CET on 2026-12-09.
+
 ## 2026-12-09 - Code review round 1 fixes and money as Numeric on the empty-database migrations (Refs #8, Refs #10)
 
 - Scope: the code review of PR #177 head `3d486d2` (F1 to F5, two
