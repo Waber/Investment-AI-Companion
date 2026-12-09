@@ -5,8 +5,8 @@ from sqlalchemy import engine_from_config, pool
 from alembic import context
 from app.core.config import settings
 from app.core.utc_datetime import UTCDateTime
-from app.models.aum_amount import AumAmount
 from app.models.database_models import Base
+from app.models.money_amount import MoneyAmount
 from app.models.price_amount import PriceAmount
 
 # this is the Alembic Config object, which provides
@@ -46,7 +46,8 @@ def render_item(type_, obj, autogen_context):
     ``PriceAmount`` would be written the same way, as
     ``app.models.price_amount.PriceAmount()``, and that name is not
     imported either. The column is ``NUMERIC(20, 8)`` in a migration.
-    ``AumAmount`` is ``NUMERIC(24, 8)``. Alembic already imports
+    A ``MoneyAmount`` such as ``AumAmount`` is its own ``NUMERIC(p, s)``,
+    ``NUMERIC(24, 8)`` for AUM. Alembic already imports
     ``sqlalchemy as sa``. Autogenerate would render NUMERIC on SQLite
     for a future table too. The live SQLite column is TEXT; a new
     migration still has to say so itself, the way revisions ``0006``
@@ -59,8 +60,8 @@ def render_item(type_, obj, autogen_context):
         return "UTCDateTime(timezone=True)"
     if type_ == "type" and isinstance(obj, PriceAmount):
         return "sa.Numeric(20, 8)"
-    if type_ == "type" and isinstance(obj, AumAmount):
-        return "sa.Numeric(24, 8)"
+    if type_ == "type" and isinstance(obj, MoneyAmount):
+        return f"sa.Numeric({obj.precision}, {obj.scale})"
     return False
 
 
