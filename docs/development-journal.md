@@ -1,5 +1,88 @@
 # Development Journal
 
+## 2026-12-09 - QA and security fixes on the rebased empty-database migrations (Refs #8, Refs #10)
+
+- Scope: the QA and Security findings on PR #177 head `dfc97dd`.
+  Przemek approved fixing all of them in this PR. Local commits on
+  `cursor/migrations-from-empty-efd9`, not pushed (the coordinator
+  pushes after re-verification). No new Alembic revision and no
+  change to `0001`; `0012` is the head.
+- Owner question on issue #10 closed: on 2026-12-09 Przemek approved
+  both scope changes. Adoption stamps head, not `0001` then upgrade.
+  Startup stops on a versioned database behind head instead of
+  upgrading it. The PostgreSQL CI job replaces the local
+  `scripts/test_postgres.py` run log. The issue #10 body says so in
+  "Scope changes".
+- 1, `--adopt-existing` upgraded a versioned database behind head:
+  setup kept the default `upgrade_versioned=True`. Decision: the flag
+  only records existing tables, whatever `upgrade_versioned` says. A
+  versioned database behind head raises `DatabaseNotAtHeadError` with
+  `ADOPT_VERSIONED_MESSAGE`. An empty database is refused too
+  (`SchemaMismatchError`, `NOTHING_TO_ADOPT_MESSAGE`), as recommended.
+  A versioned database at head is left alone, so a repeat succeeds.
+  The test that pinned the old empty-database upgrade is replaced.
+- 1 and 6, progress lines: `prepare_database` and `init_db` take a
+  `report` callable, and setup passes one. The line comes from the
+  code that classified the database, right before the step: "The
+  database has no tables. Running `alembic upgrade head`...",
+  "Current revision 0008, head 0012. Running `alembic upgrade
+  head`...", "already at the Alembic head", or the adoption check line
+  and then "The tables match the models. Running `alembic stamp
+  head`...". The ids printed are known script revisions. Startup
+  passes nothing and stays quiet. No prompt.
+- 2, test gap M01: startup on an unversioned matching file and a
+  dry-run demo seed on a `create_all` demo file now have tests
+  (from QA's probe). They fail on the "do not upgrade means adopt"
+  mutant.
+- 3: the `ThesisSchemaError` text now matches its only case, a file
+  stamped past `0008` without `closed_at`: back up, `alembic stamp
+  0007`, then `python setup_database.py`. An in-process test follows
+  that advice to head.
+- 4, M19: a revision row with no user tables raises
+  `VersionWithoutTablesError` (fixed text, no URL, nothing changed),
+  printed by setup and mapped to a `SeedError` in the demo seed. An
+  empty `alembic_version` table with no other tables is still empty.
+- 5: `uq_companies_ticker` is compared whole: the folded SQLite
+  `CREATE UNIQUE INDEX` text, and the PostgreSQL `indexdef` with or
+  without the schema prefix. Composite, partial, collated (SQLite) and
+  INCLUDE (PostgreSQL) indexes are refused.
+- 7: `_config` sets `prepend_sys_path` to an empty string, so
+  `prepare_database` no longer puts the working directory at the front
+  of `sys.path` on each call. The repository root was not used: it
+  would still be prepended on every call.
+- 8, decision: on SQLite, adoption refuses a trigger or view whose
+  table or SQL names a compared table (whole-word match; a false match
+  only refuses). A view on no compared table is accepted.
+  `DATABASE_SETUP.md` says PostgreSQL triggers and views are not
+  checked, collations are not compared, and PostgreSQL CHECKs are
+  compared by name.
+- 9, decision: `0001` is not changed. Naming the CHECK in the SQLite
+  ADD COLUMN would fix the name only: SQLAlchemy reflects SQLite
+  CHECKs one per line, and ADD COLUMN puts every later column on the
+  same line, so the reflected SQL still differs. A fix needs a table
+  rebuild in `0001`, which is the risky change. `DATABASE_SETUP.md` now
+  limits the claim to a fresh build and describes the round trip. A
+  test pins that the round-trip CHECK is unnamed and still enforced.
+  The PR body sentence "A database built by this branch is the same
+  schema as one `create_all` built and then stamped at head" needs
+  the same narrowing.
+- 10: the head is `0012` in the migrations docstring, the empty-upgrade
+  test docstring, and `docs/HANDOFF.md`; a test checks the HANDOFF
+  sentence against the script head.
+- 11: the two column checks end their own read on a caller's
+  connection and keep a transaction the caller opened. The migrations
+  docstring says the adoption comparison and the stamp are two
+  transactions on one connection.
+- Verification: no `.env`, `DATABASE_URL` unset. macOS, the CI SQLite
+  command: 3069 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 276 deselected, coverage
+  96.55%. black, isort, and flake8 clean on the 15 changed Python
+  files. `alembic heads`: `0012 (head)`. The PostgreSQL tests (new:
+  the weaker `upper(ticker)` index cases) were not run locally; there
+  is no server here, and CI runs them.
+- AI model: Claude Opus 5.5 (Claude Code).
+- Time: about 12:09 to 12:31 CET on 2026-12-09.
+
 ## 2026-12-08 - Rebase the empty-database migrations onto the seed guard (Refs #8, Refs #10)
 
 - Scope: rebase pull request #177 from `0c63be0` onto master
