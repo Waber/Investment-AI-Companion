@@ -279,6 +279,7 @@ def _repo_fund(tmp_path):
         ("abc", "aum must be a number"),
         (object(), "aum must be a number"),
         ("١٢٣", "aum must be a number"),
+        ("1_000", "aum must be a number"),
     ],
     ids=[
         "negative-decimal",
@@ -287,6 +288,7 @@ def _repo_fund(tmp_path):
         "junk-text",
         "object",
         "non-ascii-digits",
+        "digit-separators",
     ],
 )
 def test_repository_rejects_each_bad_aum(tmp_path, bad, message):
