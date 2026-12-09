@@ -8,6 +8,12 @@ Downgrade returns the columns to FLOAT, so each amount becomes the
 nearest double; the way down is lossy. On SQLite a cell that is not a
 finite double becomes NULL, where the copy would have cast it to 0.0.
 
+A text cell that is not plain ASCII, holds ``_``, or has surrounding
+whitespace is not a decimal, the same rule the application reads with
+(``is_plain_decimal_text``). The upgrade refuses its row and the
+downgrade writes NULL. The rule is copied, not imported, so this
+revision does not change when the application does.
+
 PostgreSQL ``ROUND`` rounds a tie in the ninth decimal away from zero.
 SQLite and the application round half-even, so a legacy float can
 differ by ``1e-8`` between the two databases.
@@ -249,7 +255,13 @@ def _legacy_decimal(value) -> Decimal:
         return Decimal(repr(value))
     if isinstance(value, int) and not isinstance(value, bool):
         return Decimal(value)
+    if isinstance(value, str) and not _plain_text(value):
+        raise ValueError("amount text is not a plain decimal")
     return Decimal(str(value))
+
+
+def _plain_text(text: str) -> bool:
+    return text.isascii() and "_" not in text and text == text.strip()
 
 
 def _quantized_legacy(value) -> Decimal:

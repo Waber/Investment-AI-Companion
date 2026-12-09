@@ -130,9 +130,16 @@ async def test_an_unreadable_stored_amount_is_missing_not_500(client):
         db.execute(
             text(
                 "UPDATE financial_metrics SET revenue = 'abc', "
-                "net_income = '1e999' WHERE id = :id"
+                "net_income = '1e999', total_assets = :separator, "
+                "total_liabilities = :digits, total_equity = :space "
+                "WHERE id = :id"
             ),
-            {"id": created["id"]},
+            {
+                "id": created["id"],
+                "separator": "1_000",
+                "digits": "\u0661\u0662",
+                "space": "\xa012",
+            },
         )
         db.commit()
 
@@ -141,6 +148,9 @@ async def test_an_unreadable_stored_amount_is_missing_not_500(client):
     assert response.status_code == 200, response.text
     assert response.json()["revenue"] is None
     assert response.json()["net_income"] is None
+    assert response.json()["total_assets"] is None
+    assert response.json()["total_liabilities"] is None
+    assert response.json()["total_equity"] is None
     page = await client.get(f"/ui/instruments/{company_id}")
     assert page.status_code == 200
     assert "Unreadable" not in page.text
@@ -260,7 +270,21 @@ def test_the_column_reads_negative_zero_as_zero(cell):
         assert format(value, "f") == "0"
 
 
-@pytest.mark.parametrize("cell", ["abc", "1e20", "NaN"])
+_NOT_PLAIN = ["1_000", "\u0661\u0662", "\xa012", " 12", "12\n"]
+_NOT_PLAIN_IDS = [
+    "separator",
+    "arabic_indic",
+    "no_break_space",
+    "lead",
+    "trail",
+]
+
+
+@pytest.mark.parametrize(
+    "cell",
+    ["abc", "1e20", "NaN", *_NOT_PLAIN],
+    ids=["abc", "1e20", "nan", *_NOT_PLAIN_IDS],
+)
 def test_the_column_reads_a_bad_cell_as_unreadable(cell):
     from sqlalchemy.dialects import sqlite
 
