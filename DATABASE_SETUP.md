@@ -87,6 +87,14 @@ so startup and `python setup_database.py` stop with
 meant, or restore a backup. An `alembic_version` table with no row is
 empty and is built as usual.
 
+`alembic upgrade head` on an empty database builds the same schema
+as the models. `alembic downgrade base` keeps `companies` and
+`financial_metrics`, so a later `alembic upgrade head` on SQLite adds
+`instrument_type` to the kept table with `ALTER TABLE`. That CHECK is
+enforced but has no name, unlike the `ck_companies_instrument_type`
+a fresh build has. The database is versioned, so adoption does not
+compare it.
+
 A database that already has tables and no `alembic_version` is left
 unchanged. `--adopt-existing` compares it with the current models:
 tables, columns, column types, nullability, server defaults, indexes
