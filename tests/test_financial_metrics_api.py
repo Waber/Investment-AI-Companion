@@ -49,6 +49,6 @@ async def test_create_financial_metrics_accepts_documented_fields(client):
     assert metrics_response.status_code == 201
     created = metrics_response.json()
     assert created["company_id"] == company_id
-    assert created["revenue"] == 1_000_000.0
+    assert created["revenue"] == "1000000.00000000"
     assert created["net_margin"] == 0.20
     assert created["ev_ebitda"] == 18.0

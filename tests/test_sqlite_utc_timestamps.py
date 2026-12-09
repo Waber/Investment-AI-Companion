@@ -226,7 +226,7 @@ async def test_update_rejects_null_period_end_and_keeps_omitted(client):
     omitted = await client.put(f"{METRICS}{metrics_id}", json={"revenue": 4.5})
     assert omitted.status_code == 200, omitted.text
     assert omitted.json()["period_end"] == original
-    assert omitted.json()["revenue"] == 4.5
+    assert omitted.json()["revenue"] == "4.50000000"
 
 
 def test_put_period_end_schema_is_not_nullable():

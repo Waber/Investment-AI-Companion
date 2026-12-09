@@ -98,7 +98,12 @@ async def test_missing_update_returns_404_without_writes(
     "resource,model,payload",
     [
         ("companies", CompanyDB, {"description": "Changed"}),
-        ("financial-metrics", FinancialMetricsDB, {"revenue": 2000.0}),
+        ("financial-metrics", FinancialMetricsDB, {"roe": 0.5}),
+        (
+            "financial-metrics",
+            FinancialMetricsDB,
+            {"revenue": "2000.00000000"},
+        ),
     ],
 )
 async def test_existing_update_succeeds_and_persists(
@@ -116,7 +121,7 @@ async def test_existing_update_succeeds_and_persists(
         stored = db.get(model, record_id)
         for field, value in payload.items():
             assert response.json()[field] == value
-            assert getattr(stored, field) == value
+            assert str(getattr(stored, field)) == str(value)
 
 
 @pytest.mark.asyncio

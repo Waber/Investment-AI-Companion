@@ -1,7 +1,34 @@
 from datetime import datetime, timezone
-from typing import Optional
+from decimal import Decimal
+from typing import Annotated, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PlainSerializer,
+    field_validator,
+)
+
+from app.models.money_amount import UnreadableAmount
+from app.models.statement_amount import (
+    STATEMENT_COLUMNS,
+    quantize_statement_amount,
+    statement_amount_to_json,
+)
+
+STATEMENT_AMOUNT_MAX = Decimal("1e18")
+_AMOUNT_JSON = (
+    " as a JSON string with 8 decimal places. A JSON number or a "
+    "numeric string is accepted on input, from -1e18 to 1e18. "
+    "Null when unknown."
+)
+StatementMoney = Annotated[
+    Decimal,
+    PlainSerializer(
+        statement_amount_to_json, return_type=str, when_used="json"
+    ),
+]
 
 
 class FinancialMetricsBase(BaseModel):
@@ -9,14 +36,21 @@ class FinancialMetricsBase(BaseModel):
 
     model_config = ConfigDict(allow_inf_nan=False)
 
-    # Statement values
-    revenue: Optional[float] = Field(None, description="Revenue")
-    net_income: Optional[float] = Field(None, description="Net income")
-    total_assets: Optional[float] = Field(None, description="Total assets")
-    total_liabilities: Optional[float] = Field(
-        None, description="Total liabilities"
+    revenue: Optional[StatementMoney] = Field(
+        None, description="Revenue" + _AMOUNT_JSON
     )
-    total_equity: Optional[float] = Field(None, description="Total equity")
+    net_income: Optional[StatementMoney] = Field(
+        None, description="Net income" + _AMOUNT_JSON
+    )
+    total_assets: Optional[StatementMoney] = Field(
+        None, description="Total assets" + _AMOUNT_JSON
+    )
+    total_liabilities: Optional[StatementMoney] = Field(
+        None, description="Total liabilities" + _AMOUNT_JSON
+    )
+    total_equity: Optional[StatementMoney] = Field(
+        None, description="Total equity" + _AMOUNT_JSON
+    )
 
     # Profitability ratios
     roe: Optional[float] = Field(None, description="Return on Equity (ROE)")
@@ -61,8 +95,39 @@ class FinancialMetricsBase(BaseModel):
     )
     ev_ebitda: Optional[float] = Field(None, description="EV/EBITDA ratio")
 
+    @field_validator(*STATEMENT_COLUMNS, mode="before")
+    @classmethod
+    def _amount_in(cls, value):
+        if value is None or isinstance(value, UnreadableAmount):
+            return None
+        if isinstance(value, bool):
+            raise ValueError("boolean is not a number")
+        if isinstance(value, float):
+            return Decimal(str(value))
+        if isinstance(value, int):
+            return Decimal(value)
+        if isinstance(value, str) and not value.isascii():
+            raise ValueError("amount must use ASCII digits")
+        return value
 
-class FinancialMetricsCreate(FinancialMetricsBase):
+
+class FinancialMetricsWrite(FinancialMetricsBase):
+    """Fields a caller may send, with the statement-amount cap."""
+
+    @field_validator(*STATEMENT_COLUMNS)
+    @classmethod
+    def _amount_fits(cls, value: Optional[Decimal]) -> Optional[Decimal]:
+        if value is None:
+            return None
+        if abs(value) > STATEMENT_AMOUNT_MAX:
+            raise ValueError("amount must be from -1e18 to 1e18")
+        quantized = quantize_statement_amount(value)
+        if quantized == 0:
+            return Decimal(0)
+        return quantized
+
+
+class FinancialMetricsCreate(FinancialMetricsWrite):
     """Model for creating new financial metrics."""
 
     company_id: int = Field(..., description="Company ID")
@@ -78,7 +143,7 @@ class FinancialMetricsCreate(FinancialMetricsBase):
     )
 
 
-class FinancialMetricsUpdate(FinancialMetricsBase):
+class FinancialMetricsUpdate(FinancialMetricsWrite):
     """Partial update of financial metrics.
 
     ``period_end`` may be omitted. The repository then leaves the stored

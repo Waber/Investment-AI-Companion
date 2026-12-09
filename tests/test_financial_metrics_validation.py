@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -6,6 +8,7 @@ from sqlalchemy import select
 
 from app.models import financial_metrics as fm
 from app.models.database_models import FinancialMetricsDB
+from app.models.statement_amount import STATEMENT_COLUMNS
 
 METRIC_FIELDS = (
     "revenue",
@@ -84,6 +87,9 @@ def test_metrics_accept_finite_values_and_explicit_none(schema, field, value):
     actual = getattr(metrics, field)
     if value is None:
         assert actual is None
+    elif field in STATEMENT_COLUMNS:
+        assert isinstance(actual, Decimal)
+        assert actual == Decimal(str(value))
     else:
         assert isinstance(actual, float)
         assert actual == float(value)
@@ -170,8 +176,8 @@ async def test_api_update_preserves_finite_and_optional_semantics(
     )
     assert response.status_code == 200
     updated = response.json()
-    assert updated["revenue"] == -12.5
-    assert updated["net_income"] == 0.0
+    assert updated["revenue"] == "-12.50000000"
+    assert updated["net_income"] == "0.00000000"
     assert updated["roe"] == created_metrics["roe"]
 
     response = await client.put(
@@ -182,8 +188,8 @@ async def test_api_update_preserves_finite_and_optional_semantics(
     with client.app.state.testing_session_local() as db:
         stored = db.get(FinancialMetricsDB, created_metrics["id"])
         assert stored.roe is None
-        assert stored.revenue == -12.5
-        assert stored.net_income == 0.0
+        assert stored.revenue == Decimal("-12.5")
+        assert stored.net_income == Decimal(0)
     listing = await client.get(METRICS_URL)
     assert listing.status_code == 200
     assert listing.json() == [response.json()]
