@@ -10,12 +10,19 @@ from tests.company_migration import (
     downgrade_to,
     upgrade_to,
 )
-from tests.test_financial_amount_migration import COLUMNS, EXACT, _version
+from tests.test_financial_amount_migration import (
+    COLUMNS,
+    SHARED_EXACT,
+    TIE,
+    _version,
+)
 from tests.test_statement_amounts import _WIDE
 
 pytestmark = pytest.mark.integration
 
 SCHEMA = "statement_amounts_0013"
+TIE_AWAY_FROM_ZERO = ("1.00000003", None, None, None, None)
+EXACT = SHARED_EXACT + ((TIE, TIE_AWAY_FROM_ZERO),)
 
 
 def _scratch(connection, schema):
