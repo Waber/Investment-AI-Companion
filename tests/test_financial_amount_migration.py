@@ -24,7 +24,7 @@ COLUMNS = (
 
 # One row per case: (revenue, net_income, total_assets,
 # total_liabilities, total_equity) as floats, then the expected text.
-EXACT = (
+SHARED_EXACT = (
     (
         (383285000000.0, 96995000000.0, 352755000000.0, None, 62146000000.0),
         (
@@ -55,11 +55,11 @@ EXACT = (
             "0.00000000",
         ),
     ),
-    (
-        (1.000000025, None, None, None, None),
-        ("1.00000002", None, None, None, None),
-    ),
 )
+
+TIE = (1.000000025, None, None, None, None)
+TIE_HALF_EVEN = ("1.00000002", None, None, None, None)
+EXACT = SHARED_EXACT + ((TIE, TIE_HALF_EVEN),)
 
 
 def _version(connection):
