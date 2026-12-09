@@ -20,6 +20,11 @@ those tables. ``adopt_existing`` compares the live schema with the
 models. A match runs ``stamp head`` and leaves every row in place.
 A mismatch changes nothing. Stamping ``0001`` and upgrading would
 be the wrong record: the tables are already at head.
+
+The comparison and the stamp use one connection but two transactions:
+each catalog read is rolled back before Alembic opens its own. A
+schema change made by another client between the two is not seen.
+Adoption is a one-off owner step on a database nothing else writes to.
 """
 
 import re

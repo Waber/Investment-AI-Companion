@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 from sqlalchemy import inspect
+from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 
 from app.core.database import engine
@@ -15,6 +16,18 @@ from app.models.database_models import (
 # that revision, and an unversioned one stops before this check. The
 # check stops a database that was stamped past 0001 without them.
 _COMPANY_COLUMNS = ("instrument_type", "isin")
+
+
+def _column_names(bind, table: str) -> set[str] | None:
+    opened_here = isinstance(bind, Connection) and not bind.in_transaction()
+    try:
+        inspector = inspect(bind)
+        if table not in inspector.get_table_names():
+            return None
+        return {column["name"] for column in inspector.get_columns(table)}
+    finally:
+        if opened_here and bind.in_transaction():
+            bind.rollback()
 
 
 class CompanySchemaError(RuntimeError):
@@ -37,10 +50,9 @@ def require_company_instrument_columns(db_engine) -> None:
     for a ``companies`` without these columns that is usually
     ``base``.
     """
-    inspector = inspect(db_engine)
-    if "companies" not in inspector.get_table_names():
+    present = _column_names(db_engine, "companies")
+    if present is None:
         return
-    present = {column["name"] for column in inspector.get_columns("companies")}
     missing = [name for name in _COMPANY_COLUMNS if name not in present]
     if not missing:
         return
@@ -77,11 +89,8 @@ def require_thesis_closed_at_column(db_engine) -> None:
     message says to stamp the revision the tables really have, which
     for a ``theses`` without ``closed_at`` is usually ``0007``.
     """
-    inspector = inspect(db_engine)
-    if "theses" not in inspector.get_table_names():
-        return
-    present = {column["name"] for column in inspector.get_columns("theses")}
-    if "closed_at" in present:
+    present = _column_names(db_engine, "theses")
+    if present is None or "closed_at" in present:
         return
     raise ThesisSchemaError(
         "theses is missing closed_at. This database was stamped with "
