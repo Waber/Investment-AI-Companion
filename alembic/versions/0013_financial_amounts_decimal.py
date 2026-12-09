@@ -100,18 +100,18 @@ def _refuse_leftover_copy(bind) -> None:
     leftover = bind.execute(
         sa.text(
             "SELECT name FROM sqlite_master "
-            "WHERE type = 'table' AND name = :name"
+            "WHERE type = 'table' AND lower(name) = :name"
         ),
         {"name": _LEFTOVER},
     ).scalar()
     if leftover is None:
         return
     raise LeftoverBatchCopyError(
-        f"The database has a table named {_LEFTOVER}, left by an "
+        f"The database has a table named {leftover}, left by an "
         "earlier migration of financial_metrics that did not finish. "
         "Nothing was changed. Back up the database file. If "
         "financial_metrics still has every row, drop "
-        f"{_LEFTOVER} and run the migration again. If "
+        f"{leftover} and run the migration again. If "
         "financial_metrics is missing, restore the backup taken before "
         "that migration."
     )
