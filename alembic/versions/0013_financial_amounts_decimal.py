@@ -7,7 +7,7 @@ Create Date: 2026-12-09
 
 import math
 import warnings
-from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
+from decimal import ROUND_HALF_EVEN, Decimal
 
 import sqlalchemy as sa
 from sqlalchemy.exc import SAWarning
@@ -31,6 +31,7 @@ _NUMERIC = sa.Numeric(28, 8)
 _ABS_LIMIT = "100000000000000000000"
 _LIMIT = Decimal(_ABS_LIMIT)
 _QUANTUM = Decimal("0.00000001")
+_LEFTOVER = "_alembic_tmp_financial_metrics"
 _TICKER_INDEX = (
     "Skipped unsupported reflection of "
     "expression-based index uq_companies_ticker"
@@ -41,8 +42,13 @@ class OversizedStatementAmountError(RuntimeError):
     """A legacy amount does not fit ``NUMERIC(28, 8)``; nothing changed."""
 
 
+class LeftoverBatchCopyError(RuntimeError):
+    pass
+
+
 def upgrade() -> None:
     bind = op.get_bind()
+    _refuse_leftover_copy(bind)
     columns = _present_columns(bind)
     if not columns:
         return
@@ -60,6 +66,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     bind = op.get_bind()
+    _refuse_leftover_copy(bind)
     columns = _present_columns(bind)
     if not columns:
         return
@@ -70,6 +77,29 @@ def downgrade() -> None:
             )
         return
     _rebuild_sqlite(columns, sa.Text(), sa.Float())
+
+
+def _refuse_leftover_copy(bind) -> None:
+    if bind.dialect.name != "sqlite":
+        return
+    leftover = bind.execute(
+        sa.text(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name = :name"
+        ),
+        {"name": _LEFTOVER},
+    ).scalar()
+    if leftover is None:
+        return
+    raise LeftoverBatchCopyError(
+        f"The database has a table named {_LEFTOVER}, left by an "
+        "earlier migration of financial_metrics that did not finish. "
+        "Nothing was changed. Back up the database file. If "
+        "financial_metrics still has every row, drop "
+        f"{_LEFTOVER} and run the migration again. If "
+        "financial_metrics is missing, restore the backup taken before "
+        "that migration."
+    )
 
 
 def _present_columns(bind):
@@ -123,12 +153,12 @@ def _sqlite_legacy_rows(bind, columns):
                 continue
             try:
                 quantized = _quantized_legacy(value)
-            except (InvalidOperation, ValueError):
+            except (ArithmeticError, ValueError):
                 quantized = None
             if (
                 quantized is None
                 or not quantized.is_finite()
-                or abs(quantized) >= _LIMIT
+                or quantized.copy_abs() >= _LIMIT
             ):
                 bad.append(row.id)
                 break
@@ -191,5 +221,5 @@ def _quantized_legacy(value) -> Decimal:
         _QUANTUM, rounding=ROUND_HALF_EVEN
     )
     if quantized.is_zero():
-        return abs(quantized)
+        return Decimal(0).quantize(_QUANTUM)
     return quantized
