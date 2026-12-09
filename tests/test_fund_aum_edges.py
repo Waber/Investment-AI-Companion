@@ -483,3 +483,46 @@ def test_the_aum_column_binds_its_largest_amount():
     assert AumAmount().process_bind_param(largest, sqlite.dialect()) == (
         "9999999999999999.99999999"
     )
+
+
+@pytest.mark.parametrize(
+    "cell",
+    ["1_000", "\u0661\u0662", "\xa012", " 12", "12\n"],
+    ids=["separator", "arabic_indic", "no_break_space", "lead", "trail"],
+)
+def test_the_aum_column_reads_a_cell_that_is_not_plain_as_unreadable(cell):
+    from sqlalchemy.dialects import sqlite
+
+    from app.models.aum_amount import AumAmount, UnreadableAum
+
+    value = AumAmount().process_result_value(cell, sqlite.dialect())
+
+    assert isinstance(value, UnreadableAum)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "cell",
+    ["1_000", "\u0661\u0662", "\xa012"],
+    ids=["separator", "arabic_indic", "no_break_space"],
+)
+async def test_api_returns_null_for_a_stored_aum_that_is_not_plain(
+    client, cell
+):
+    company_id, body = await _fund(client, "QPLN", "10")
+    session = client.app.state.testing_session_local()
+    try:
+        session.execute(
+            text("UPDATE fund_attributes SET aum = :aum WHERE id = :id"),
+            {"aum": cell, "id": body["id"]},
+        )
+        session.commit()
+    finally:
+        session.close()
+
+    response = await client.get(
+        f"/api/v1/instruments/{company_id}/fund-attributes"
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["aum"] is None

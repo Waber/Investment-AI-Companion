@@ -13,6 +13,10 @@ class UnreadableAmount:
         return f"{type(self).__name__}()"
 
 
+def is_plain_decimal_text(text: str) -> bool:
+    return text.isascii() and "_" not in text and text == text.strip()
+
+
 def quantize_amount(value, *, precision, scale, label):
     """Round ``value`` half-even to ``scale`` places inside the column."""
     quantum = Decimal(1).scaleb(-scale)
@@ -87,6 +91,8 @@ class MoneyAmount(TypeDecorator):
         try:
             if isinstance(value, Decimal):
                 number = value
+            elif isinstance(value, str) and not is_plain_decimal_text(value):
+                return self.unreadable()
             else:
                 number = Decimal(str(value))
             if not number.is_finite():

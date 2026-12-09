@@ -193,8 +193,28 @@ def test_0013_reads_back_through_the_model_as_decimals(tmp_path):
 
 @pytest.mark.parametrize(
     "bad",
-    ["'NaN'", "1e999", "-1e999", "1e20", "-1e20", "'abc'"],
-    ids=["nan", "infinity", "minus_infinity", "limit", "minus_limit", "text"],
+    [
+        "'NaN'",
+        "1e999",
+        "-1e999",
+        "1e20",
+        "-1e20",
+        "'abc'",
+        "'1_000'",
+        "'\u0661\u0662'",
+        "'\xa012'",
+    ],
+    ids=[
+        "nan",
+        "infinity",
+        "minus_infinity",
+        "limit",
+        "minus_limit",
+        "text",
+        "separator",
+        "arabic_indic",
+        "no_break_space",
+    ],
 )
 def test_0013_refuses_an_amount_that_does_not_fit(tmp_path, bad):
     engine, connection = _at_0012(tmp_path / "bad.db")
@@ -284,6 +304,34 @@ def test_0013_downgrade_clears_a_cell_a_float_cannot_hold(tmp_path):
             "total_liabilities = '-Infinity', total_equity = '12.5' "
             "WHERE id = 1"
         )
+    )
+    connection.commit()
+    try:
+        downgrade_to(connection, "0012")
+        connection.commit()
+
+        assert _version(connection) == "0012"
+        assert tuple(_stored(connection, 1)) == (None, None, None, None, 12.5)
+    finally:
+        connection.close()
+        engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "cell",
+    ["1_000", "\u0661\u0662", "\xa012", " 12"],
+    ids=["separator", "arabic_indic", "no_break_space", "lead"],
+)
+def test_0013_downgrade_clears_a_cell_that_is_not_plain(tmp_path, cell):
+    engine, connection = _at_0012(tmp_path / "plain.db")
+    upgrade_to(connection, "0013")
+    _insert(connection, 1, (None,) * 5)
+    connection.execute(
+        text(
+            "UPDATE financial_metrics SET revenue = :cell, "
+            "total_equity = '12.5' WHERE id = 1"
+        ),
+        {"cell": cell},
     )
     connection.commit()
     try:
