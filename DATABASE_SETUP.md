@@ -180,7 +180,10 @@ postgresql://username:password@host:port/database_name
    - `revenue`, `net_income`, `total_assets`, `total_liabilities`, and
      `total_equity` are exact decimals: `NUMERIC(28, 8)` on PostgreSQL,
      the 8-place text on SQLite (revision `0013`). The ratio columns
-     are floats.
+     are floats. The columns hold up to `1e20`, but the API and the
+     `/ui` form accept only `-1e18` to `1e18`, so a legacy row above
+     that is shown and must be lowered or cleared before its period
+     can be saved again.
 
 ### Relationships
 
@@ -202,7 +205,9 @@ It runs only against an empty SQLite file unless `--allow-sample-seed` is passed
 
 When `python setup_database.py` fails, it prints `Database setup failed.` and a line such as `Error type: OperationalError. See Troubleshooting in DATABASE_SETUP.md.` The driver's own message is not printed, because it can contain the URL and the password. `OperationalError` usually means one of the issues below, or a wrong user or password in `DATABASE_URL`.
 
-Some failures print their own fixed guidance instead of the `Error type` line, because that text holds no URL: a database with tables and no `alembic_version` (run `python setup_database.py --adopt-existing` when the tables match this version), an adoption the schema check refused, a database at a revision this code does not have, a revision with no tables, and a table missing columns from revision `0001` or `0008`.
+Some failures print their own fixed guidance instead of the `Error type` line, because that text holds no URL: a database with tables and no `alembic_version` (run `python setup_database.py --adopt-existing` when the tables match this version), an adoption the schema check refused, a database behind the Alembic head, a database at a revision this code does not have, a revision with no tables, an `alembic_version` table with no revision in it (`EmptyVersionTableError`), and a table missing columns from revision `0001` or `0008`.
+
+A revision that stops on legacy data prints only `Error type: <name>`. `alembic upgrade head` run on its own prints the full message, which names the row ids and no URL. Those revisions are listed under Common Issues below.
 
 ### Common Issues
 
@@ -229,6 +234,47 @@ Some failures print their own fixed guidance instead of the `Error type` line, b
    Error: port 5432 is already in use
    ```
    **Solution**: Check if another PostgreSQL instance is running
+
+5. **`OversizedStatementAmountError` (revision `0013`)**
+
+   A `financial_metrics` row has a revenue, net income, total assets,
+   total liabilities, or total equity that is not finite, is text
+   that is not a number, or is `1e20` or more after rounding to 8
+   places. Nothing was changed. **Solution**: Take a backup. Run
+   `alembic upgrade head` to see the ids. Correct those cells, or set
+   them to NULL, then run `python setup_database.py` again.
+
+6. **`OversizedAumError` (revision `0012`)**
+
+   A `fund_attributes.aum` is not finite, is text that is not a
+   number, or is `1e16` or more after rounding to 8 places. Nothing
+   was changed. **Solution**: Take a backup. Run `alembic upgrade head`
+   to see the ids. Correct those amounts, or set `aum`,
+   `aum_currency`, and `aum_as_of` to NULL together, then run setup
+   again.
+
+7. **`LeftoverBatchCopyError` (revision `0013`), or `table
+   _alembic_tmp_fund_attributes already exists` (revision `0012`)**
+
+   A SQLite rebuild that did not finish can leave a copy table named
+   `_alembic_tmp_<table>`, and the next run cannot create it again.
+   Revision `0013` stops before any change. **Solution**: Stop the
+   application and copy the database file. If `financial_metrics`
+   (or `fund_attributes` for `0012`) still has every row, drop the
+   `_alembic_tmp_` table with `sqlite3`, for example
+   `DROP TABLE _alembic_tmp_financial_metrics;`, and run setup again.
+   If the original table is missing, restore the copy taken before
+   the upgrade.
+
+8. **`EmptyVersionTableError`**
+
+   The database has tables and an `alembic_version` table with no
+   revision in it, for example after `alembic stamp base`. Nothing
+   was changed. **Solution**: Follow the printed message. When the
+   tables match this version, take a backup, drop the empty
+   `alembic_version` table, and run
+   `python setup_database.py --adopt-existing`. When an older version
+   built them, see "Upgrading an existing database" above.
 
 ### PostgreSQL Commands
 
