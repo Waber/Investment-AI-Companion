@@ -65,6 +65,19 @@ _SQL_QUOTED = re.compile(
     )
 )
 
+_SQLITE_UPPER_TICKER = (
+    "createuniqueindexuq_companies_tickeroncompanies(upper(ticker))"
+)
+
+# Current PostgreSQL writes the table in pg_indexes with its schema.
+# Older versions leave the schema out when it is on the search_path.
+# Both spellings are accepted; anything after the key list, such as
+# WHERE or INCLUDE, is not.
+_POSTGRES_UPPER_TICKER = (
+    "CREATE UNIQUE INDEX uq_companies_ticker ON {table} "
+    "USING btree (upper((ticker)::text))"
+)
+
 _COMPARED = (
     "tables, columns, column types, nullability, server defaults, "
     "indexes, unique constraints, foreign keys, and CHECK constraints "
@@ -475,10 +488,12 @@ def _folded_sql(sql):
 
 
 def _upper_ticker_index_present(connection):
-    """True when ``uq_companies_ticker`` is unique on ``upper(ticker)``.
+    """True when ``uq_companies_ticker`` is exactly the models' index.
 
     The autogenerate diff does not include this index on SQLite.
-    A database that is missing it must not be stamped as head.
+    A database that is missing it must not be stamped as head. The
+    whole definition is compared, so a composite, partial, or collated
+    index with the same name is a mismatch.
     """
     if connection.dialect.name == "sqlite":
         sql = connection.execute(
@@ -487,19 +502,19 @@ def _upper_ticker_index_present(connection):
                 "WHERE type = 'index' AND name = 'uq_companies_ticker'"
             )
         ).scalar()
-        if not sql:
-            return False
-        compact = "".join(sql.split()).lower()
-        return "unique" in compact and "upper(ticker)" in compact
-    indexdef = connection.execute(
+        return sql is not None and _folded_sql(sql) == _SQLITE_UPPER_TICKER
+    row = connection.execute(
         text(
-            "SELECT indexdef FROM pg_indexes "
+            "SELECT indexdef, quote_ident(current_schema()) FROM pg_indexes "
             "WHERE schemaname = current_schema() "
             "AND tablename = 'companies' "
             "AND indexname = 'uq_companies_ticker'"
         )
-    ).scalar()
-    if not indexdef:
+    ).first()
+    if row is None:
         return False
-    folded = "".join(indexdef.split()).lower()
-    return "unique" in folded and "upper(" in folded and "ticker" in folded
+    indexdef, schema = row
+    return indexdef in {
+        _POSTGRES_UPPER_TICKER.format(table=table)
+        for table in ("companies", f"{schema}.companies")
+    }

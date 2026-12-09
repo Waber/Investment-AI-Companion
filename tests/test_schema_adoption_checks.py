@@ -157,8 +157,21 @@ def test_adoption_refuses_a_database_missing_a_server_default(tmp_path):
         None,
         "CREATE UNIQUE INDEX uq_companies_ticker ON companies (ticker)",
         "CREATE INDEX uq_companies_ticker ON companies (upper(ticker))",
+        "CREATE UNIQUE INDEX uq_companies_ticker "
+        "ON companies (upper(ticker), id)",
+        "CREATE UNIQUE INDEX uq_companies_ticker "
+        "ON companies (upper(ticker)) WHERE is_active",
+        "CREATE UNIQUE INDEX uq_companies_ticker "
+        "ON companies (upper(ticker) COLLATE NOCASE)",
     ],
-    ids=["missing", "raw_column", "not_unique"],
+    ids=[
+        "missing",
+        "raw_column",
+        "not_unique",
+        "composite",
+        "partial",
+        "collated",
+    ],
 )
 def test_adoption_refuses_a_wrong_upper_ticker_index(tmp_path, replacement):
     path = tmp_path / "index.db"
@@ -171,6 +184,29 @@ def test_adoption_refuses_a_wrong_upper_ticker_index(tmp_path, replacement):
     engine.dispose()
 
     _assert_refused_and_unchanged(path)
+
+
+def test_adoption_accepts_the_upper_ticker_index_in_other_spacing(tmp_path):
+    path = tmp_path / "spacing.db"
+    _build(path, Base.metadata)
+    engine = create_db_engine(f"sqlite:///{path}")
+    with engine.begin() as connection:
+        connection.execute(text("DROP INDEX uq_companies_ticker"))
+        connection.execute(
+            text(
+                "create unique index uq_companies_ticker "
+                "on companies ( UPPER( ticker ) )"
+            )
+        )
+
+    init_db(bind=engine, adopt_existing=True)
+
+    with engine.connect() as connection:
+        version = connection.execute(
+            text("SELECT version_num FROM alembic_version")
+        ).scalar()
+    engine.dispose()
+    assert version == script_head()
 
 
 def test_adoption_of_a_matching_database_raises_no_reflection_warning(
