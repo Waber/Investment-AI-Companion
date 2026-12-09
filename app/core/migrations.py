@@ -209,11 +209,7 @@ class UnversionedDatabaseError(RuntimeError):
 
 
 class VersionWithoutTablesError(RuntimeError):
-    """``alembic_version`` has a revision and there are no other tables.
-
-    Building the schema would contradict the recorded revision, so
-    nothing ran.
-    """
+    """``alembic_version`` has a revision and there are no other tables."""
 
 
 class SchemaMismatchError(RuntimeError):
@@ -320,7 +316,6 @@ def _adopt(connection, config, *, adopt_existing, say):
 
 
 def _named(revisions):
-    """Revision ids for a progress line. An empty version table is base."""
     return ", ".join(sorted(revisions)) or "base"
 
 
@@ -330,8 +325,7 @@ def _revisions(connection, config):
     A revision the script directory does not know raises
     ``DatabaseAheadOfCodeError``. Without this check the caller would
     get the "behind head" advice, and the upgrade it suggests fails
-    with Alembic's "Can't locate revision". After it, every id in the
-    result comes from these scripts, not from the database.
+    with Alembic's "Can't locate revision".
     """
     current = _recorded_revisions(connection)
     script = ScriptDirectory.from_config(config)
