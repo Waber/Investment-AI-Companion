@@ -157,6 +157,7 @@ def printable_setup_errors() -> tuple[type[Exception], ...]:
         DatabaseNotAtHeadError,
         SchemaMismatchError,
         UnversionedDatabaseError,
+        VersionWithoutTablesError,
     )
 
     return (
@@ -166,6 +167,7 @@ def printable_setup_errors() -> tuple[type[Exception], ...]:
         DatabaseNotAtHeadError,
         SchemaMismatchError,
         UnversionedDatabaseError,
+        VersionWithoutTablesError,
     )
 
 

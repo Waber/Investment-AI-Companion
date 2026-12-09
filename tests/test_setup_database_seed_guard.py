@@ -949,6 +949,7 @@ def test_the_printable_errors_are_the_fixed_text_errors():
         DatabaseNotAtHeadError,
         SchemaMismatchError,
         UnversionedDatabaseError,
+        VersionWithoutTablesError,
     )
 
     assert set(setup_database.printable_setup_errors()) == {
@@ -958,6 +959,7 @@ def test_the_printable_errors_are_the_fixed_text_errors():
         DatabaseNotAtHeadError,
         SchemaMismatchError,
         UnversionedDatabaseError,
+        VersionWithoutTablesError,
     }
 
 
