@@ -241,6 +241,22 @@ def test_the_column_reads_a_cell_as_a_decimal(cell, expected):
     )
 
 
+@pytest.mark.parametrize(
+    "cell",
+    ["-0", "-0.00000000", "-0.000000001", Decimal("-0E-8"), -0.0],
+    ids=["minus_zero", "minus_zero_places", "rounds_to_zero", "pg", "float"],
+)
+def test_the_column_reads_negative_zero_as_zero(cell):
+    from sqlalchemy.dialects import postgresql, sqlite
+
+    for dialect in (sqlite.dialect(), postgresql.dialect()):
+        value = StatementAmount().process_result_value(cell, dialect)
+
+        assert value == 0
+        assert not value.is_signed()
+        assert format(value, "f") == "0"
+
+
 @pytest.mark.parametrize("cell", ["abc", "1e20", "NaN"])
 def test_the_column_reads_a_bad_cell_as_unreadable(cell):
     from sqlalchemy.dialects import sqlite

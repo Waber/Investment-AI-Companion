@@ -96,6 +96,9 @@ class MoneyAmount(TypeDecorator):
             # the whole response. A cell written outside the app can
             # hold ``1e-50000000``; rounding keeps the edit form from
             # printing it digit by digit.
-            return self.quantize(number)
+            quantized = self.quantize(number)
         except (ArithmeticError, ValueError):
             return self.unreadable()
+        if quantized.is_zero():
+            return Decimal(0)
+        return quantized
