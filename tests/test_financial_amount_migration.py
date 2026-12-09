@@ -271,3 +271,27 @@ def test_0013_stops_on_a_leftover_batch_copy(tmp_path, target):
         assert _LEFTOVER in _tables(connection)
         assert _stored(connection, 1).revenue is not None
     engine.dispose()
+
+
+def test_0013_downgrade_clears_a_cell_a_float_cannot_hold(tmp_path):
+    engine, connection = _at_0012(tmp_path / "down.db")
+    upgrade_to(connection, "0013")
+    _insert(connection, 1, (None,) * 5)
+    connection.execute(
+        text(
+            "UPDATE financial_metrics SET revenue = 'abc', "
+            "net_income = 'NaN', total_assets = '1e400', "
+            "total_liabilities = '-Infinity', total_equity = '12.5' "
+            "WHERE id = 1"
+        )
+    )
+    connection.commit()
+    try:
+        downgrade_to(connection, "0012")
+        connection.commit()
+
+        assert _version(connection) == "0012"
+        assert tuple(_stored(connection, 1)) == (None, None, None, None, 12.5)
+    finally:
+        connection.close()
+        engine.dispose()

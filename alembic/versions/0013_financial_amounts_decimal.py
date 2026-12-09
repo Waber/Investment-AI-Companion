@@ -3,6 +3,14 @@
 Revision ID: 0013
 Revises: 0012
 Create Date: 2026-12-09
+
+Downgrade returns the columns to FLOAT, so each amount becomes the
+nearest double; the way down is lossy. On SQLite a cell that is not a
+finite double becomes NULL, where the copy would have cast it to 0.0.
+
+PostgreSQL ``ROUND`` rounds a tie in the ninth decimal away from zero.
+SQLite and the application round half-even, so a legacy float can
+differ by ``1e-8`` between the two databases.
 """
 
 import math
@@ -76,6 +84,7 @@ def downgrade() -> None:
                 column, sa.Float(), _NUMERIC, f"{column}::double precision"
             )
         return
+    _clear_cells_a_float_cannot_hold(bind, columns)
     _rebuild_sqlite(columns, sa.Text(), sa.Float())
 
 
@@ -100,6 +109,33 @@ def _refuse_leftover_copy(bind) -> None:
         "financial_metrics is missing, restore the backup taken before "
         "that migration."
     )
+
+
+def _clear_cells_a_float_cannot_hold(bind, columns) -> None:
+    selected = ", ".join(columns)
+    rows = bind.execute(
+        sa.text(f"SELECT id, {selected} FROM {_TABLE} ORDER BY id")
+    ).fetchall()
+    for row in rows:
+        cleared = [
+            column
+            for column in columns
+            if getattr(row, column) is not None
+            and not _fits_a_float(getattr(row, column))
+        ]
+        if cleared:
+            assignments = ", ".join(f"{column} = NULL" for column in cleared)
+            bind.execute(
+                sa.text(f"UPDATE {_TABLE} SET {assignments} WHERE id = :id"),
+                {"id": row.id},
+            )
+
+
+def _fits_a_float(value) -> bool:
+    try:
+        return math.isfinite(float(_legacy_decimal(value)))
+    except (ArithmeticError, ValueError):
+        return False
 
 
 def _present_columns(bind):
