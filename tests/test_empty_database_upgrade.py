@@ -6,12 +6,18 @@ schema the models describe. Revision ids stay ``0001`` through
 ``0011``: a later revision still revises ``0011``.
 """
 
+import sys
+
 from sqlalchemy import inspect, text
 
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from app.core.database import create_db_engine
-from app.core.migrations import _check_constraints_match, _folded_sql
+from app.core.migrations import (
+    _check_constraints_match,
+    _folded_sql,
+    prepare_database,
+)
 from tests.company_migration import (
     assert_empty_metadata_diff,
     downgrade_base,
@@ -112,3 +118,19 @@ def test_downgrading_0001_on_an_upgrade_head_file_drops_its_columns(
         assert "isin" not in columns
         assert _companies_checks(connection) == []
     engine.dispose()
+
+
+def test_prepare_database_leaves_sys_path_unchanged(tmp_path):
+    engine = create_db_engine(f"sqlite:///{tmp_path / 'path.db'}")
+    before = list(sys.path)
+
+    prepare_database(engine)
+    prepare_database(engine)
+
+    assert sys.path == before
+    with engine.connect() as connection:
+        version = connection.execute(
+            text("SELECT version_num FROM alembic_version")
+        ).scalar()
+    engine.dispose()
+    assert version == script_head()
