@@ -3,47 +3,46 @@
 ## Empty-database migrations (Refs #8, Refs #10): 2026-12-09, in review
 
 - PR #177, branch `cursor/migrations-from-empty-efd9`, on master
-  `af300d7`. Pushed head `800f11a` had QA round 3 and security
-  round 1. The fixes for both (`074f298` to `b704167`) are pushed.
-  Security round 4 on `b704167` approved with nits: M1, L1, L2 and
-  N1 to N4 closed. The N5 fix is local commits on top of `b704167`,
-  not pushed: the coordinator pushes. The agent does not merge.
+  `af300d7`. Pushed head `b51a824`. Security round 4 on `b704167`
+  approved with nits: M1, L1, L2 and N1 to N4 closed; the N5 fix and
+  the repository AUM fix are in `b51a824`. QA round 4 on `b704167`
+  found the PostgreSQL CI job red (runs 48325773798 and 48329131706)
+  and test gaps L1h, L1i, N1h and M1c. The local commits on top of
+  `b51a824` fix all of them and are not pushed: the coordinator
+  pushes. The agent does not merge.
 - The PR adds Alembic revision `0013` (head; revises `0012`) and an
   API contract change: `revenue`, `net_income`, `total_assets`,
   `total_liabilities` and `total_equity` are JSON strings with 8
   decimal places. The PR body has to say both before Przemek decides.
 - Done earlier: money as `Numeric(28, 8)` through `MoneyAmount`,
-  revision `0013`, F2 primary-key adoption check, D1, D2, F4, F5, and
-  the QA round-2 probes (journal, 2026-12-09 round 1 entry). Round 3
-  QA on `800f11a`: 3129 passed, 91 mutants with 66 killed, AUM
-  refactor equivalent (42,204 checks, 0 mismatches). `/ui` verified
-  in Chrome by the coordinator on 2026-12-09.
-- Done this round: M1 (overflowing amount is 422, not 500), N3 (cap
-  named in the `/ui` form, `error.amount_range` in PL and EN), N4
-  (underscore refused), N2 (stored zero reads as plain zero), L2
-  (SQLite id must be the rowid; PostgreSQL id default must use the
-  column's own sequence), N1 (0013 stops on a leftover
-  `_alembic_tmp_financial_metrics`; 0012 recovery documented), L1
-  (0013 docstring notes; SQLite downgrade writes NULL for an
-  unreadable cell), QA gaps 1 to 5, and the `DATABASE_SETUP.md`
-  troubleshooting entries.
-- Done after round 4: N5. A stored text amount that is not ASCII,
-  holds `_`, or has surrounding whitespace reads as unreadable (API
-  null, `/ui` empty); 0013 refuses it on the upgrade and writes NULL
-  on the downgrade. The AUM API refuses `"1_000"` since `b704167`.
-- Not done: PostgreSQL not run locally (CI runs it, including the new
-  other-sequence adoption test). The README and
+  revision `0013`, F2 primary-key adoption check, D1, D2, F4, F5, the
+  QA round-2 probes, security round 1 (M1, L1, L2, N1 to N4), QA
+  round 3 gaps, and N5 (journal, 2026-12-09 entries). The AUM API
+  refuses `"1_000"` since `b704167` and the repository path since
+  `b51a824`. `/ui` verified in Chrome by the coordinator on
+  2026-12-09.
+- Done this round: the PostgreSQL failure. The `1.000000025` tie row
+  in the shared 0013 table expected `1.00000002` on both databases;
+  PostgreSQL `ROUND` gives `1.00000003`. The tie row now has an
+  expectation per database (`TIE_HALF_EVEN` for SQLite,
+  `TIE_AWAY_FROM_ZERO` in the PostgreSQL test). No other PostgreSQL
+  test imports a shared table with SQLite-only expectations; the
+  other 286 tests passed in that run. Also: an `sNaN` cell and a
+  second bad row in the downgrade test, a renamed `financial_metrics`
+  at 0012, a 29-significant-digit amount on create and update, and
+  the leftover check now matches the table name in any letter case.
+- Not done: PostgreSQL not run locally (CI runs it). The README and
   api-demo stamp list says "until/after PR #177 reached `master`";
   put the merge time there when it lands.
-- Tests (2026-12-09, macOS, no `.env`, the CI SQLite command): 3176
-  passed, 2 failed (the known #122 tests), 287 deselected, coverage
+- Tests (2026-12-09, macOS, no `.env`, the CI SQLite command):
+  3203 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 287 deselected, coverage
   96.70%. black, isort, flake8 clean on the changed Python files.
-  `alembic heads`: `0013`.
+  `pytest -m integration --collect-only` collects 287 tests.
 - Active agents: none on this branch. Blockers: none.
 - Next action: the coordinator pushes. Then both CI jobs, QA and
-  Security on the new head (security-relevant: read path, migrations),
-  and code review on the delta since `b704167`. Przemek decides the
-  merge.
+  Security on the new head (security-relevant: migrations), and code
+  review on the delta since `b51a824`. Przemek decides the merge.
 
 ## Seed guard for setup_database.py (Refs #171): 2026-12-04, merged
 
