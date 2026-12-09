@@ -189,6 +189,36 @@ def test_seed_refuses_a_demo_file_with_only_a_revision(
     assert _digest(database) == before
 
 
+@pytest.mark.parametrize("apply", [False, True], ids=["dry_run", "apply"])
+def test_seed_refuses_current_tables_with_an_empty_version_table(
+    tmp_path, capsys, apply
+):
+    from app.core.database import Base, create_db_engine
+
+    database = tmp_path / "empty_version.db"
+    engine = create_db_engine(f"sqlite:///{database}")
+    Base.metadata.create_all(bind=engine)
+    engine.dispose()
+    connection = sqlite3.connect(database)
+    try:
+        connection.execute(
+            "CREATE TABLE alembic_version "
+            "(version_num VARCHAR(32) NOT NULL PRIMARY KEY)"
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    before = _digest(database)
+    argv = ["--database-url", f"sqlite:///{database}"]
+
+    code = seed_demo.main(argv + ["--apply"] if apply else argv)
+
+    captured = capsys.readouterr()
+    assert code == 1
+    assert seed_demo.EMPTY_VERSION_TABLE_MESSAGE in captured.err
+    assert str(database) not in captured.err
+    assert _digest(database) == before
+
 def test_keep_upgrades_a_demo_file_at_an_older_revision(
     tmp_path, monkeypatch, restore_process_settings  # noqa: F811
 ):

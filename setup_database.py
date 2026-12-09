@@ -155,6 +155,7 @@ def printable_setup_errors() -> tuple[type[Exception], ...]:
     from app.core.migrations import (
         DatabaseAheadOfCodeError,
         DatabaseNotAtHeadError,
+        EmptyVersionTableError,
         SchemaMismatchError,
         UnversionedDatabaseError,
         VersionWithoutTablesError,
@@ -165,6 +166,7 @@ def printable_setup_errors() -> tuple[type[Exception], ...]:
         ThesisSchemaError,
         DatabaseAheadOfCodeError,
         DatabaseNotAtHeadError,
+        EmptyVersionTableError,
         SchemaMismatchError,
         UnversionedDatabaseError,
         VersionWithoutTablesError,

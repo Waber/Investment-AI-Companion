@@ -125,6 +125,15 @@ that already have the current columns and fails.
 python setup_database.py --adopt-existing
 ```
 
+Tables with an `alembic_version` table that has no row (what
+`alembic stamp base` leaves) are at base. `python setup_database.py`
+upgrades them from base, which is the path for a `companies` table
+from before revision `0001`. When the tables already match the
+models, setup, startup, and `--adopt-existing` stop with a fixed
+message and change nothing: the upgrade from base would fail on the
+existing tables. Take a backup, drop the empty `alembic_version`
+table, then run `python setup_database.py --adopt-existing`.
+
 ## Database Configuration
 
 ### Environment Variables
