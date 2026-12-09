@@ -21,6 +21,7 @@ from app.core.migrations import (
     COMMENT_MESSAGE,
     TRIGGER_OR_VIEW_MESSAGE,
     SchemaMismatchError,
+    _generates_ids,
     _has_sql_comment,
     prepare_database,
 )
@@ -447,3 +448,26 @@ def test_a_view_refusal_leaves_no_transaction_on_a_caller_connection(
             prepare_database(connection, adopt_existing=True)
         assert connection.in_transaction() is False
     engine.dispose()
+
+
+class _Columns:
+    def __init__(self, *columns):
+        self.columns = columns
+
+    def get_columns(self, _table_name):
+        return list(self.columns)
+
+
+@pytest.mark.parametrize(
+    ("column", "expected"),
+    [
+        ({"name": "id", "default": "nextval('t_id_seq'::regclass)"}, True),
+        ({"name": "id", "default": None, "identity": {"start": 1}}, True),
+        ({"name": "id", "default": None}, False),
+        ({"name": "id", "default": "0"}, False),
+        ({"name": "other", "default": "nextval('t_id_seq'::regclass)"}, False),
+    ],
+    ids=["sequence", "identity", "no_default", "constant", "other_column"],
+)
+def test_postgres_id_needs_a_sequence_or_identity(column, expected):
+    assert _generates_ids(_Columns(column), "t", "id") is expected
