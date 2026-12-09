@@ -227,6 +227,51 @@ async def test_ui_edit_of_a_stored_row_above_the_cap_names_the_cap(client):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("value", ["1_000", "1_0.5", "_1"])
+async def test_api_refuses_an_amount_with_an_underscore(client, value):
+    company_id = await _company(client)
+    created = await _metrics(client, company_id, revenue="7")
+    before = _row(client, created["id"])
+
+    posted = await client.post(
+        METRICS,
+        json={
+            "company_id": company_id,
+            "period_end": "2024-12-31T00:00:00Z",
+            "period_type": "annual",
+            "revenue": value,
+        },
+    )
+    put = await client.put(
+        f"{METRICS}{created['id']}", json={"revenue": value}
+    )
+
+    for response in (posted, put):
+        assert response.status_code == 422, response.text
+        assert response.json()["detail"][0]["loc"] == ["body", "revenue"]
+    assert _count(client) == 1
+    assert _row(client, created["id"]) == before
+
+
+@pytest.mark.asyncio
+async def test_ui_refuses_an_amount_with_an_underscore(client):
+    company_id = await _company(client)
+    created = await _metrics(client, company_id, revenue="7")
+    before = _row(client, created["id"])
+
+    posted = await _ui_create(client, company_id, "1_000")
+    edited = await _ui_edit(client, company_id, created["id"], "1_000")
+
+    for response in (posted, edited):
+        assert response.status_code == 422
+        assert "Podaj skończoną liczbę albo zostaw pole puste." in (
+            response.text
+        )
+    assert _count(client) == 1
+    assert _row(client, created["id"]) == before
+
+
+@pytest.mark.asyncio
 async def test_api_rounds_a_tie_half_even(client):
     company_id = await _company(client)
 

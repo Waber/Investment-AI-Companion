@@ -109,6 +109,8 @@ class FinancialMetricsBase(BaseModel):
             return Decimal(value)
         if isinstance(value, str) and not value.isascii():
             raise ValueError("amount must use ASCII digits")
+        if isinstance(value, str) and "_" in value:
+            raise ValueError("amount is not a number")
         return value
 
 
