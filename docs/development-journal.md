@@ -79,8 +79,19 @@
   was not run (no server on this Mac); the new integration test (an
   id default from another table's sequence, and from an unowned
   sequence) runs in CI.
+- Security round 4 on `b704167` approved with nits: M1, L1, L2 and N1
+  to N4 closed (`b704167` made the AUM API refuse `"1_000"`). N5: the
+  read and migration paths were more lenient than the write path, so
+  a stored `'1_000'`, `'١٢'` or `'\xa012'` read as a number and the
+  0013 SQLite downgrade cast it to a float. `is_plain_decimal_text`
+  in `app/models/money_amount.py` (ASCII, no `_`, no surrounding
+  whitespace) now makes such a cell unreadable on read; 0013 holds a
+  frozen copy of the same rule, so its upgrade refuses the row and
+  its downgrade writes NULL. 0012 is unchanged. The write models keep
+  their own checks: they still accept surrounding ASCII whitespace.
 - AI model: Claude Opus 5.5 (Claude Code).
-- Time: about 15:17 to 15:36 CET on 2026-12-09.
+- Time: about 15:17 to 15:36 CET, N5 about 15:40 to 15:55 CET, on
+  2026-12-09.
 
 ## 2026-12-09 - Code review round 1 fixes and money as Numeric on the empty-database migrations (Refs #8, Refs #10)
 
