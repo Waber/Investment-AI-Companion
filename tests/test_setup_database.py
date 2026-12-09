@@ -1,5 +1,6 @@
 """setup_database.py forwards adoption and leaves seeding to --seed."""
 
+import hashlib
 import os
 import sqlite3
 import subprocess
@@ -142,3 +143,59 @@ def test_a_refused_adoption_prints_the_mismatch(tmp_path):
     assert completed.returncode == 1
     assert completed.stderr.splitlines() == [SETUP_FAILED, MISMATCH_MESSAGE]
     assert _table_names(path) == ["companies"]
+
+
+def _versioned_at_0008(path):
+    from sqlalchemy import text
+
+    from tests.company_migration import (
+        LEGACY_COMPANIES,
+        LEGACY_METRICS,
+        upgrade_to,
+    )
+
+    engine = create_engine("sqlite:///" + path.resolve().as_posix())
+    try:
+        with engine.begin() as connection:
+            connection.execute(text(LEGACY_COMPANIES))
+            connection.execute(text(LEGACY_METRICS))
+        with engine.connect() as connection:
+            upgrade_to(connection, "0008")
+    finally:
+        engine.dispose()
+
+
+def _digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_adoption_of_a_versioned_file_behind_head_changes_nothing(tmp_path):
+    from app.core.migrations import ADOPT_VERSIONED_MESSAGE
+
+    path = tmp_path / "behind.db"
+    _versioned_at_0008(path)
+    before = _digest(path)
+
+    completed = _run(["--adopt-existing"], path, tmp_path)
+
+    assert completed.returncode == 1
+    assert completed.stderr.splitlines() == [
+        SETUP_FAILED,
+        ADOPT_VERSIONED_MESSAGE,
+    ]
+    assert _digest(path) == before
+
+
+def test_adoption_of_an_empty_file_builds_nothing(tmp_path):
+    from app.core.migrations import NOTHING_TO_ADOPT_MESSAGE
+
+    path = tmp_path / "empty.db"
+
+    completed = _run(["--adopt-existing"], path, tmp_path)
+
+    assert completed.returncode == 1
+    assert completed.stderr.splitlines() == [
+        SETUP_FAILED,
+        NOTHING_TO_ADOPT_MESSAGE,
+    ]
+    assert _table_names(path) == []

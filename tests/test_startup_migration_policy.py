@@ -16,8 +16,11 @@ from app.core import init_db as database_initializer
 from app.core.config import Settings
 from app.core.database import create_db_engine
 from app.core.migrations import (
+    ADOPT_VERSIONED_MESSAGE,
+    NOTHING_TO_ADOPT_MESSAGE,
     DatabaseAheadOfCodeError,
     DatabaseNotAtHeadError,
+    SchemaMismatchError,
 )
 from tests.company_migration import (
     LEGACY_COMPANIES,
@@ -164,4 +167,46 @@ def test_explicit_setup_stops_on_a_database_ahead_of_head(tmp_path):
     engine.dispose()
 
     _assert_newer_code_message(str(error.value))
+    assert _digest(path) == before
+
+
+def test_adoption_refuses_a_versioned_database_behind_head(tmp_path):
+    path = tmp_path / "adopt_behind.db"
+    engine = _behind_head(path)
+    engine.dispose()
+    before = _digest(path)
+
+    engine = create_db_engine(f"sqlite:///{path}")
+    with pytest.raises(DatabaseNotAtHeadError) as error:
+        database_initializer.init_db(bind=engine, adopt_existing=True)
+
+    assert str(error.value) == ADOPT_VERSIONED_MESSAGE
+    assert _version(engine) == "0008"
+    engine.dispose()
+    assert _digest(path) == before
+
+
+def test_adoption_refuses_an_empty_database(tmp_path):
+    engine = create_db_engine(f"sqlite:///{tmp_path / 'adopt_empty.db'}")
+
+    with pytest.raises(SchemaMismatchError) as error:
+        database_initializer.init_db(bind=engine, adopt_existing=True)
+
+    assert str(error.value) == NOTHING_TO_ADOPT_MESSAGE
+    with engine.connect() as connection:
+        assert inspect(connection).get_table_names() == []
+    engine.dispose()
+
+
+def test_adoption_leaves_a_database_at_head_unchanged(tmp_path):
+    path = tmp_path / "adopt_head.db"
+    engine = create_db_engine(f"sqlite:///{path}")
+    database_initializer.init_db(bind=engine)
+    engine.dispose()
+    before = _digest(path)
+
+    engine = create_db_engine(f"sqlite:///{path}")
+    database_initializer.init_db(bind=engine, adopt_existing=True)
+    engine.dispose()
+
     assert _digest(path) == before

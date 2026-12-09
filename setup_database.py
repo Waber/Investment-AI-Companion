@@ -200,7 +200,8 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help=(
             "Record an unversioned database whose tables already match "
-            "this version. Refuses a database that does not match."
+            "this version. Refuses a database that does not match, an "
+            "empty database, and a versioned database behind head."
         ),
     )
     return parser

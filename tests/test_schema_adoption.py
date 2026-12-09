@@ -114,15 +114,6 @@ def test_unversioned_database_without_the_flag_is_unchanged(tmp_path):
     engine.dispose()
 
 
-def test_adopt_flag_on_an_empty_database_upgrades(tmp_path):
-    engine = create_db_engine(f"sqlite:///{tmp_path / 'empty.db'}")
-    init_db(bind=engine, adopt_existing=True)
-    with engine.connect() as connection:
-        assert _version(connection) == script_head()
-        assert "companies" in inspect(connection).get_table_names()
-    engine.dispose()
-
-
 def test_versioned_database_upgrades_without_adoption(tmp_path):
     engine = create_db_engine(f"sqlite:///{tmp_path / 'mid.db'}")
     with engine.begin() as connection:

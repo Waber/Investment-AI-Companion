@@ -120,6 +120,23 @@ NOT_AT_HEAD_MESSAGE = (
     "and start the application again."
 )
 
+ADOPT_VERSIONED_MESSAGE = (
+    "This database already has an Alembic version, and it is not the "
+    "head of this version. --adopt-existing only records a database "
+    "that has tables and no alembic_version, so nothing was changed. "
+    "Take a backup first: `python -m scripts.postgres_backup backup` "
+    "for PostgreSQL (see docs/postgres-backup.md), or a copy of the "
+    "SQLite file. Then run `python setup_database.py` without "
+    "--adopt-existing, which runs `alembic upgrade head`."
+)
+
+NOTHING_TO_ADOPT_MESSAGE = (
+    "This database has no tables, so --adopt-existing has nothing to "
+    "record. Nothing was changed. Run `python setup_database.py` "
+    "without --adopt-existing: it builds an empty database with "
+    "`alembic upgrade head`."
+)
+
 AHEAD_OF_CODE_MESSAGE = (
     "This database records an Alembic revision that this version of the "
     "code does not have, so a newer version of the code built or "
@@ -178,6 +195,9 @@ def prepare_database(bind, *, adopt_existing=False, upgrade_versioned=True):
     ``upgrade_versioned=False`` still builds an empty database, and a
     database at head is left alone. A versioned database behind head
     raises ``DatabaseNotAtHeadError`` instead of being upgraded.
+    ``adopt_existing=True`` only stamps: it refuses an empty database
+    and a versioned database behind head, whatever
+    ``upgrade_versioned`` says.
 
     ``bind`` is an Engine, or a Connection that has no open
     transaction. A connection with an open transaction raises
@@ -209,6 +229,8 @@ def _prepare_connection(connection, *, adopt_existing, upgrade_versioned):
     user_tables = names - {"alembic_version"}
     config = _config(connection)
     if not user_tables:
+        if adopt_existing:
+            raise SchemaMismatchError(NOTHING_TO_ADOPT_MESSAGE)
         command.upgrade(config, "head")
         return
     if "alembic_version" not in names:
@@ -222,6 +244,8 @@ def _prepare_connection(connection, *, adopt_existing, upgrade_versioned):
         return
     if _at_head(connection, config):
         return
+    if adopt_existing:
+        raise DatabaseNotAtHeadError(ADOPT_VERSIONED_MESSAGE)
     if not upgrade_versioned:
         raise DatabaseNotAtHeadError(NOT_AT_HEAD_MESSAGE)
     command.upgrade(config, "head")

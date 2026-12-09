@@ -89,7 +89,10 @@ On SQLite, a compared table or index whose stored SQL has a comment
 (`--` or `/*`) is refused: a comment can read like a constraint the
 table does not have. Primary keys are not compared. When everything matches, it records
 the current revision with `alembic stamp head` and keeps the rows. A
-mismatch stops with no changes. Do not run `alembic stamp head` by
+mismatch stops with no changes. `--adopt-existing` never builds or
+upgrades: on an empty database, or on a database that already has an
+Alembic version behind head, it stops and changes nothing. Run
+`python setup_database.py` without the flag for those. Do not run `alembic stamp head` by
 hand on a database whose tables do not match: every later upgrade
 would skip the revisions that stamp records as applied. Do not run
 `alembic upgrade head` on that database: the upgrade alters tables

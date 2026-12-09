@@ -97,7 +97,8 @@ def init_db(bind=None, *, adopt_existing=False, upgrade_versioned=True):
     No arguments uses the application engine. Pass an engine or a
     connection to migrate that database instead. ``adopt_existing``
     records an unversioned database whose tables already match the
-    models. It does not migrate a database that does not match.
+    models. It does not migrate a database that does not match, and
+    it does not build an empty one or upgrade a versioned one.
 
     ``setup_database.py`` keeps the default and upgrades a versioned
     database. Lifespan passes ``upgrade_versioned=False``: an empty
