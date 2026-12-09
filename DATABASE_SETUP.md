@@ -97,9 +97,11 @@ compare it.
 
 A database that already has tables and no `alembic_version` is left
 unchanged. `--adopt-existing` compares it with the current models:
-tables, columns, column types, nullability, server defaults, indexes
-(including the `upper(ticker)` index), unique constraints, foreign
-keys, and CHECK constraints. CHECK constraints are compared by name.
+tables, columns, column types, nullability, server defaults, primary
+keys (on PostgreSQL also the sequence or identity behind each `id`),
+indexes (including the `upper(ticker)` index), unique constraints,
+foreign keys, and CHECK constraints. CHECK constraints are compared by
+name.
 On SQLite their SQL text is compared too. PostgreSQL stores a
 rewritten form of a CHECK, so there only the names are compared.
 On SQLite, a compared table or index whose stored SQL has a comment
@@ -107,7 +109,8 @@ On SQLite, a compared table or index whose stored SQL has a comment
 table does not have. On SQLite, a trigger or a view that uses a
 compared table is refused too, because triggers and views are not
 compared. PostgreSQL triggers and views are not checked. Column
-collations are not compared on either database. Primary keys are not compared. When everything matches, it records
+collations are not compared on either database. When everything
+matches, it records
 the current revision with `alembic stamp head` and keeps the rows. A
 mismatch stops with no changes. `--adopt-existing` never builds or
 upgrades: on an empty database, or on a database that already has an
