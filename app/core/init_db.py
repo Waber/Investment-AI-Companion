@@ -107,7 +107,7 @@ def require_thesis_closed_at_column(db_engine) -> None:
 
 
 def init_db(
-    bind=None, *, adopt_existing=False, upgrade_versioned=True, report=None
+    bind=None, *, adopt_existing=False, upgrade_versioned=False, report=None
 ):
     """Build the schema with Alembic, then refuse an old table.
 
@@ -117,12 +117,13 @@ def init_db(
     models. It does not migrate a database that does not match, and
     it does not build an empty one or upgrade a versioned one.
 
-    ``setup_database.py`` keeps the default and upgrades a versioned
-    database. Lifespan passes ``upgrade_versioned=False``: an empty
-    database is still built, and a database behind head stops startup
-    with ``DatabaseNotAtHeadError``. A failure here propagates and the
-    application does not start serving. ``report`` is passed on to
-    ``prepare_database`` for its progress lines.
+    The default builds an empty database and stops on a database
+    behind head with ``DatabaseNotAtHeadError``. Lifespan and
+    ``python -m app.core.init_db`` use it. ``setup_database.py``
+    passes ``upgrade_versioned=True`` and upgrades a versioned
+    database. A failure here propagates and the application does not
+    start serving. ``report`` is passed on to ``prepare_database``
+    for its progress lines.
     """
     target = engine if bind is None else bind
     prepare_database(

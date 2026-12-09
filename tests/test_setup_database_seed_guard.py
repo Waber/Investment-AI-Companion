@@ -398,7 +398,7 @@ def test_setup_failure_prints_no_driver_text(monkeypatch, capsys):
     )
     monkeypatch.setattr(setup_database.settings, "DATABASE_URL", url)
 
-    def init_db(adopt_existing=False, report=None):
+    def init_db(adopt_existing=False, upgrade_versioned=False, report=None):
         raise RuntimeError(
             "connection to server at db.internal.example failed: "
             + url
@@ -468,7 +468,7 @@ def test_override_reaches_the_seeder_for_postgresql(monkeypatch, capsys):
     )
     calls = []
 
-    def init_db(adopt_existing=False, report=None):
+    def init_db(adopt_existing=False, upgrade_versioned=False, report=None):
         calls.append("init")
 
     def seed_sample_data(_db):
@@ -497,7 +497,7 @@ def test_creating_tables_without_seed_still_runs_for_postgresql(
 
     calls = []
 
-    def init_db(adopt_existing=False, report=None):
+    def init_db(adopt_existing=False, upgrade_versioned=False, report=None):
         calls.append("init")
 
     def seed_sample_data(_db):
@@ -865,7 +865,7 @@ def test_other_errors_stay_hidden_beside_the_schema_errors(
     """
     import setup_database
 
-    def init_db(adopt_existing=False, report=None):
+    def init_db(adopt_existing=False, upgrade_versioned=False, report=None):
         raise RuntimeError("companies is missing isin " + URL_TOKEN)
 
     monkeypatch.setattr(
@@ -891,7 +891,7 @@ def test_a_listed_error_type_is_printed(monkeypatch, capsys):
     class FixedTextError(RuntimeError):
         pass
 
-    def init_db(adopt_existing=False, report=None):
+    def init_db(adopt_existing=False, upgrade_versioned=False, report=None):
         raise FixedTextError("Run the documented migration first.")
 
     monkeypatch.setattr(
@@ -1015,7 +1015,7 @@ def _seed_with_broken_stdout(line, monkeypatch, url):
 
     engine = create_engine(url)
 
-    def init_db(adopt_existing=False, report=None):
+    def init_db(adopt_existing=False, upgrade_versioned=False, report=None):
         Base.metadata.create_all(bind=engine)
 
     monkeypatch.setattr(setup_database.settings, "DATABASE_URL", url)
@@ -1086,7 +1086,7 @@ def test_a_driver_error_prints_its_type_and_no_url(monkeypatch, capsys):
 
     import setup_database
 
-    def init_db(adopt_existing=False, report=None):
+    def init_db(adopt_existing=False, upgrade_versioned=False, report=None):
         raise OperationalError(
             "SELECT 1", {}, Exception("password failed for " + POSTGRES_URL)
         )

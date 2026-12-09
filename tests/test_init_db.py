@@ -155,7 +155,7 @@ def test_the_company_schema_advice_upgrades_a_falsely_stamped_file(
         database_initializer.init_db(bind=engine)
     with engine.connect() as connection:
         stamp(connection, "base")
-    database_initializer.init_db(bind=engine)
+    database_initializer.init_db(bind=engine, upgrade_versioned=True)
 
     with engine.connect() as connection:
         version = connection.execute(
@@ -197,7 +197,7 @@ def test_the_thesis_schema_advice_upgrades_a_falsely_stamped_file(tmp_path):
     assert "create_all" not in message
     with engine.connect() as connection:
         stamp(connection, "0007")
-    database_initializer.init_db(bind=engine)
+    database_initializer.init_db(bind=engine, upgrade_versioned=True)
 
     with engine.connect() as connection:
         version = connection.execute(

@@ -5,8 +5,9 @@ to the head (``0012``) create the tables the models describe.
 
 A database that already has ``alembic_version`` and is behind head
 runs ``upgrade head`` only when the caller asks for it
-(``upgrade_versioned=True``, the default for ``setup_database.py``).
-Application startup passes ``False``: it stops with
+(``upgrade_versioned=True``, which ``setup_database.py`` passes to
+``init_db``). Application startup keeps ``init_db``'s ``False``: it
+stops with
 ``DatabaseNotAtHeadError`` so the owner can take a backup and run the
 upgrade on purpose. A revision these scripts do not have raises
 ``DatabaseAheadOfCodeError`` on both paths. A revision with no other
@@ -147,8 +148,9 @@ TRIGGER_OR_VIEW_MESSAGE = (
 
 NOT_AT_HEAD_MESSAGE = (
     "This database has an Alembic version that is not the head of this "
-    "version. Application startup does not migrate an existing "
-    "database. Nothing was changed. Take a backup first: "
+    "version. Application startup and `python -m app.core.init_db` do "
+    "not migrate an existing database. Nothing was changed. Take a "
+    "backup first: "
     "`python -m scripts.postgres_backup backup` for PostgreSQL (see "
     "docs/postgres-backup.md), or a copy of the SQLite file. Then run "
     "`python setup_database.py`, which runs `alembic upgrade head`, "
