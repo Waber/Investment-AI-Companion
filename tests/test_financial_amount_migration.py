@@ -379,8 +379,15 @@ def test_0013_downgrade_clears_a_cell_a_float_cannot_hold(tmp_path):
 
 @pytest.mark.parametrize(
     "cell",
-    ["1_000", "\u0661\u0662", "\xa012", " 12"],
-    ids=["separator", "arabic_indic", "no_break_space", "lead"],
+    ["1_000", "\u0661\u0662", "\xa012", " 12", "12\n", "12 "],
+    ids=[
+        "separator",
+        "arabic_indic",
+        "no_break_space",
+        "lead",
+        "trail",
+        "trail_space",
+    ],
 )
 def test_0013_downgrade_clears_a_cell_that_is_not_plain(tmp_path, cell):
     engine, connection = _at_0012(tmp_path / "plain.db")

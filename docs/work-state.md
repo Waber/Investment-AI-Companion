@@ -3,13 +3,10 @@
 ## Empty-database migrations (Refs #8, Refs #10): 2026-12-09, in review
 
 - PR #177, branch `cursor/migrations-from-empty-efd9`, on master
-  `af300d7`. Pushed head `b51a824`. Security round 4 on `b704167`
-  approved with nits: M1, L1, L2 and N1 to N4 closed; the N5 fix and
-  the repository AUM fix are in `b51a824`. QA round 4 on `b704167`
-  found the PostgreSQL CI job red (runs 48325773798 and 48329131706)
-  and test gaps L1h, L1i, N1h and M1c. The local commits on top of
-  `b51a824` fix all of them and are not pushed: the coordinator
-  pushes. The agent does not merge.
+  `af300d7`. QA round 5 and Security round 5 passed head `b3e7599`
+  (both CI jobs green, run 48331229973). The one QA round-5 test gap
+  (R5d, trailing whitespace in 0013's plain-text rule) is fixed in the
+  commit on top. The agent does not merge.
 - The PR adds Alembic revision `0013` (head; revises `0012`) and an
   API contract change: `revenue`, `net_income`, `total_assets`,
   `total_liabilities` and `total_equity` are JSON strings with 8
@@ -21,16 +18,13 @@
   refuses `"1_000"` since `b704167` and the repository path since
   `b51a824`. `/ui` verified in Chrome by the coordinator on
   2026-12-09.
-- Done this round: the PostgreSQL failure. The `1.000000025` tie row
-  in the shared 0013 table expected `1.00000002` on both databases;
-  PostgreSQL `ROUND` gives `1.00000003`. The tie row now has an
-  expectation per database (`TIE_HALF_EVEN` for SQLite,
-  `TIE_AWAY_FROM_ZERO` in the PostgreSQL test). No other PostgreSQL
-  test imports a shared table with SQLite-only expectations; the
-  other 286 tests passed in that run. Also: an `sNaN` cell and a
-  second bad row in the downgrade test, a renamed `financial_metrics`
-  at 0012, a 29-significant-digit amount on create and update, and
-  the leftover check now matches the table name in any letter case.
+- Done in rounds 4 and 5: the red PostgreSQL test (a tie-row
+  expectation per database), `sNaN` and a second bad row in the
+  downgrade test, a renamed `financial_metrics` at 0012, a
+  29-significant-digit amount on create and update, a leftover check
+  in any letter case, and the trailing-whitespace cases.
+- Follow-up issue to open: 0012's SQLite downgrade casts an AUM text
+  cell `'1_000'` to 1.0 (the N5 problem, in a revision on master).
 - Not done: PostgreSQL not run locally (CI runs it). The README and
   api-demo stamp list says "until/after PR #177 reached `master`";
   put the merge time there when it lands.
@@ -40,9 +34,8 @@
   96.70%. black, isort, flake8 clean on the changed Python files.
   `pytest -m integration --collect-only` collects 287 tests.
 - Active agents: none on this branch. Blockers: none.
-- Next action: the coordinator pushes. Then both CI jobs, QA and
-  Security on the new head (security-relevant: migrations), and code
-  review on the delta since `b51a824`. Przemek decides the merge.
+- Next action: code review round 2 on the head after `b3e7599`
+  (`/review-pr 177`). Przemek decides the merge.
 
 ## Seed guard for setup_database.py (Refs #171): 2026-12-04, merged
 
