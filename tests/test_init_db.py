@@ -437,3 +437,40 @@ def test_production_code_does_not_call_create_all():
         if ".create_all(" in path.read_text()
     ]
     assert offenders == []
+
+
+def test_init_db_leaves_no_transaction_open_on_a_connection(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'connection.db'}")
+    with engine.connect() as connection:
+        database_initializer.init_db(bind=connection)
+
+        assert connection.in_transaction() is False
+    engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "check",
+    [
+        database_initializer.require_company_instrument_columns,
+        database_initializer.require_thesis_closed_at_column,
+    ],
+    ids=["companies", "theses"],
+)
+def test_a_column_check_keeps_the_callers_transaction(tmp_path, check):
+    engine = create_engine(f"sqlite:///{tmp_path / 'caller.db'}")
+    database_initializer.init_db(bind=engine)
+    with engine.connect() as connection:
+        connection.begin()
+        connection.execute(
+            text("INSERT INTO companies (name, ticker) VALUES ('K', 'K')")
+        )
+
+        check(connection)
+
+        assert connection.in_transaction() is True
+        assert (
+            connection.execute(text("SELECT COUNT(*) FROM companies")).scalar()
+            == 1
+        )
+        connection.rollback()
+    engine.dispose()
