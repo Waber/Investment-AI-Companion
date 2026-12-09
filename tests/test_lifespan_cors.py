@@ -52,7 +52,7 @@ async def test_startup_initializes_database_before_serving(isolated_startup):
 
     async with lifespan_client(application) as client:
         prepare.assert_called_once_with(
-            engine, adopt_existing=False, upgrade_versioned=False
+            engine, adopt_existing=False, upgrade_versioned=False, report=None
         )
         checked = database_initializer.require_company_instrument_columns
         checked.assert_called_once_with(engine)
@@ -61,7 +61,7 @@ async def test_startup_initializes_database_before_serving(isolated_startup):
         assert (await client.get("/")).status_code == 200
 
     prepare.assert_called_once_with(
-        engine, adopt_existing=False, upgrade_versioned=False
+        engine, adopt_existing=False, upgrade_versioned=False, report=None
     )
 
 
@@ -76,7 +76,7 @@ async def test_startup_database_failure_propagates(isolated_startup):
 
     assert raised.value is failure
     prepare.assert_called_once_with(
-        engine, adopt_existing=False, upgrade_versioned=False
+        engine, adopt_existing=False, upgrade_versioned=False, report=None
     )
 
 

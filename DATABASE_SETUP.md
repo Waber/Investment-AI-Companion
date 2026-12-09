@@ -63,8 +63,9 @@ is behind head, and startup stops before it serves with
    `python -m scripts.postgres_backup backup` (see
    [docs/postgres-backup.md](docs/postgres-backup.md)). For a SQLite
    file, copy the file while the application is stopped.
-2. Run `python setup_database.py`. It runs `alembic upgrade head`.
-   `alembic upgrade head` on its own does the same.
+2. Run `python setup_database.py`. It prints the current revision
+   and the head, then runs `alembic upgrade head`. It does not ask
+   for confirmation. `alembic upgrade head` on its own does the same.
 3. Start the application again.
 
 Some revisions rebuild tables (`0006`, `0007`) or stop on duplicate

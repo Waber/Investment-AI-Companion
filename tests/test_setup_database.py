@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_adopt_existing_is_forwarded(monkeypatch, capsys):
     seen = {}
 
-    def fake_init_db(adopt_existing=False):
+    def fake_init_db(adopt_existing=False, report=None):
         seen["adopt"] = adopt_existing
 
     monkeypatch.setattr(
@@ -33,7 +33,7 @@ def test_adopt_existing_is_forwarded(monkeypatch, capsys):
 def test_default_setup_does_not_adopt(monkeypatch):
     seen = {}
 
-    def fake_init_db(adopt_existing=False):
+    def fake_init_db(adopt_existing=False, report=None):
         seen["adopt"] = adopt_existing
 
     monkeypatch.setattr(
@@ -83,7 +83,10 @@ def test_setup_says_it_migrates_not_that_it_creates_tables(tmp_path):
     completed = _run([], tmp_path / "empty.db", tmp_path)
 
     assert completed.returncode == 0, completed.stderr
-    assert "alembic upgrade head" in completed.stdout
+    assert (
+        "The database has no tables. Running `alembic upgrade head`"
+        in completed.stdout
+    )
     assert "Database schema is at the Alembic head." in completed.stdout
     assert "Creating database tables" not in completed.stdout
     assert "tables created" not in completed.stdout
@@ -103,6 +106,11 @@ def test_adoption_says_it_checks_before_it_stamps(tmp_path):
 
     assert completed.returncode == 0, completed.stderr
     assert "Checking the existing tables" in completed.stdout
+    assert (
+        "The tables match the models. Running `alembic stamp head`"
+        in completed.stdout
+    )
+    assert "alembic upgrade head" not in completed.stdout
     assert "Database schema is at the Alembic head." in completed.stdout
     assert "alembic_version" in _table_names(path)
 
@@ -183,6 +191,8 @@ def test_adoption_of_a_versioned_file_behind_head_changes_nothing(tmp_path):
         SETUP_FAILED,
         ADOPT_VERSIONED_MESSAGE,
     ]
+    assert "alembic stamp head" not in completed.stdout
+    assert "alembic upgrade head" not in completed.stdout
     assert _digest(path) == before
 
 
@@ -198,4 +208,44 @@ def test_adoption_of_an_empty_file_builds_nothing(tmp_path):
         SETUP_FAILED,
         NOTHING_TO_ADOPT_MESSAGE,
     ]
+    assert "alembic upgrade head" not in completed.stdout
+    assert "Checking the existing tables" not in completed.stdout
     assert _table_names(path) == []
+
+
+def test_setup_names_both_revisions_before_it_upgrades(tmp_path):
+    from tests.company_migration import script_head
+
+    path = tmp_path / "behind.db"
+    _versioned_at_0008(path)
+
+    completed = _run([], path, tmp_path)
+
+    assert completed.returncode == 0, completed.stderr
+    lines = completed.stdout.splitlines()
+    progress = (
+        f"📋 Current revision 0008, head {script_head()}. "
+        "Running `alembic upgrade head`..."
+    )
+    assert progress in lines
+    assert lines.index(progress) < lines.index(
+        "Database schema is at the Alembic head."
+    )
+
+
+def test_setup_on_a_file_at_head_says_there_is_nothing_to_upgrade(tmp_path):
+    from tests.company_migration import script_head
+
+    path = tmp_path / "head.db"
+    assert _run([], path, tmp_path).returncode == 0
+    before = _digest(path)
+
+    completed = _run([], path, tmp_path)
+
+    assert completed.returncode == 0, completed.stderr
+    assert (
+        f"📋 The database is already at the Alembic head {script_head()}."
+        in completed.stdout.splitlines()
+    )
+    assert "Running `alembic" not in completed.stdout
+    assert _digest(path) == before
