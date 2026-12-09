@@ -22,6 +22,7 @@ be the wrong record: the tables are already at head.
 
 import re
 import warnings
+from collections.abc import Callable
 from pathlib import Path
 
 from sqlalchemy import CheckConstraint, bindparam, inspect, text
@@ -189,7 +190,13 @@ class SchemaMismatchError(RuntimeError):
     """
 
 
-def prepare_database(bind, *, adopt_existing=False, upgrade_versioned=True):
+def prepare_database(
+    bind,
+    *,
+    adopt_existing: bool = False,
+    upgrade_versioned: bool = True,
+    report: Callable[[str], None] | None = None,
+) -> None:
     """Upgrade ``bind`` to head, or stamp head when adoption matches.
 
     ``upgrade_versioned=False`` still builds an empty database, and a
@@ -199,11 +206,15 @@ def prepare_database(bind, *, adopt_existing=False, upgrade_versioned=True):
     and a versioned database behind head, whatever
     ``upgrade_versioned`` says.
 
+    ``report`` receives one line before each step that writes, and a
+    line when there is nothing to do. The default prints nothing.
+
     ``bind`` is an Engine, or a Connection that has no open
     transaction. A connection with an open transaction raises
     ``OpenTransactionError``. A connection is used as it is,
     including its ``search_path``, and it is not closed here.
     """
+    say = report if report is not None else _silent
     if isinstance(bind, Connection):
         if bind.in_transaction():
             raise OpenTransactionError(OPEN_TRANSACTION_MESSAGE)
@@ -211,6 +222,7 @@ def prepare_database(bind, *, adopt_existing=False, upgrade_versioned=True):
             bind,
             adopt_existing=adopt_existing,
             upgrade_versioned=upgrade_versioned,
+            say=say,
         )
         return
     if not isinstance(bind, Engine):
@@ -220,10 +232,15 @@ def prepare_database(bind, *, adopt_existing=False, upgrade_versioned=True):
             connection,
             adopt_existing=adopt_existing,
             upgrade_versioned=upgrade_versioned,
+            say=say,
         )
 
 
-def _prepare_connection(connection, *, adopt_existing, upgrade_versioned):
+def _silent(_line: str) -> None:
+    pass
+
+
+def _prepare_connection(connection, *, adopt_existing, upgrade_versioned, say):
     names = set(inspect(connection).get_table_names())
     _end_read(connection)
     user_tables = names - {"alembic_version"}
@@ -231,33 +248,55 @@ def _prepare_connection(connection, *, adopt_existing, upgrade_versioned):
     if not user_tables:
         if adopt_existing:
             raise SchemaMismatchError(NOTHING_TO_ADOPT_MESSAGE)
+        say("The database has no tables. Running `alembic upgrade head`...")
         command.upgrade(config, "head")
         return
     if "alembic_version" not in names:
-        if not adopt_existing:
-            raise UnversionedDatabaseError(UNVERSIONED_MESSAGE)
-        if _sqlite_schema_has_comment(connection):
-            raise SchemaMismatchError(COMMENT_MESSAGE)
-        if not _schema_matches_models(connection):
-            raise SchemaMismatchError(MISMATCH_MESSAGE)
-        command.stamp(config, "head")
+        _adopt(connection, config, adopt_existing=adopt_existing, say=say)
         return
-    if _at_head(connection, config):
+    current, heads = _revisions(connection, config)
+    if set(current) == set(heads):
+        say(f"The database is already at the Alembic head {_named(heads)}.")
         return
     if adopt_existing:
         raise DatabaseNotAtHeadError(ADOPT_VERSIONED_MESSAGE)
     if not upgrade_versioned:
         raise DatabaseNotAtHeadError(NOT_AT_HEAD_MESSAGE)
+    say(
+        f"Current revision {_named(current)}, head {_named(heads)}. "
+        "Running `alembic upgrade head`..."
+    )
     command.upgrade(config, "head")
 
 
-def _at_head(connection, config):
-    """True when ``alembic_version`` names exactly the script heads.
+def _adopt(connection, config, *, adopt_existing, say):
+    if not adopt_existing:
+        raise UnversionedDatabaseError(UNVERSIONED_MESSAGE)
+    say(
+        "Checking the existing tables against the models before "
+        "`alembic stamp head`..."
+    )
+    if _sqlite_schema_has_comment(connection):
+        raise SchemaMismatchError(COMMENT_MESSAGE)
+    if not _schema_matches_models(connection):
+        raise SchemaMismatchError(MISMATCH_MESSAGE)
+    say("The tables match the models. Running `alembic stamp head`...")
+    command.stamp(config, "head")
+
+
+def _named(revisions):
+    """Revision ids for a progress line. An empty version table is base."""
+    return ", ".join(sorted(revisions)) or "base"
+
+
+def _revisions(connection, config):
+    """The revisions ``alembic_version`` records, and the script heads.
 
     A revision the script directory does not know raises
     ``DatabaseAheadOfCodeError``. Without this check the caller would
     get the "behind head" advice, and the upgrade it suggests fails
-    with Alembic's "Can't locate revision".
+    with Alembic's "Can't locate revision". After it, every id in the
+    result comes from these scripts, not from the database.
     """
     try:
         current = MigrationContext.configure(connection).get_current_heads()
@@ -267,7 +306,7 @@ def _at_head(connection, config):
     known = {revision.revision for revision in script.walk_revisions()}
     if not set(current) <= known:
         raise DatabaseAheadOfCodeError(AHEAD_OF_CODE_MESSAGE)
-    return set(current) == set(script.get_heads())
+    return tuple(current), tuple(script.get_heads())
 
 
 def _config(connection):

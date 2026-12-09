@@ -207,6 +207,10 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _progress(line: str) -> None:
+    print(f"📋 {line}")
+
+
 def _refuse(message: str) -> None:
     print(message, file=sys.stderr)
     raise SystemExit(1)
@@ -239,14 +243,7 @@ def main(argv: list[str] | None = None) -> None:
                 _refuse(_COMPANIES_MESSAGE)
 
         print("🚀 Setting up database for Investment AI Companion...")
-        if args.adopt_existing:
-            print(
-                "📋 Checking the existing tables against the models "
-                "before `alembic stamp head`..."
-            )
-        else:
-            print("📋 Running `alembic upgrade head`...")
-        init_db(adopt_existing=args.adopt_existing)
+        init_db(adopt_existing=args.adopt_existing, report=_progress)
 
         if args.seed:
             print("🌱 Seeding database with sample data...")

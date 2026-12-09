@@ -91,7 +91,9 @@ def require_thesis_closed_at_column(db_engine) -> None:
     )
 
 
-def init_db(bind=None, *, adopt_existing=False, upgrade_versioned=True):
+def init_db(
+    bind=None, *, adopt_existing=False, upgrade_versioned=True, report=None
+):
     """Build the schema with Alembic, then refuse an old table.
 
     No arguments uses the application engine. Pass an engine or a
@@ -104,13 +106,15 @@ def init_db(bind=None, *, adopt_existing=False, upgrade_versioned=True):
     database. Lifespan passes ``upgrade_versioned=False``: an empty
     database is still built, and a database behind head stops startup
     with ``DatabaseNotAtHeadError``. A failure here propagates and the
-    application does not start serving.
+    application does not start serving. ``report`` is passed on to
+    ``prepare_database`` for its progress lines.
     """
     target = engine if bind is None else bind
     prepare_database(
         target,
         adopt_existing=adopt_existing,
         upgrade_versioned=upgrade_versioned,
+        report=report,
     )
     require_company_instrument_columns(target)
     require_thesis_closed_at_column(target)
