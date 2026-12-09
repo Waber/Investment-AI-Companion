@@ -22,6 +22,7 @@ from app.core.migrations import (
     TRIGGER_OR_VIEW_MESSAGE,
     SchemaMismatchError,
     _has_sql_comment,
+    prepare_database,
 )
 from tests.company_migration import script_head
 
@@ -349,12 +350,13 @@ def test_comment_detection_skips_quoted_text(sql, expected):
     [
         "CREATE TRIGGER keep_name BEFORE UPDATE ON companies "
         "BEGIN SELECT RAISE(ABORT, 'no'); END",
-        "CREATE TRIGGER copy_note AFTER INSERT ON notes "
+        "CREATE TRIGGER copy_note AFTER INSERT ON audit_log "
         "BEGIN UPDATE companies SET name = name; END",
         "CREATE VIEW active_companies AS "
         'SELECT id FROM "companies" WHERE is_active',
+        "CREATE VIEW loud AS SELECT id FROM COMPANIES",
     ],
-    ids=["trigger_on_table", "trigger_body", "view"],
+    ids=["trigger_on_table", "trigger_body", "view", "uppercase_view"],
 )
 def test_adoption_refuses_a_trigger_or_view_on_a_compared_table(
     tmp_path, statement
@@ -363,18 +365,29 @@ def test_adoption_refuses_a_trigger_or_view_on_a_compared_table(
     _build(path, Base.metadata)
     engine = create_db_engine(f"sqlite:///{path}")
     with engine.begin() as connection:
+        connection.execute(text("CREATE TABLE audit_log (id INTEGER)"))
         connection.execute(text(statement))
     engine.dispose()
 
     assert _assert_refused_and_unchanged(path) == TRIGGER_OR_VIEW_MESSAGE
 
 
-def test_adoption_accepts_a_view_that_uses_no_compared_table(tmp_path):
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "CREATE VIEW one AS SELECT 1 AS value",
+        "CREATE VIEW companies_summary AS SELECT 1 AS value",
+    ],
+    ids=["no_table", "longer_word"],
+)
+def test_adoption_accepts_a_view_that_uses_no_compared_table(
+    tmp_path, statement
+):
     path = tmp_path / "view.db"
     _build(path, Base.metadata)
     engine = create_db_engine(f"sqlite:///{path}")
     with engine.begin() as connection:
-        connection.execute(text("CREATE VIEW one AS SELECT 1 AS value"))
+        connection.execute(text(statement))
 
     init_db(bind=engine, adopt_existing=True)
 
@@ -418,3 +431,19 @@ def test_adoption_refuses_a_primary_key_on_other_columns(tmp_path, key):
     _watchlist_with_key(path, key)
 
     _assert_refused_and_unchanged(path)
+
+
+def test_a_view_refusal_leaves_no_transaction_on_a_caller_connection(
+    tmp_path,
+):
+    path = tmp_path / "view_connection.db"
+    _build(path, Base.metadata)
+    engine = create_db_engine(f"sqlite:///{path}")
+    with engine.begin() as connection:
+        connection.execute(text("CREATE VIEW v AS SELECT id FROM companies"))
+
+    with engine.connect() as connection:
+        with pytest.raises(SchemaMismatchError):
+            prepare_database(connection, adopt_existing=True)
+        assert connection.in_transaction() is False
+    engine.dispose()
