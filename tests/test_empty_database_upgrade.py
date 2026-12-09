@@ -8,7 +8,9 @@ schema the models describe. Revision ids stay ``0001`` through
 
 import sys
 
+import pytest
 from sqlalchemy import inspect, text
+from sqlalchemy.exc import IntegrityError
 
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
@@ -80,6 +82,25 @@ def test_upgrade_head_on_sqlite_names_the_instrument_type_check(tmp_path):
             ("ck_companies_instrument_type", _MODEL_CHECK)
         ]
         assert _check_constraints_match(connection) is True
+    engine.dispose()
+
+
+def test_a_downgrade_base_round_trip_still_enforces_the_check(tmp_path):
+    engine = create_db_engine(f"sqlite:///{tmp_path / 'round_trip.db'}")
+    with engine.connect() as connection:
+        upgrade_head(connection)
+        downgrade_base(connection)
+        upgrade_head(connection)
+
+        assert [name for name, _sql in _companies_checks(connection)] == [None]
+        with pytest.raises(IntegrityError):
+            connection.execute(
+                text(
+                    "INSERT INTO companies (name, ticker, instrument_type) "
+                    "VALUES ('B', 'BOND', 'BOND')"
+                )
+            )
+        connection.rollback()
     engine.dispose()
 
 
