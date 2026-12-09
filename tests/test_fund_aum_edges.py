@@ -236,6 +236,26 @@ async def test_api_rejects_non_ascii_digits(client, aum):
     assert response.status_code == 422, response.text
 
 
+@pytest.mark.asyncio
+async def test_api_rejects_an_aum_with_digit_separators(client):
+    created = await client.post(
+        "/api/v1/companies/",
+        json={"name": "Fund", "ticker": "QUSEP", "instrument_type": "ETF"},
+    )
+    company_id = created.json()["id"]
+    response = await client.post(
+        f"/api/v1/instruments/{company_id}/fund-attributes",
+        json={
+            "aum": "1_000",
+            "aum_currency": "EUR",
+            "aum_as_of": "2026-09-30",
+            "as_of": "2026-09-30",
+        },
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["detail"][0]["loc"] == ["body", "aum"]
+
+
 def _repo_fund(tmp_path):
     from sqlalchemy.orm import sessionmaker
 
