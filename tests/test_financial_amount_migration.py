@@ -232,3 +232,42 @@ def test_0013_refuses_an_amount_that_does_not_fit(tmp_path, bad):
         ).all()
         assert after == before
     engine.dispose()
+
+
+_LEFTOVER = "_alembic_tmp_financial_metrics"
+
+
+def _tables(connection):
+    return set(inspect(connection).get_table_names())
+
+
+@pytest.mark.parametrize("target", ["0013", "0012"], ids=["up", "down"])
+def test_0013_stops_on_a_leftover_batch_copy(tmp_path, target):
+    engine, connection = _at_0012(tmp_path / "leftover.db")
+    if target == "0012":
+        upgrade_to(connection, "0013")
+    _insert(connection, 1, (10.5, None, None, None, None))
+    connection.execute(text(f"CREATE TABLE {_LEFTOVER} (id INTEGER)"))
+    connection.commit()
+    start = _version(connection)
+    start_type = _types(connection)["revenue"]
+    connection.close()
+
+    with pytest.raises(RuntimeError) as error:
+        with engine.connect() as connection:
+            if target == "0012":
+                downgrade_to(connection, target)
+            else:
+                upgrade_to(connection, target)
+
+    assert type(error.value).__name__ == "LeftoverBatchCopyError"
+    message = str(error.value)
+    assert _LEFTOVER in message
+    assert "Nothing was changed" in message
+    assert "sqlite:" not in message
+    with engine.connect() as connection:
+        assert _version(connection) == start
+        assert _types(connection)["revenue"] == start_type
+        assert _LEFTOVER in _tables(connection)
+        assert _stored(connection, 1).revenue is not None
+    engine.dispose()
