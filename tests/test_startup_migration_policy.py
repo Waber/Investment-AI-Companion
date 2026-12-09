@@ -14,13 +14,14 @@ from sqlalchemy import inspect, text
 import main
 from app.core import init_db as database_initializer
 from app.core.config import Settings
-from app.core.database import create_db_engine
+from app.core.database import Base, create_db_engine
 from app.core.migrations import (
     ADOPT_VERSIONED_MESSAGE,
     NOTHING_TO_ADOPT_MESSAGE,
     DatabaseAheadOfCodeError,
     DatabaseNotAtHeadError,
     SchemaMismatchError,
+    UnversionedDatabaseError,
 )
 from tests.company_migration import (
     LEGACY_COMPANIES,
@@ -106,6 +107,27 @@ def test_startup_stops_on_a_database_behind_head(tmp_path, monkeypatch):
     assert message.index("backup") < message.index("setup_database.py")
     assert _version(engine) == "0008"
     engine.dispose()
+    assert _digest(path) == before
+
+
+def test_startup_refuses_an_unversioned_matching_database(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "unversioned.db"
+    engine = create_db_engine(f"sqlite:///{path}")
+    Base.metadata.create_all(bind=engine)
+    with engine.begin() as connection:
+        connection.execute(
+            text("INSERT INTO companies (name, ticker) VALUES ('K', 'KEEP')")
+        )
+    engine.dispose()
+    before = _digest(path)
+
+    engine = create_db_engine(f"sqlite:///{path}")
+    with pytest.raises(UnversionedDatabaseError):
+        _start(monkeypatch, engine)
+    engine.dispose()
+
     assert _digest(path) == before
 
 

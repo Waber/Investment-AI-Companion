@@ -141,6 +141,23 @@ def test_dry_run_seed_leaves_an_older_revision_unchanged(tmp_path, capsys):
     assert _digest(database) == before
 
 
+def test_dry_run_seed_refuses_an_unversioned_demo_file(tmp_path, capsys):
+    database = tmp_path / "old_demo.db"
+    engine = create_db_engine(f"sqlite:///{database}")
+    Base.metadata.create_all(bind=engine)
+    engine.dispose()
+    before = _digest(database)
+
+    code = seed_demo.main(["--database-url", f"sqlite:///{database}"])
+
+    captured = capsys.readouterr()
+    assert code == 1
+    assert "no alembic_version" in captured.err
+    assert "Nothing was changed" in captured.err
+    assert str(database) not in captured.err
+    assert _digest(database) == before
+
+
 def test_keep_upgrades_a_demo_file_at_an_older_revision(
     tmp_path, monkeypatch, restore_process_settings  # noqa: F811
 ):
