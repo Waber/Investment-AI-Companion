@@ -1,5 +1,57 @@
 # Development Journal
 
+## 2026-12-09 - QA round 4 fixes on the empty-database migrations (Refs #8, Refs #10)
+
+- Scope: QA round 4 on PR #177 head `b704167` and the red PostgreSQL
+  CI job. Przemek approved fixing all findings in this PR. Local
+  commits on `cursor/migrations-from-empty-efd9` on top of pushed
+  head `b51a824`, not pushed: the coordinator pushes. `0013` changed
+  (the leftover check); `0002` to `0012` are unchanged.
+- QA round 4 result, recorded here: 64 mutants, 42 killed, every
+  round-3 survivor killed. The PostgreSQL job was red (runs
+  48325773798 and 48329131706): one failure,
+  `test_0013_converts_float_amounts_on_postgresql` got
+  `1.00000003` for the `1.000000025` tie row and expected
+  `1.00000002`; 286 passed.
+- Cause: `b220fc6` added the tie row to the shared `EXACT` table,
+  which the PostgreSQL test imports. PostgreSQL `ROUND` on `numeric`
+  rounds a tie away from zero, as the 0013 docstring says; SQLite and
+  the application round half-even. Fix: `SHARED_EXACT` holds the rows
+  both databases agree on, and each test adds the tie row with its
+  own expectation (`TIE_HALF_EVEN`, `TIE_AWAY_FROM_ZERO`). The
+  PostgreSQL test pins `1.00000003` as the documented difference.
+  The other PostgreSQL tests that import shared tables
+  (`LEGACY_*`, the fund AUM `_EXACT` and `_SHORT_REPR`, and others)
+  passed in that run, so none holds a SQLite-only expectation.
+- L1h and L1i: the downgrade test has an `sNaN` cell
+  (`float(Decimal("sNaN"))` raises `ValueError`) and a second row of
+  bad cells, so the test fails if the clearing loop stops after the
+  first row. A missed cell in row 2 would be cast to 0.0, not NULL.
+- N1h: at 0012, `financial_metrics` renamed to
+  `_alembic_tmp_financial_metrics` makes the upgrade raise
+  `LeftoverBatchCopyError` with the version, tables and rows
+  unchanged.
+- M1c: `"1000000000000000000.0000000001"` (29 significant digits) is
+  422 on create and on update. Rounding it to 8 places first would
+  give exactly 1e18, which the cap allows, so the test pins that the
+  cap compares the unrounded value.
+- Leftover name case: SQLite table names are case-insensitive, so an
+  uppercase `_ALEMBIC_TMP_FINANCIAL_METRICS` still blocked the batch
+  copy and surfaced as a raw `OperationalError`. The `sqlite_master`
+  query compares `lower(name)`, and the message names the table as
+  stored. `lower()` folds ASCII only, which is all the fixed name
+  needs.
+- Verification (macOS, no `.env`, `DATABASE_URL` unset, no `demo/`
+  in the worktree, the CI SQLite command): 3203 passed, 2 failed (the
+  known #122 tests in `tests/test_price_bar_migration.py`), 287
+  deselected, coverage 96.70%. black, isort, and flake8 clean on the
+  5 changed Python files.
+  `pytest -m integration --collect-only -q tests/integration`
+  collects 287 tests. PostgreSQL was not run (no server on this Mac);
+  CI runs it.
+- AI model: Claude Opus 5.5 (Claude Code).
+- Time: about 15:56 to 16:01 CET on 2026-12-09.
+
 ## 2026-12-09 - Security round 1 and QA round 3 fixes on the empty-database migrations (Refs #8, Refs #10)
 
 - Scope: the security review (M1, L1, L2, N1 to N4) and QA round 3
@@ -34,8 +86,9 @@
   to a cap test. `DATABASE_SETUP.md` says the columns hold up to 1e20
   and the API and form accept 1e18.
 - N4: `_amount_in` refuses `_` in a string, as the TER and AUM form
-  parsers do. The AUM API (`FundAttributesCreate`) still accepts
-  `"1_000"`; that is outside this list and is left for a follow-up.
+  parsers do. The AUM API (`FundAttributesCreate`) then still
+  accepted `"1_000"`; `b704167` made it refuse that (422) and
+  `b51a824` did the same for the repository path.
 - N2: `MoneyAmount.process_result_value` returns `Decimal(0)` for a
   value that quantizes to zero, so a cell such as `-0.00000000` is
   not shown as `-0`.
