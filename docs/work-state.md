@@ -4,9 +4,10 @@
 
 - PR #177, branch `cursor/migrations-from-empty-efd9`, on master
   `af300d7`. Pushed head `800f11a` had QA round 3 and security
-  round 1. The fixes for both are eight local commits on top of
-  `800f11a` (`074f298` to `c1bb309`), not pushed: the coordinator
-  pushes. The agent does not merge.
+  round 1. The fixes for both (`074f298` to `b704167`) are pushed.
+  Security round 4 on `b704167` approved with nits: M1, L1, L2 and
+  N1 to N4 closed. The N5 fix is local commits on top of `b704167`,
+  not pushed: the coordinator pushes. The agent does not merge.
 - The PR adds Alembic revision `0013` (head; revises `0012`) and an
   API contract change: `revenue`, `net_income`, `total_assets`,
   `total_liabilities` and `total_equity` are JSON strings with 8
@@ -26,9 +27,12 @@
   (0013 docstring notes; SQLite downgrade writes NULL for an
   unreadable cell), QA gaps 1 to 5, and the `DATABASE_SETUP.md`
   troubleshooting entries.
+- Done after round 4: N5. A stored text amount that is not ASCII,
+  holds `_`, or has surrounding whitespace reads as unreadable (API
+  null, `/ui` empty); 0013 refuses it on the upgrade and writes NULL
+  on the downgrade. The AUM API refuses `"1_000"` since `b704167`.
 - Not done: PostgreSQL not run locally (CI runs it, including the new
-  other-sequence adoption test). The AUM API still accepts
-  `"1_000"` (not in this round's list; follow-up). The README and
+  other-sequence adoption test). The README and
   api-demo stamp list says "until/after PR #177 reached `master`";
   put the merge time there when it lands.
 - Tests (2026-12-09, macOS, no `.env`, the CI SQLite command): 3176
@@ -37,9 +41,9 @@
   `alembic heads`: `0013`.
 - Active agents: none on this branch. Blockers: none.
 - Next action: the coordinator pushes. Then both CI jobs, QA and
-  Security on the new head (security-relevant: write paths, error
-  handling, migrations), and code review on the delta since
-  `800f11a`. Przemek decides the merge.
+  Security on the new head (security-relevant: read path, migrations),
+  and code review on the delta since `b704167`. Przemek decides the
+  merge.
 
 ## Seed guard for setup_database.py (Refs #171): 2026-12-04, merged
 
