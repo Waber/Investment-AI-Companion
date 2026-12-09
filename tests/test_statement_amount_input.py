@@ -122,8 +122,12 @@ async def test_api_update_refuses_an_overflowing_amount(client, value):
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "value",
-    ["1000000000000000000.00000001", "-2e18"],
-    ids=["just_above_cap", "below_minus_cap"],
+    [
+        "1000000000000000000.00000001",
+        "1000000000000000000.0000000001",
+        "-2e18",
+    ],
+    ids=["just_above_cap", "twenty_nine_digits", "below_minus_cap"],
 )
 async def test_api_update_refuses_an_amount_above_the_cap(client, value):
     company_id = await _company(client)
