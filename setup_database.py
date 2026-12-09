@@ -245,7 +245,11 @@ def main(argv: list[str] | None = None) -> None:
                 _refuse(_COMPANIES_MESSAGE)
 
         print("🚀 Setting up database for Investment AI Companion...")
-        init_db(adopt_existing=args.adopt_existing, report=_progress)
+        init_db(
+            adopt_existing=args.adopt_existing,
+            upgrade_versioned=True,
+            report=_progress,
+        )
 
         if args.seed:
             print("🌱 Seeding database with sample data...")

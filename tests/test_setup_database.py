@@ -17,8 +17,11 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_adopt_existing_is_forwarded(monkeypatch, capsys):
     seen = {}
 
-    def fake_init_db(adopt_existing=False, report=None):
+    def fake_init_db(
+        adopt_existing=False, upgrade_versioned=False, report=None
+    ):
         seen["adopt"] = adopt_existing
+        seen["upgrade"] = upgrade_versioned
 
     monkeypatch.setattr(
         setup_database,
@@ -26,15 +29,18 @@ def test_adopt_existing_is_forwarded(monkeypatch, capsys):
         lambda: (object(), (lambda: None), fake_init_db, lambda _db: None),
     )
     setup_database.main(["--adopt-existing"])
-    assert seen == {"adopt": True}
+    assert seen == {"adopt": True, "upgrade": True}
     assert "Sample data" not in capsys.readouterr().out
 
 
 def test_default_setup_does_not_adopt(monkeypatch):
     seen = {}
 
-    def fake_init_db(adopt_existing=False, report=None):
+    def fake_init_db(
+        adopt_existing=False, upgrade_versioned=False, report=None
+    ):
         seen["adopt"] = adopt_existing
+        seen["upgrade"] = upgrade_versioned
 
     monkeypatch.setattr(
         setup_database,
@@ -42,7 +48,7 @@ def test_default_setup_does_not_adopt(monkeypatch):
         lambda: (object(), (lambda: None), fake_init_db, lambda _db: None),
     )
     setup_database.main([])
-    assert seen == {"adopt": False}
+    assert seen == {"adopt": False, "upgrade": True}
 
 
 SETUP_FAILED = "Database setup failed. No sample rows were written."

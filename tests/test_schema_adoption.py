@@ -123,7 +123,7 @@ def test_versioned_database_upgrades_without_adoption(tmp_path):
         upgrade_to(connection, "0008")
         assert _version(connection) == "0008"
 
-    init_db(bind=engine)
+    init_db(bind=engine, upgrade_versioned=True)
 
     with engine.connect() as connection:
         assert _version(connection) == script_head()

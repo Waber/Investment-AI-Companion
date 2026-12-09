@@ -7,7 +7,11 @@ unchanged. ``python setup_database.py`` stays the explicit upgrade.
 
 import asyncio
 import hashlib
+import os
 import sqlite3
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 from sqlalchemy import inspect, text
@@ -18,6 +22,7 @@ from app.core.config import Settings
 from app.core.database import Base, create_db_engine
 from app.core.migrations import (
     ADOPT_VERSIONED_MESSAGE,
+    NOT_AT_HEAD_MESSAGE,
     NOTHING_TO_ADOPT_MESSAGE,
     VERSION_WITHOUT_TABLES_MESSAGE,
     DatabaseAheadOfCodeError,
@@ -32,6 +37,8 @@ from tests.company_migration import (
     script_head,
     upgrade_to,
 )
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _version(engine):
@@ -137,10 +144,57 @@ def test_startup_refuses_an_unversioned_matching_database(
 def test_explicit_setup_still_upgrades_a_database_behind_head(tmp_path):
     engine = _behind_head(tmp_path / "setup.db")
 
-    database_initializer.init_db(bind=engine)
+    database_initializer.init_db(bind=engine, upgrade_versioned=True)
 
     assert _version(engine) == script_head()
     engine.dispose()
+
+
+def test_init_db_without_arguments_does_not_upgrade(tmp_path):
+    path = tmp_path / "default.db"
+    engine = _behind_head(path)
+    engine.dispose()
+    before = _digest(path)
+
+    engine = create_db_engine(f"sqlite:///{path}")
+    with pytest.raises(DatabaseNotAtHeadError) as error:
+        database_initializer.init_db(bind=engine)
+    engine.dispose()
+
+    assert str(error.value) == NOT_AT_HEAD_MESSAGE
+    assert _digest(path) == before
+
+
+def test_init_db_module_refuses_a_database_behind_head(tmp_path):
+    path = tmp_path / "module.db"
+    _behind_head(path).dispose()
+    before = _digest(path)
+    env = {
+        "PATH": os.environ.get("PATH", ""),
+        "SECRET_KEY": "init-db-module-test-secret-key-0123456789",
+        "DATA_COLLECTOR": "fake",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONPATH": str(ROOT),
+        "DATABASE_URL": "sqlite:///" + path.resolve().as_posix(),
+    }
+
+    completed = subprocess.run(
+        [sys.executable, "-m", "app.core.init_db"],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+    assert completed.returncode != 0
+    assert "DatabaseNotAtHeadError" in completed.stderr
+    assert "`python -m app.core.init_db` do not migrate" in " ".join(
+        completed.stderr.split()
+    )
+    assert "Database initialization complete!" not in completed.stdout
+    assert _digest(path) == before
 
 
 def _ahead_of_head(path):
@@ -188,7 +242,7 @@ def test_explicit_setup_stops_on_a_database_ahead_of_head(tmp_path):
 
     engine = create_db_engine(f"sqlite:///{path}")
     with pytest.raises(DatabaseAheadOfCodeError) as error:
-        database_initializer.init_db(bind=engine)
+        database_initializer.init_db(bind=engine, upgrade_versioned=True)
     engine.dispose()
 
     _assert_newer_code_message(str(error.value))
