@@ -224,6 +224,41 @@ def test_postgres_adopt_existing_refuses_a_partial_match(
 
 
 @pytest.mark.parametrize(
+    "sequence",
+    ["companies_id_seq", "loose_id_seq"],
+    ids=["another_tables_sequence", "unowned_sequence"],
+)
+def test_postgres_adopt_existing_refuses_an_id_from_another_sequence(
+    postgres_engine, sequence
+):
+    with postgres_engine.connect() as connection:
+        _scratch(connection)
+        try:
+            Base.metadata.create_all(bind=connection)
+            connection.execute(text("CREATE SEQUENCE loose_id_seq"))
+            connection.execute(
+                text(
+                    "ALTER TABLE watchlist_items ALTER COLUMN id "
+                    f"SET DEFAULT nextval('{sequence}')"
+                )
+            )
+            connection.commit()
+            with pytest.raises(SchemaMismatchError):
+                init_db(bind=connection, adopt_existing=True)
+            connection.rollback()
+            version = connection.execute(
+                text(
+                    "SELECT table_name FROM information_schema.tables "
+                    "WHERE table_schema = current_schema() "
+                    "AND table_name = 'alembic_version'"
+                )
+            ).scalar()
+            assert version is None
+        finally:
+            _drop(connection)
+
+
+@pytest.mark.parametrize(
     "replacement",
     [
         "CREATE UNIQUE INDEX uq_companies_ticker "

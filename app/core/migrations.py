@@ -497,23 +497,54 @@ def _schema_matches_models(connection):
 
 def _primary_keys_match(connection):
     inspector = inspect(connection)
+    dialect = connection.dialect.name
     for table in Base.metadata.sorted_tables:
         live = inspector.get_pk_constraint(table.name)["constrained_columns"]
         if list(live) != [column.name for column in table.primary_key]:
             return False
         serial = table.autoincrement_column
-        if connection.dialect.name == "postgresql" and serial is not None:
-            if not _generates_ids(inspector, table.name, serial.name):
-                return False
+        if serial is None:
+            continue
+        if dialect == "postgresql" and not _generates_ids(
+            inspector.get_columns(table.name),
+            serial.name,
+            _owned_sequence(connection, table.name, serial.name),
+        ):
+            return False
+        if dialect == "sqlite" and not _is_rowid_alias(
+            connection, table.name, serial.name
+        ):
+            return False
     return True
 
 
-def _generates_ids(inspector, table_name, column_name):
-    for column in inspector.get_columns(table_name):
+def _owned_sequence(connection, table_name, column_name):
+    return connection.execute(
+        text("SELECT pg_get_serial_sequence(:table, :column)::regclass::text"),
+        {"table": table_name, "column": column_name},
+    ).scalar()
+
+
+def _generates_ids(columns, column_name, sequence):
+    for column in columns:
         if column["name"] == column_name:
-            default = column.get("default") or ""
-            return "nextval(" in default or bool(column.get("identity"))
+            if column.get("identity"):
+                return True
+            own = f"nextval('{sequence}'::regclass)"
+            return sequence is not None and column.get("default") == own
     return False
+
+
+def _is_rowid_alias(connection, table_name, column_name):
+    quoted = connection.dialect.identifier_preparer.quote(table_name)
+    declared = {
+        row[1]: row[2]
+        for row in connection.exec_driver_sql(f"PRAGMA table_info({quoted})")
+    }
+    if declared.get(column_name, "").upper() != "INTEGER":
+        return False
+    indexes = connection.exec_driver_sql(f"PRAGMA index_list({quoted})")
+    return all(row[3] != "pk" for row in indexes)
 
 
 def _metadata_diff(connection):
