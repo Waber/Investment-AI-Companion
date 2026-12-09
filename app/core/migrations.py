@@ -12,7 +12,10 @@ stops with
 upgrade on purpose. A revision these scripts do not have raises
 ``DatabaseAheadOfCodeError`` on both paths. A revision with no other
 tables raises ``VersionWithoutTablesError``; an ``alembic_version``
-table with no row and no other tables is empty.
+table with no row and no other tables is empty. Tables with an
+``alembic_version`` that has no row are at base: an upgrade still
+starts there, unless the tables already match the models, which
+raises ``EmptyVersionTableError``. Adoption refuses that state too.
 
 Tables without ``alembic_version`` are not migrated on their own.
 Replaying ``0001`` would alter tables that ``create_all`` already
@@ -185,6 +188,28 @@ VERSION_WITHOUT_TABLES_MESSAGE = (
     "then run `python setup_database.py`."
 )
 
+EMPTY_VERSION_ADOPT_MESSAGE = (
+    "This database has tables and an alembic_version table with no "
+    "revision in it, for example after `alembic stamp base`. Nothing "
+    "was changed. --adopt-existing only records a database that has no "
+    "alembic_version table. If the tables already match this version, "
+    "take a backup, drop the empty alembic_version table, and run "
+    "`python setup_database.py --adopt-existing` again. If an older "
+    "version built them, stamp the revision they really have, as "
+    "README describes, and run `python setup_database.py` without "
+    "--adopt-existing. " + _NO_MANUAL_STAMP
+)
+
+EMPTY_VERSION_MATCHING_MESSAGE = (
+    "This database has tables that already match this version and an "
+    "alembic_version table with no revision in it, for example after "
+    "`alembic stamp base`. Nothing was changed. `alembic upgrade head` "
+    "would start from base and fail on tables that already exist. Take "
+    "a backup, drop the empty alembic_version table, then run "
+    "`python setup_database.py --adopt-existing`, which compares the "
+    "tables with the models and runs `alembic stamp head`."
+)
+
 AHEAD_OF_CODE_MESSAGE = (
     "This database records an Alembic revision that this version of the "
     "code does not have, so a newer version of the code built or "
@@ -232,6 +257,10 @@ class UnversionedDatabaseError(RuntimeError):
 
 class VersionWithoutTablesError(RuntimeError):
     """``alembic_version`` has a revision and there are no other tables."""
+
+
+class EmptyVersionTableError(RuntimeError):
+    """Tables exist and ``alembic_version`` has no revision row."""
 
 
 class SchemaMismatchError(RuntimeError):
@@ -311,6 +340,8 @@ def _prepare_connection(connection, *, adopt_existing, upgrade_versioned, say):
     if set(current) == set(heads):
         say(f"The database is already at the Alembic head {_named(heads)}.")
         return
+    if not current:
+        _refuse_an_empty_version_table(connection, adopt_existing)
     if adopt_existing:
         raise DatabaseNotAtHeadError(ADOPT_VERSIONED_MESSAGE)
     if not upgrade_versioned:
@@ -337,6 +368,13 @@ def _adopt(connection, config, *, adopt_existing, say):
         raise SchemaMismatchError(MISMATCH_MESSAGE)
     say("The tables match the models. Running `alembic stamp head`...")
     command.stamp(config, "head")
+
+
+def _refuse_an_empty_version_table(connection, adopt_existing):
+    if adopt_existing:
+        raise EmptyVersionTableError(EMPTY_VERSION_ADOPT_MESSAGE)
+    if _schema_matches_models(connection):
+        raise EmptyVersionTableError(EMPTY_VERSION_MATCHING_MESSAGE)
 
 
 def _named(revisions):

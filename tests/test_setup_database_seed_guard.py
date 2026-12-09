@@ -947,6 +947,7 @@ def test_the_printable_errors_are_the_fixed_text_errors():
     from app.core.migrations import (
         DatabaseAheadOfCodeError,
         DatabaseNotAtHeadError,
+        EmptyVersionTableError,
         SchemaMismatchError,
         UnversionedDatabaseError,
         VersionWithoutTablesError,
@@ -957,6 +958,7 @@ def test_the_printable_errors_are_the_fixed_text_errors():
         ThesisSchemaError,
         DatabaseAheadOfCodeError,
         DatabaseNotAtHeadError,
+        EmptyVersionTableError,
         SchemaMismatchError,
         UnversionedDatabaseError,
         VersionWithoutTablesError,

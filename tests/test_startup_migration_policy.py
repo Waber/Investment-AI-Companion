@@ -22,11 +22,14 @@ from app.core.config import Settings
 from app.core.database import Base, create_db_engine
 from app.core.migrations import (
     ADOPT_VERSIONED_MESSAGE,
+    EMPTY_VERSION_ADOPT_MESSAGE,
+    EMPTY_VERSION_MATCHING_MESSAGE,
     NOT_AT_HEAD_MESSAGE,
     NOTHING_TO_ADOPT_MESSAGE,
     VERSION_WITHOUT_TABLES_MESSAGE,
     DatabaseAheadOfCodeError,
     DatabaseNotAtHeadError,
+    EmptyVersionTableError,
     SchemaMismatchError,
     UnversionedDatabaseError,
     VersionWithoutTablesError,
@@ -354,4 +357,119 @@ def test_startup_builds_a_database_with_only_an_empty_version_table(
     assert _version(engine) == script_head()
     with engine.connect() as connection:
         assert "companies" in inspect(connection).get_table_names()
+    engine.dispose()
+
+
+def _current_tables_with_an_empty_version_table(path):
+    engine = create_db_engine(f"sqlite:///{path}")
+    Base.metadata.create_all(bind=engine)
+    with engine.begin() as connection:
+        connection.execute(
+            text("INSERT INTO companies (name, ticker) VALUES ('K', 'KEEP')")
+        )
+        connection.execute(
+            text(
+                "CREATE TABLE alembic_version "
+                "(version_num VARCHAR(32) NOT NULL PRIMARY KEY)"
+            )
+        )
+    engine.dispose()
+
+
+def test_adoption_names_an_empty_version_table(tmp_path):
+    path = tmp_path / "adopt_empty_version.db"
+    _current_tables_with_an_empty_version_table(path)
+    before = _digest(path)
+    lines = []
+
+    engine = create_db_engine(f"sqlite:///{path}")
+    with pytest.raises(EmptyVersionTableError) as error:
+        database_initializer.init_db(
+            bind=engine, adopt_existing=True, report=lines.append
+        )
+    engine.dispose()
+
+    assert str(error.value) == EMPTY_VERSION_ADOPT_MESSAGE
+    assert "already has an Alembic version" not in str(error.value)
+    assert lines == []
+    assert _digest(path) == before
+
+
+@pytest.mark.parametrize("upgrade_versioned", [True, False])
+def test_setup_refuses_matching_tables_with_an_empty_version_table(
+    tmp_path, upgrade_versioned
+):
+    path = tmp_path / "setup_empty_version.db"
+    _current_tables_with_an_empty_version_table(path)
+    before = _digest(path)
+    lines = []
+
+    engine = create_db_engine(f"sqlite:///{path}")
+    with pytest.raises(EmptyVersionTableError) as error:
+        database_initializer.init_db(
+            bind=engine,
+            upgrade_versioned=upgrade_versioned,
+            report=lines.append,
+        )
+    engine.dispose()
+
+    assert str(error.value) == EMPTY_VERSION_MATCHING_MESSAGE
+    assert lines == []
+    assert _digest(path) == before
+
+
+def test_startup_refuses_matching_tables_with_an_empty_version_table(
+    tmp_path, monkeypatch
+):
+    path = tmp_path / "startup_empty_version.db"
+    _current_tables_with_an_empty_version_table(path)
+    before = _digest(path)
+
+    engine = create_db_engine(f"sqlite:///{path}")
+    with pytest.raises(EmptyVersionTableError):
+        _start(monkeypatch, engine)
+    engine.dispose()
+
+    assert _digest(path) == before
+
+
+def test_the_empty_version_table_advice_reaches_head(tmp_path):
+    path = tmp_path / "follow_advice.db"
+    _current_tables_with_an_empty_version_table(path)
+    engine = create_db_engine(f"sqlite:///{path}")
+    with engine.begin() as connection:
+        connection.execute(text("DROP TABLE alembic_version"))
+
+    database_initializer.init_db(bind=engine, adopt_existing=True)
+
+    assert _version(engine) == script_head()
+    with engine.connect() as connection:
+        kept = connection.execute(text("SELECT ticker FROM companies")).all()
+    engine.dispose()
+    assert kept == [("KEEP",)]
+
+
+def test_a_legacy_database_stamped_base_still_upgrades(tmp_path):
+    path = tmp_path / "legacy_base.db"
+    engine = create_db_engine(f"sqlite:///{path}")
+    with engine.begin() as connection:
+        connection.execute(text(LEGACY_COMPANIES))
+        connection.execute(text(LEGACY_METRICS))
+        connection.execute(
+            text(
+                "CREATE TABLE alembic_version "
+                "(version_num VARCHAR(32) NOT NULL PRIMARY KEY)"
+            )
+        )
+    lines = []
+
+    database_initializer.init_db(
+        bind=engine, upgrade_versioned=True, report=lines.append
+    )
+
+    assert lines == [
+        f"Current revision base, head {script_head()}. "
+        "Running `alembic upgrade head`..."
+    ]
+    assert _version(engine) == script_head()
     engine.dispose()

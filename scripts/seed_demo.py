@@ -132,6 +132,12 @@ REVISION_WITHOUT_TABLES_MESSAGE = (
     "`python -m scripts.run_demo` without --keep, to build it again."
 )
 
+EMPTY_VERSION_TABLE_MESSAGE = (
+    "This SQLite file has current tables and an alembic_version table "
+    "with no revision in it. Nothing was changed. Delete the file, or "
+    "run `python -m scripts.run_demo` without --keep, to build it again."
+)
+
 NEWER_DEMO_FILE_MESSAGE = (
     "This SQLite file records an Alembic revision that this version of "
     "the code does not have, so a newer version of the code built it. "
@@ -1189,6 +1195,7 @@ def seed_sqlite_database(database_url, *, apply, fixture=None):
     from app.core.migrations import (
         DatabaseAheadOfCodeError,
         DatabaseNotAtHeadError,
+        EmptyVersionTableError,
         UnversionedDatabaseError,
         VersionWithoutTablesError,
         prepare_database,
@@ -1220,6 +1227,8 @@ def seed_sqlite_database(database_url, *, apply, fixture=None):
             raise SeedError(NEWER_DEMO_FILE_MESSAGE) from error
         except VersionWithoutTablesError as error:
             raise SeedError(REVISION_WITHOUT_TABLES_MESSAGE) from error
+        except EmptyVersionTableError as error:
+            raise SeedError(EMPTY_VERSION_TABLE_MESSAGE) from error
         session = sessionmaker(
             autocommit=False, autoflush=False, bind=engine
         )()
