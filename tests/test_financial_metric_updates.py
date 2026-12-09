@@ -1,10 +1,12 @@
 from datetime import datetime
+from decimal import Decimal
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
 from app.models.database_models import FinancialMetricsDB
+from app.models.statement_amount import STATEMENT_COLUMNS
 
 METRICS_URL = "/api/v1/financial-metrics/"
 METRIC_FIELDS = (
@@ -57,6 +59,18 @@ async def metrics_records(client):
     return records
 
 
+def _json(field, value):
+    if value is None or field not in STATEMENT_COLUMNS:
+        return value
+    return format(Decimal(str(value)).quantize(Decimal("1e-8")), "f")
+
+
+def _stored(field, value):
+    if value is None or field not in STATEMENT_COLUMNS:
+        return value
+    return Decimal(str(value))
+
+
 def database_snapshot(client):
     with client.app.state.testing_session_local() as db:
         rows = db.execute(select(FinancialMetricsDB.__table__)).mappings()
@@ -81,14 +95,16 @@ async def assert_successful_update(client, records, payload):
     # Do not make wall-clock ordering or timestamp precision assumptions.
     assert updated == {
         **original,
-        **payload,
+        **{field: _json(field, value) for field, value in payload.items()},
         "updated_at": updated["updated_at"],
     }
     await assert_readback(client, updated)
     await assert_readback(client, unaffected)
 
     expected = {record_id: dict(row) for record_id, row in before.items()}
-    expected[original["id"]].update(payload)
+    expected[original["id"]].update(
+        {field: _stored(field, value) for field, value in payload.items()}
+    )
     expected[original["id"]]["updated_at"] = datetime.fromisoformat(
         updated["updated_at"]
     )

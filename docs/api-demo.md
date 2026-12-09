@@ -98,6 +98,13 @@ JSON number or a numeric string is accepted on input and stored at
 that scale. `0.1` comes back as `0.10000000`. The largest accepted
 amount is `1000000000000000` (`1e15`).
 
+`revenue`, `net_income`, `total_assets`, `total_liabilities`, and
+`total_equity` on a financial-metrics row are money amounts too, with
+the same JSON contract: `{"revenue": 1100000}` comes back as
+`"revenue": "1100000.00000000"`. They may be negative, and an amount
+from `-1e18` to `1e18` is accepted. `-0` is stored as `0`. The ratio
+fields (`roe`, `pe_ratio`, and the others) are still JSON numbers.
+
 Fund attributes for one instrument are
 `/api/v1/instruments/{id}/fund-attributes`, with no trailing slash.
 `GET` returns the row, or JSON `null` when the instrument exists and
@@ -302,10 +309,12 @@ file built from `master`, the head depends on when it was created:
   (the `fund_attributes` table);
 - from 2026-11-20 14:28 until 2026-12-08 12:04: `alembic stamp 0011`
   (the `score_weights` table);
-- after 2026-12-08 12:04: `alembic stamp 0012` (`fund_attributes.aum`
-  as a decimal). While `0012` is the head, prefer
-  `python setup_database.py --adopt-existing`: it checks the schema
-  before that stamp.
+- from 2026-12-08 12:04 until PR #177 reached `master`:
+  `alembic stamp 0012` (`fund_attributes.aum` as a decimal);
+- after PR #177 reached `master`: `alembic stamp 0013` (the
+  `financial_metrics` statement amounts as decimals). While `0013` is
+  the head, prefer `python setup_database.py --adopt-existing`: it
+  checks the schema before that stamp.
 
 Near a boundary, or when the build date is not known, the rule is the
 same: stamp the newest revision whose tables and columns the database

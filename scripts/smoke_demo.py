@@ -125,7 +125,7 @@ def smoke(base):
         )
         request("PUT", metrics_path, {"revenue": 1100000})
         check(
-            request("GET", metrics_path)["revenue"] == 1100000,
+            request("GET", metrics_path)["revenue"] == "1100000.00000000",
             "Revenue update did not persist",
         )
         rows = request(

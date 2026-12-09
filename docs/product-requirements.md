@@ -227,7 +227,7 @@ Still open:
 5. **ETF/ETC metrics:** which fund attributes and price metrics (TER, AUM, tracking difference, volatility, drawdown, returns over N periods)? **[Proposal]** TER, AUM, issuer, underlying, domicile, distribution policy, plus price-derived 1y/3y return, volatility and max drawdown.
 6. **Cross-currency comparisons:** show native currencies only, or add FX conversion (needs an FX source)? **[Proposal]** native currencies only in v1, with a warning.
 7. **Translation mechanism:** simple catalogs vs Babel/gettext. **[Proposal]** simple catalogs in v1.
-8. **Money precision:** keep floats for monetary values, or move to exact `Numeric` columns? **[Proposal]** decide before #8 so the first migration gets it right. (from QA)
+8. ~~**Money precision:** keep floats for monetary values, or move to exact `Numeric` columns?~~ **Decided 2026-12-09 by Przemek: `Numeric`.** Prices (`Numeric(20, 8)`), AUM (`Numeric(24, 8)`), and the `financial_metrics` statement amounts (`revenue`, `net_income`, `total_assets`, `total_liabilities`, `total_equity`, `Numeric(28, 8)`, revision `0013`) are exact decimals; SQLite stores the 8-place text. Ratios, margins, growth rates, and multiples stay floats. (from QA)
 9. **`period_type`:** free text today; restrict to an enum such as annual/quarterly/TTM? **[Proposal]** enum, in I1. (from QA)
 10. **Ticker case:** case-sensitive on `/companies` but uppercased by fetch-company; normalize everywhere? **[Proposal]** normalize in I1 (see #16, #17). (from QA)
 11. **Duplicate names:** create allows the same name with a different ticker, update rejects it; which rule wins? **[Proposal]** allow duplicate names; uniqueness is `(ticker, exchange)`. (from QA)

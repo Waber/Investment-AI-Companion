@@ -96,8 +96,8 @@ METRIC_VALUES = {
     "updated_at": OBSERVED_AT,
 }
 METRIC_JSON = {
-    "revenue": 100.5,
-    "net_income": 0.0,
+    "revenue": "100.50000000",
+    "net_income": "0.00000000",
     "total_assets": None,
     "total_liabilities": None,
     "total_equity": None,
