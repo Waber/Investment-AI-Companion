@@ -16,12 +16,12 @@ models declare it, and a batch rebuild keeps it. A table-level CHECK
 would stop SQLite's ``DROP COLUMN`` in the downgrade. Later
 revisions add the columns and tables that arrived after this one.
 ``revision`` and ``down_revision`` stay as they were, so a revision
-that revises ``0011`` still applies on top of this chain.
+that revises the current head still applies on top of this chain.
 
 A database that already has ``companies`` takes the ALTER below. That
-is the path an older ``create_all`` database uses. The new tables are
-not built again, and a short ``financial_metrics`` stub is left for
-revision ``0009`` to extend.
+is the path an older ``create_all`` database uses. ``companies`` is
+not built again. ``financial_metrics`` is created only when it is
+missing; an existing one is left for revision ``0009`` to extend.
 
 SQLite cannot ADD CONSTRAINT, and rebuilding the table would drop
 ``companies`` while ``financial_metrics`` still points at it. On that
