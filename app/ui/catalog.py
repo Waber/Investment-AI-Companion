@@ -310,6 +310,9 @@ _POLISH = {
         "Podaj adres http:// lub https:// albo zostaw pole puste."
     ),
     "error.number": "Podaj skończoną liczbę albo zostaw pole puste.",
+    "error.amount_range": (
+        "Podaj kwotę od -1e18 do 1e18 albo zostaw pole puste."
+    ),
     "error.ter_percent": "TER musi być procentem od 0 do 100.",
     "error.date": "Podaj datę, na przykład 2026-09-30.",
     "error.aum_needs": "Podaj walutę i datę aktywów razem z kwotą.",
@@ -697,6 +700,9 @@ _ENGLISH = {
         "Enter an http:// or https:// address, or leave the field empty."
     ),
     "error.number": "Enter a finite number, or leave the field empty.",
+    "error.amount_range": (
+        "Enter an amount from -1e18 to 1e18, or leave the field empty."
+    ),
     "error.ter_percent": "TER must be a percent from 0 to 100.",
     "error.date": "Enter a date, such as 2026-09-30.",
     "error.aum_needs": (

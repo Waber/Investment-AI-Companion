@@ -436,6 +436,8 @@ def catalog_key_for(field, kind, message):
         return "error.website"
     if field == "period_end" or "datetime" in kind or kind.startswith("date"):
         return "error.datetime"
+    if field in METRIC_FIELDS and "-1e18 to 1e18" in message:
+        return "error.amount_range"
     if (
         field in METRIC_FIELDS
         or kind in _NUMBER_KINDS

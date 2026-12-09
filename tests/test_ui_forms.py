@@ -1731,13 +1731,11 @@ async def test_duplicate_periods_follow_the_repository_rule(client):
         "-inf",
         "Infinity",
         "-Infinity",
-        "1e309",
         "abc",
         "1,000",
         "١",
         "²",
         "1.2.3",
-        "9" * 5000,
     ],
 )
 async def test_bad_numbers_are_422_not_500(client, revenue):
@@ -1756,6 +1754,24 @@ async def test_bad_numbers_are_422_not_500(client, revenue):
     assert "Podaj skończoną liczbę" in response.text
     assert not response.text.lstrip().startswith("{")
     assert _SCRIPT not in response.text
+    assert _counts(client) == (1, 0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("revenue", ["1e309", "9" * 5000, "-2e18"])
+async def test_amounts_outside_the_cap_name_the_cap(client, revenue):
+    company_id, _data = await _create(client, name="Cap Co", ticker="CAPCO")
+    response = await _post(
+        client,
+        f"/ui/companies/{company_id}/metrics",
+        {
+            "period_end": "2024-06-30T00:00:00",
+            "period_type": "quarterly",
+            "revenue": revenue,
+        },
+    )
+    assert response.status_code == 422
+    assert "Podaj kwotę od -1e18 do 1e18" in response.text
     assert _counts(client) == (1, 0)
 
 
