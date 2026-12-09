@@ -86,8 +86,24 @@ async def test_api_returns_an_amount_a_float_cannot_hold(client):
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "value",
-    ["1000000000000000000.00000001", "-1e19", True, "١٢", "abc", "1e400"],
-    ids=["above_cap", "below_cap", "boolean", "non_ascii", "text", "huge"],
+    [
+        "1000000000000000000.00000001",
+        "1000000000000000000.0000000001",
+        "-1e19",
+        True,
+        "١٢",
+        "abc",
+        "1e400",
+    ],
+    ids=[
+        "above_cap",
+        "twenty_nine_digits",
+        "below_cap",
+        "boolean",
+        "non_ascii",
+        "text",
+        "huge",
+    ],
 )
 async def test_api_refuses_an_amount_it_cannot_store(client, value):
     company_id = await _company(client)
