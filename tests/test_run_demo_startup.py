@@ -219,6 +219,7 @@ def test_seed_refuses_current_tables_with_an_empty_version_table(
     assert str(database) not in captured.err
     assert _digest(database) == before
 
+
 def test_keep_upgrades_a_demo_file_at_an_older_revision(
     tmp_path, monkeypatch, restore_process_settings  # noqa: F811
 ):
