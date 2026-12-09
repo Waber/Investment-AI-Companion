@@ -35,7 +35,6 @@ from decimal import Decimal, InvalidOperation
 from pydantic import ValidationError
 
 from app.core.utc_datetime import as_utc
-from app.models.aum_amount import UnreadableAum
 from app.models.company import (
     COMPANY_NAME_MAX,
     CompanyCreate,
@@ -50,7 +49,8 @@ from app.models.fund_attributes import (
     FundAttributesCreate,
     FundAttributesUpdate,
 )
-from app.ui.view_models import METRIC_FIELDS
+from app.models.money_amount import UnreadableAmount
+from app.ui.view_models import METRIC_FIELDS, MONETARY_FIELDS
 from app.validation.text import TextValidationError, clean_text
 
 # The option values are the enum the write models already accept.
@@ -207,7 +207,7 @@ def _input_amount(value):
     ``1000``) and does not go through ``float``. ``str`` on a float
     is the shortest text that reads back to the same float.
     """
-    if isinstance(value, UnreadableAum):
+    if isinstance(value, UnreadableAmount):
         return ""
     if isinstance(value, Decimal):
         if not value.is_finite():
@@ -253,7 +253,9 @@ def _input_datetime(value):
 def metrics_values(row):
     """Stored metrics, as the edit form should show them."""
     values = {
-        field: _input_number(getattr(row, field, None))
+        field: (_input_amount if field in MONETARY_FIELDS else _input_number)(
+            getattr(row, field, None)
+        )
         for field in METRIC_FIELDS
     }
     values["period_end"] = _input_datetime(getattr(row, "period_end", None))

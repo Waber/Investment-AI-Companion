@@ -241,10 +241,10 @@ _DISPLAY_MAX = 1e15
 
 
 def _finite_amount(value):
-    """Keep an exact AUM. A float falls back to ``_finite_number``.
+    """Keep an exact amount. A float falls back to ``_finite_number``.
 
     A stored amount is a ``Decimal``. Turning it into a float would
-    drop cents on a large fund. A cell that is not a finite decimal
+    drop cents on a large amount. A cell that is not a finite decimal
     is missing, the same as a non-finite float.
     """
     if isinstance(value, Decimal):
@@ -276,7 +276,9 @@ def _finite_number(value):
 def _period_view(row):
     instant = as_utc(row.period_end)
     values = {
-        field: _finite_number(getattr(row, field, None))
+        field: (
+            _finite_amount if field in MONETARY_FIELDS else _finite_number
+        )(getattr(row, field, None))
         for field in METRIC_FIELDS
     }
     return PeriodView(

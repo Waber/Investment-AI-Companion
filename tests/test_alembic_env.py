@@ -20,9 +20,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_alembic_script_has_one_head():
-    """One head: 0012 revises 0011.
+    """One head: 0013 revises 0012.
 
-    0012 stores AUM as a decimal. 0011 is the weight-set table.
+    0013 stores the statement amounts as decimals. 0012 stores AUM
+    as a decimal. 0011 is the weight-set table.
     0010 is the ETF and ETC attribute table. 0009 is the company
     and metric provenance columns. 0008 is the thesis closing date,
     0007 is the upper(ticker) index, 0006 is the price columns,
@@ -31,7 +32,8 @@ def test_alembic_script_has_one_head():
     """
     config = Config(str(ROOT / "alembic.ini"))
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["0012"]
+    assert script.get_heads() == ["0013"]
+    assert script.get_revision("0013").down_revision == "0012"
     assert script.get_revision("0012").down_revision == "0011"
     assert script.get_revision("0011").down_revision == "0010"
     assert script.get_revision("0010").down_revision == "0009"
@@ -109,8 +111,10 @@ def test_autogenerate_imports_utc_datetime(tmp_path):
     # numeric type Alembic already knows how to render.
     assert "sa.Numeric(20, 8)" in source
     assert "sa.Numeric(24, 8)" in source
+    assert "sa.Numeric(28, 8)" in source
     assert "PriceAmount" not in source
     assert "AumAmount" not in source
+    assert "StatementAmount" not in source
 
 
 def test_the_handoff_names_the_current_head():

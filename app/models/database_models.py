@@ -30,6 +30,7 @@ from app.models.research import (
     THESIS_TITLE_MAX,
     ThesisStatus,
 )
+from app.models.statement_amount import StatementAmount
 from app.models.watchlist import WATCHLIST_LABEL_MAX_LENGTH
 
 # Where a company or a metric row came from. The database column is a
@@ -259,13 +260,11 @@ class FinancialMetricsDB(Base):
         String(20), nullable=False
     )  # 'annual', 'quarterly', 'monthly' Enum?
 
-    # Financial metrics - using Float for decimal numbers
-    # These fields store the actual financial data
-    revenue = Column(Float, nullable=True)
-    net_income = Column(Float, nullable=True)
-    total_assets = Column(Float, nullable=True)
-    total_liabilities = Column(Float, nullable=True)
-    total_equity = Column(Float, nullable=True)
+    revenue = Column(StatementAmount(), nullable=True)
+    net_income = Column(StatementAmount(), nullable=True)
+    total_assets = Column(StatementAmount(), nullable=True)
+    total_liabilities = Column(StatementAmount(), nullable=True)
+    total_equity = Column(StatementAmount(), nullable=True)
 
     # Profitability ratios
     roe = Column(Float, nullable=True)  # Return on Equity

@@ -50,8 +50,8 @@ def render_item(type_, obj, autogen_context):
     ``NUMERIC(24, 8)`` for AUM. Alembic already imports
     ``sqlalchemy as sa``. Autogenerate would render NUMERIC on SQLite
     for a future table too. The live SQLite column is TEXT; a new
-    migration still has to say so itself, the way revisions ``0006``
-    and ``0012`` do.
+    migration still has to say so itself, the way revisions ``0006``,
+    ``0012``, and ``0013`` do.
     """
     if type_ == "type" and isinstance(obj, UTCDateTime):
         autogen_context.imports.add(

@@ -177,6 +177,10 @@ postgresql://username:password@host:port/database_name
    - Foreign key: `company_id` → `companies.id`
    - Unique constraint: `(company_id, period_end, period_type)`
    - Indexes: `id`, `company_id`
+   - `revenue`, `net_income`, `total_assets`, `total_liabilities`, and
+     `total_equity` are exact decimals: `NUMERIC(28, 8)` on PostgreSQL,
+     the 8-place text on SQLite (revision `0013`). The ratio columns
+     are floats.
 
 ### Relationships
 

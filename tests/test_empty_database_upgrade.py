@@ -3,7 +3,7 @@
 The chain used to start by altering ``companies``, which startup
 created with ``create_all``. An empty database has to reach the same
 schema the models describe. The revision ids did not change, so a
-later revision still revises the head, ``0012``.
+later revision still revises the head, ``0013``.
 """
 
 import sys

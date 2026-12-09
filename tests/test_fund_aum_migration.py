@@ -81,10 +81,11 @@ def _prepare(tmp_path):
     return engine, connection
 
 
-def test_alembic_head_is_0012_revising_0011():
-    """One head. 0012 revises 0011. 0011 still revises 0010."""
+def test_0012_revises_0011_and_0013_revises_0012():
+    """0012 revises 0011. 0013, the head, revises 0012."""
     script = ScriptDirectory.from_config(Config("alembic.ini"))
-    assert script.get_heads() == ["0012"]
+    assert script.get_heads() == ["0013"]
+    assert script.get_revision("0013").down_revision == "0012"
     assert script.get_revision("0012").down_revision == "0011"
     assert script.get_revision("0011").down_revision == "0010"
 
