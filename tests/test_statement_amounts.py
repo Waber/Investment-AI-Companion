@@ -254,3 +254,15 @@ def test_the_column_reads_a_bad_cell_as_unreadable(cell):
 def test_statement_amount_json_is_fixed_point():
     assert statement_amount_to_json(Decimal("1E-8")) == "0.00000001"
     assert statement_amount_to_json(Decimal("5E+3")) == "5000.00000000"
+
+
+def test_postgresql_gets_the_exact_numeric():
+    from sqlalchemy.dialects import postgresql
+
+    dialect = postgresql.dialect()
+    column = StatementAmount()
+
+    assert column.process_bind_param(Decimal("1.5"), dialect) == Decimal(
+        "1.50000000"
+    )
+    assert str(column.load_dialect_impl(dialect)) == "NUMERIC(28, 8)"
