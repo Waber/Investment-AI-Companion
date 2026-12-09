@@ -353,6 +353,10 @@ def _config(connection):
     # alembic.ini says "script_location = alembic", which Alembic
     # resolves against the working directory, not the ini file.
     config.set_main_option("script_location", str(ROOT / "alembic"))
+    # alembic.ini also says "prepend_sys_path = .", which inserts the
+    # working directory at the front of sys.path on every call. This
+    # process already imports app, and env.py is loaded by file path.
+    config.set_main_option("prepend_sys_path", "")
     config.attributes["connection"] = connection
     return config
 
