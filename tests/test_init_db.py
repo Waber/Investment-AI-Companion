@@ -18,6 +18,7 @@ from tests.company_migration import (
     LEGACY_METRICS,
     script_head,
     stamp,
+    upgrade_to,
 )
 
 
@@ -166,6 +167,48 @@ def test_the_company_schema_advice_upgrades_a_falsely_stamped_file(
     engine.dispose()
     assert version == script_head()
     assert row == ("K", "STOCK", None)
+
+
+def test_the_thesis_schema_advice_upgrades_a_falsely_stamped_file(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'theses.db'}")
+    with engine.connect() as connection:
+        upgrade_to(connection, "0007")
+        connection.execute(
+            text(
+                "INSERT INTO companies (id, name, ticker) VALUES (1, 'K', 'K')"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO theses (company_id, title, body, status) "
+                "VALUES (1, 'T', 'B', 'closed')"
+            )
+        )
+        connection.commit()
+        stamp(connection, "head")
+
+    with pytest.raises(database_initializer.ThesisSchemaError) as error:
+        database_initializer.init_db(bind=engine)
+    message = str(error.value)
+    assert "stamped with revision 0008 or a later one" in message
+    assert "the revision its tables really have" in message
+    assert "`alembic stamp 0007`" in message
+    assert "python setup_database.py" in message
+    assert "create_all" not in message
+    with engine.connect() as connection:
+        stamp(connection, "0007")
+    database_initializer.init_db(bind=engine)
+
+    with engine.connect() as connection:
+        version = connection.execute(
+            text("SELECT version_num FROM alembic_version")
+        ).scalar()
+        closed_at = connection.execute(
+            text("SELECT closed_at FROM theses")
+        ).scalar()
+    engine.dispose()
+    assert version == script_head()
+    assert closed_at is not None
 
 
 def test_missing_theses_table_is_left_for_create_all(memory_engine):

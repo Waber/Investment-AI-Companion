@@ -71,10 +71,11 @@ def require_thesis_closed_at_column(db_engine) -> None:
     without ``closed_at`` would otherwise start and fail on the
     first thesis query.
 
-    The message does not offer ``alembic stamp head``: on a database
-    built before 0008 that records 0008 as applied without adding the
-    column. A ``create_all`` database is stamped with the head of the
-    version that built it instead, then upgraded.
+    ``prepare_database`` runs first, so only a versioned database at
+    head reaches this point: one stamped with ``0008`` or later while
+    ``theses`` still had the older shape. As for ``companies``, the
+    message says to stamp the revision the tables really have, which
+    for a ``theses`` without ``closed_at`` is usually ``0007``.
     """
     inspector = inspect(db_engine)
     if "theses" not in inspector.get_table_names():
@@ -83,11 +84,16 @@ def require_thesis_closed_at_column(db_engine) -> None:
     if "closed_at" in present:
         return
     raise ThesisSchemaError(
-        "theses is missing closed_at. An Alembic-managed database runs "
-        "`alembic upgrade head`. A database created by an older startup "
-        "create_all is first stamped with the Alembic head of the version "
-        "that created it (`alembic stamp 0007` for a database created on "
-        "or after 2026-10-24), then runs `alembic upgrade head`."
+        "theses is missing closed_at. This database was stamped with "
+        "revision 0008 or a later one while theses did not have this "
+        "column, so `alembic upgrade head` skips revision 0008 and does "
+        "not add it. Take a backup, then stamp the database with the "
+        "revision its tables really have: `alembic stamp 0007` when the "
+        "tables are as revision 0007 left them. Then run `python "
+        "setup_database.py`, which runs `alembic upgrade head`. Adding "
+        "the column by hand skips the closed_at value revision 0008 "
+        "copies into closed theses. Do not stamp it with `alembic stamp "
+        "head`."
     )
 
 

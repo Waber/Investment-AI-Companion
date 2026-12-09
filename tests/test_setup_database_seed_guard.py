@@ -794,21 +794,24 @@ def test_near_misses_of_the_override_are_usage_errors(args, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "old_table, guidance",
+    "old_table, guidance, stamp_advice",
     [
         (
             "CREATE TABLE companies (id INTEGER PRIMARY KEY, name TEXT)",
             "companies is missing instrument_type and isin",
+            "`alembic stamp base`",
         ),
         (
             "CREATE TABLE theses (id INTEGER PRIMARY KEY, "
             "company_id INTEGER)",
             "theses is missing closed_at",
+            "`alembic stamp 0007`",
         ),
     ],
+    ids=["companies", "theses"],
 )
 def test_a_schema_error_prints_its_upgrade_guidance(
-    old_table, guidance, tmp_path
+    old_table, guidance, stamp_advice, tmp_path
 ):
     """CompanySchemaError and ThesisSchemaError are fixed text.
 
@@ -842,6 +845,9 @@ def test_a_schema_error_prints_its_upgrade_guidance(
         )
         assert lines[1].startswith(guidance)
         assert "alembic upgrade head" in lines[1]
+        assert "the revision its tables really have" in lines[1]
+        assert stamp_advice in lines[1]
+        assert "create_all" not in lines[1]
         assert URL_TOKEN not in combined
         assert "://" not in completed.stderr
         assert "Traceback" not in combined
