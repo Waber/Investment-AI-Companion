@@ -65,6 +65,10 @@ _SQL_QUOTED = re.compile(
     )
 )
 
+# Any whole word in a trigger or view, including words inside a
+# string. A false match only refuses adoption.
+_SQL_WORD = re.compile(r"\w+")
+
 _SQLITE_UPPER_TICKER = (
     "createuniqueindexuq_companies_tickeroncompanies(upper(ticker))"
 )
@@ -124,6 +128,16 @@ COMMENT_MESSAGE = (
     "Rebuild those tables without the comments, or build a new "
     "database with `alembic upgrade head` and copy the rows into it. "
     + _NO_MANUAL_STAMP
+)
+
+TRIGGER_OR_VIEW_MESSAGE = (
+    "This database has tables and no alembic_version, and it has a "
+    "trigger or a view that uses a table this version compares. "
+    "Nothing was changed. The schema check does not compare triggers "
+    "or views, and a later revision that rebuilds a table on SQLite "
+    "does not keep that table's triggers, so such a database is not "
+    "adopted. Drop the trigger or view, adopt the database, then "
+    "create it again if you still need it. " + _NO_MANUAL_STAMP
 )
 
 NOT_AT_HEAD_MESSAGE = (
@@ -309,6 +323,8 @@ def _adopt(connection, config, *, adopt_existing, say):
     )
     if _sqlite_schema_has_comment(connection):
         raise SchemaMismatchError(COMMENT_MESSAGE)
+    if _sqlite_trigger_or_view_uses_a_compared_table(connection):
+        raise SchemaMismatchError(TRIGGER_OR_VIEW_MESSAGE)
     if not _schema_matches_models(connection):
         raise SchemaMismatchError(MISMATCH_MESSAGE)
     say("The tables match the models. Running `alembic stamp head`...")
@@ -393,6 +409,25 @@ def _sqlite_schema_has_comment(connection):
         return any(_has_sql_comment(sql) for sql in rows)
     finally:
         _end_read(connection)
+
+
+def _sqlite_trigger_or_view_uses_a_compared_table(connection):
+    if connection.dialect.name != "sqlite":
+        return False
+    compared = {table.name for table in Base.metadata.sorted_tables}
+    try:
+        rows = connection.execute(
+            text(
+                "SELECT tbl_name, sql FROM sqlite_master "
+                "WHERE type IN ('trigger', 'view')"
+            )
+        ).all()
+    finally:
+        _end_read(connection)
+    return any(
+        not compared.isdisjoint(_SQL_WORD.findall(f"{owner} {sql}".lower()))
+        for owner, sql in rows
+    )
 
 
 def _has_sql_comment(sql):
