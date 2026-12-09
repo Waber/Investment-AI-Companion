@@ -293,16 +293,75 @@ def test_0013_stops_on_a_leftover_batch_copy(tmp_path, target):
     engine.dispose()
 
 
+def test_0013_stops_on_a_renamed_table_left_by_a_batch_copy(tmp_path):
+    engine, connection = _at_0012(tmp_path / "renamed.db")
+    _insert(connection, 1, (10.5, None, None, None, None))
+    connection.execute(
+        text(f"ALTER TABLE financial_metrics RENAME TO {_LEFTOVER}")
+    )
+    connection.commit()
+    before = connection.execute(text(f"SELECT * FROM {_LEFTOVER}")).all()
+    connection.close()
+
+    with pytest.raises(RuntimeError) as error:
+        with engine.connect() as connection:
+            upgrade_to(connection, "0013")
+
+    assert type(error.value).__name__ == "LeftoverBatchCopyError"
+    with engine.connect() as connection:
+        assert _version(connection) == "0012"
+        tables = _tables(connection)
+        assert "financial_metrics" not in tables
+        assert _LEFTOVER in tables
+        after = connection.execute(text(f"SELECT * FROM {_LEFTOVER}")).all()
+        assert after == before
+    engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "name",
+    [_LEFTOVER.upper(), "_Alembic_Tmp_Financial_Metrics"],
+    ids=["upper", "mixed"],
+)
+def test_0013_stops_on_a_leftover_copy_in_another_case(tmp_path, name):
+    engine, connection = _at_0012(tmp_path / "case.db")
+    _insert(connection, 1, (10.5, None, None, None, None))
+    connection.execute(text(f"CREATE TABLE {name} (id INTEGER)"))
+    connection.commit()
+    connection.close()
+
+    with pytest.raises(RuntimeError) as error:
+        with engine.connect() as connection:
+            upgrade_to(connection, "0013")
+
+    assert type(error.value).__name__ == "LeftoverBatchCopyError"
+    assert f"a table named {name}," in str(error.value)
+    assert f"drop {name} and" in str(error.value)
+    with engine.connect() as connection:
+        assert _version(connection) == "0012"
+        assert "FLOAT" in _types(connection)["revenue"]
+        assert _stored(connection, 1).revenue == 10.5
+    engine.dispose()
+
+
 def test_0013_downgrade_clears_a_cell_a_float_cannot_hold(tmp_path):
     engine, connection = _at_0012(tmp_path / "down.db")
     upgrade_to(connection, "0013")
     _insert(connection, 1, (None,) * 5)
+    _insert(connection, 2, (None,) * 5)
     connection.execute(
         text(
             "UPDATE financial_metrics SET revenue = 'abc', "
             "net_income = 'NaN', total_assets = '1e400', "
             "total_liabilities = '-Infinity', total_equity = '12.5' "
             "WHERE id = 1"
+        )
+    )
+    connection.execute(
+        text(
+            "UPDATE financial_metrics SET revenue = '-3.25', "
+            "net_income = 'sNaN', total_liabilities = 'xyz', "
+            "total_equity = 'Infinity' WHERE id = 2"
         )
     )
     connection.commit()
@@ -312,6 +371,7 @@ def test_0013_downgrade_clears_a_cell_a_float_cannot_hold(tmp_path):
 
         assert _version(connection) == "0012"
         assert tuple(_stored(connection, 1)) == (None, None, None, None, 12.5)
+        assert tuple(_stored(connection, 2)) == (-3.25, None, None, None, None)
     finally:
         connection.close()
         engine.dispose()
