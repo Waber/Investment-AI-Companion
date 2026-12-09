@@ -384,3 +384,37 @@ def test_adoption_accepts_a_view_that_uses_no_compared_table(tmp_path):
         ).scalar()
     engine.dispose()
     assert version == script_head()
+
+
+def _watchlist_with_key(path, key):
+    _build(path, Base.metadata)
+    engine = create_db_engine(f"sqlite:///{path}")
+    watchlist = Base.metadata.tables["watchlist_items"]
+    sql = str(CreateTable(watchlist).compile(dialect=engine.dialect))
+    edited = sql.replace("\tPRIMARY KEY (id), \n", key)
+    assert edited != sql
+    with engine.begin() as connection:
+        connection.execute(text("DROP TABLE watchlist_items"))
+        connection.execute(text(edited))
+    engine.dispose()
+
+
+def test_adoption_refuses_a_table_without_its_primary_key(tmp_path):
+    path = tmp_path / "no_primary_key.db"
+    _watchlist_with_key(path, "")
+
+    message = _assert_refused_and_unchanged(path)
+
+    assert "primary keys" in message
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["\tPRIMARY KEY (company_id), \n", "\tPRIMARY KEY (id, company_id), \n"],
+    ids=["other_column", "composite"],
+)
+def test_adoption_refuses_a_primary_key_on_other_columns(tmp_path, key):
+    path = tmp_path / "other_primary_key.db"
+    _watchlist_with_key(path, key)
+
+    _assert_refused_and_unchanged(path)

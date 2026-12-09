@@ -183,14 +183,15 @@ runs `alembic upgrade head`. `DATABASE_SETUP.md` has the steps. A
 database that has tables and no `alembic_version` stops startup and
 changes nothing.
 `python setup_database.py --adopt-existing` compares tables, columns,
-column types, nullability, server defaults, indexes (including the
-`upper(ticker)` index), unique constraints, foreign keys, and CHECK
-constraints with the models. CHECK constraints are compared by name;
+column types, nullability, server defaults, primary keys (on
+PostgreSQL also the sequence or identity behind each `id`), indexes
+(including the `upper(ticker)` index), unique constraints, foreign
+keys, and CHECK constraints with the models. CHECK constraints are compared by name;
 on SQLite the SQL text is compared too, while PostgreSQL stores a
 rewritten form, so there only the names are compared. On SQLite, a
 compared table or index whose stored SQL has a comment (`--` or
 `/*`) is refused: a comment can read like a constraint the table does
-not have. Primary keys are not compared. When everything matches, it records
+not have. When everything matches, it records
 `alembic stamp head` and keeps the rows. A mismatch is refused and
 nothing is changed. Do not run `alembic stamp head` by hand on tables
 that do not match: every later upgrade would skip what it records.

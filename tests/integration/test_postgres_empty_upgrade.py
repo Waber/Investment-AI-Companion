@@ -188,8 +188,16 @@ def test_postgres_adopt_existing_rejects_a_mismatch(postgres_engine):
         "ALTER TABLE companies DROP CONSTRAINT ck_companies_instrument_type",
         "DROP INDEX uq_companies_ticker",
         "ALTER TABLE companies ALTER COLUMN source DROP DEFAULT",
+        "ALTER TABLE watchlist_items DROP CONSTRAINT watchlist_items_pkey",
+        "ALTER TABLE watchlist_items ALTER COLUMN id DROP DEFAULT",
     ],
-    ids=["missing_check", "missing_upper_ticker_index", "missing_default"],
+    ids=[
+        "missing_check",
+        "missing_upper_ticker_index",
+        "missing_default",
+        "missing_primary_key",
+        "id_without_sequence_default",
+    ],
 )
 def test_postgres_adopt_existing_refuses_a_partial_match(
     postgres_engine, change

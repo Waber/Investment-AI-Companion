@@ -90,8 +90,9 @@ _POSTGRES_UPPER_TICKER = (
 
 _COMPARED = (
     "tables, columns, column types, nullability, server defaults, "
-    "indexes, unique constraints, foreign keys, and CHECK constraints "
-    "(the names, and on SQLite also the SQL text)"
+    "primary keys (on PostgreSQL also the sequence or identity of each "
+    "id), indexes, unique constraints, foreign keys, and CHECK "
+    "constraints (the names, and on SQLite also the SQL text)"
 )
 
 _NO_MANUAL_STAMP = (
@@ -447,11 +448,34 @@ def _schema_matches_models(connection):
     try:
         if _metadata_diff(connection):
             return False
-        return _upper_ticker_index_present(
-            connection
-        ) and _check_constraints_match(connection)
+        return (
+            _primary_keys_match(connection)
+            and _upper_ticker_index_present(connection)
+            and _check_constraints_match(connection)
+        )
     finally:
         _end_read(connection)
+
+
+def _primary_keys_match(connection):
+    inspector = inspect(connection)
+    for table in Base.metadata.sorted_tables:
+        live = inspector.get_pk_constraint(table.name)["constrained_columns"]
+        if list(live) != [column.name for column in table.primary_key]:
+            return False
+        serial = table.autoincrement_column
+        if connection.dialect.name == "postgresql" and serial is not None:
+            if not _generates_ids(inspector, table.name, serial.name):
+                return False
+    return True
+
+
+def _generates_ids(inspector, table_name, column_name):
+    for column in inspector.get_columns(table_name):
+        if column["name"] == column_name:
+            default = column.get("default") or ""
+            return "nextval(" in default or bool(column.get("identity"))
+    return False
 
 
 def _metadata_diff(connection):
