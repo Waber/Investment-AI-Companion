@@ -1,5 +1,98 @@
 # Development Journal
 
+## 2026-12-09 - Code review round 1 fixes and money as Numeric on the empty-database migrations (Refs #8, Refs #10)
+
+- Scope: the code review of PR #177 head `3d486d2` (F1 to F5, two
+  questions), Przemek's decisions on those questions, and QA's round-2
+  test gaps. Przemek approved all of it for this PR. Local commits on
+  `cursor/migrations-from-empty-efd9`, not pushed. One new Alembic
+  revision, `0013`, and a new API contract for five financial-metrics
+  fields. Revisions `0002` to `0012` are unchanged; `0001` changed
+  only in its docstring.
+- A, money precision (requirements open question 8, decided
+  2026-12-09 by Przemek: Numeric). `revenue`, `net_income`,
+  `total_assets`, `total_liabilities` and `total_equity` are
+  `Numeric(28, 8)` on PostgreSQL and the 8-place text on SQLite.
+  Ratios, margins, growth and multiples stay Float.
+  - Size: eight places match prices and AUM. Twenty integer digits
+    hold about 1e12 USD of revenue in a currency near 1e6 per USD
+    (IRR), about 1e18, with room. `Numeric(24, 8)` stops at 1e16.
+    28 digits is Python's default decimal context, so every stored
+    value is exact without a custom context. The API cap is 1e18 in
+    absolute value, below the column limit, as AUM caps 1e15 below
+    1e16.
+  - Reuse: the AUM column logic moved to `MoneyAmount`
+    (`app/models/money_amount.py`). `AumAmount` and the new
+    `StatementAmount` are subclasses; AUM behaviour and messages are
+    unchanged. `PriceAmount` was left alone. `alembic/env.py` renders
+    any `MoneyAmount` as `sa.Numeric(p, s)`.
+  - Revision `0013` follows `0012`: `extra_float_digits` 3 and
+    `ROUND((col::text)::numeric, 8)` on PostgreSQL; `repr` of the
+    float, half-even, one batch rebuild and the canonical text on
+    SQLite; NaN, infinity, unreadable text, and a rounded value of
+    1e20 or more stop the upgrade with
+    `OversizedStatementAmountError` before anything changes. A
+    rounded zero is positive zero. Only money columns that exist are
+    converted (the legacy test stub has none). Downgrade returns
+    FLOAT and is the lossy direction. `0001` still creates FLOAT.
+  - API: the five fields are JSON strings with 8 places, like AUM;
+    input accepts a number or a numeric string. A boolean, non-ASCII
+    digits and an amount above 1e18 in absolute value are 422.
+    `-0` is stored as `0`. The read model drops an unreadable cell to
+    null and does not apply the write cap.
+  - Readers and writers checked: the repository create, update, and
+    collected upsert (collectors write ratios only); the API
+    serializer; `/ui` table (`_period_view` now keeps a Decimal) and
+    the edit form (`_input_amount`); the legacy `init_db` sample rows
+    (Decimal literals); `scripts/smoke_demo.py` (string compare);
+    `scripts/seed_demo.py` and both fixtures (JSON numbers in, no
+    change needed); scoring (reads ratios only). No code does
+    arithmetic on these amounts, so no Decimal and float mix.
+- B, F2: adoption compares each model table's primary key with
+  `get_pk_constraint`, and on PostgreSQL requires a `nextval(...)`
+  default or an identity on the autoincrement id. Reading
+  `alembic/ddl/postgresql.py` (Alembic 1.12.1) confirmed that
+  `compare_server_default` skips a SERIAL primary key. The docs no
+  longer say primary keys are not compared.
+- D1: `init_db()` defaults to `upgrade_versioned=False`;
+  `setup_database.py` passes True. `python -m app.core.init_db` stops
+  on a database behind head with the not-at-head message, which now
+  names that command.
+- D2: tables plus an `alembic_version` with no row stay at base.
+  `--adopt-existing` raises `EmptyVersionTableError` with fixed text
+  about the empty version table. Without the flag, the state is
+  detected before anything runs: when the tables match the models,
+  setup, startup, and the module raise `EmptyVersionTableError` with
+  fixed guidance (back up, drop the empty table, adopt). Mapping the
+  upgrade's own failure was not clean: an OperationalError covers
+  unrelated failures, and Alembic's SQLite DDL is not transactional,
+  so a failed upgrade could leave part of a revision applied. Tables
+  that do not match (the pre-`0001` legacy path) still upgrade from
+  base. The demo seed maps the error to its own message.
+- C: F4 unticks the PostgreSQL-run and review item in the 2026-09-08
+  plan (the CI job replaces the local run; the box stays open until
+  the review) and drops `0011`. F5 rewrites the `0001` docstring
+  lines. F3 is this work-state update.
+- E: QA round-2 probes N20, N21, N42, N04, N32 and N31 are in the
+  suite. The `trigger_body` case now puts its trigger on a table the
+  models do not have, so only the body match can refuse it.
+- Verification (macOS, no `.env`, `DATABASE_URL` and `SECRET_KEY`
+  unset, the CI SQLite command): 3129 passed, 2 failed (the known
+  #122 tests in `tests/test_price_bar_migration.py`), 285
+  deselected, coverage 96.67%. black, isort, and flake8 clean on the
+  44 changed Python files. `alembic heads`: `0013 (head)`. SQLite CLI
+  round trip on a scratch file: `python setup_database.py`, `alembic
+  downgrade 0012` (amount back to REAL), `alembic upgrade head` (exact
+  text), `alembic downgrade base`, `alembic upgrade head`, setup again
+  ("already at the Alembic head 0013"), `python -m app.core.init_db`.
+  `scripts/smoke_demo.py` passed against uvicorn on 127.0.0.1 with a
+  fresh SQLite file. PostgreSQL was not run: no server on this Mac;
+  the new integration tests (0013 conversion and refusals, the API
+  round trip, a missing primary key, an id without its sequence) run
+  in CI. The `/ui` change was not driven in Chrome.
+- AI model: Claude Opus 5.5 (Claude Code).
+- Time: about 14:09 to 14:55 CET on 2026-12-09.
+
 ## 2026-12-09 - QA and security fixes on the rebased empty-database migrations (Refs #8, Refs #10)
 
 - Scope: the QA and Security findings on PR #177 head `dfc97dd`.

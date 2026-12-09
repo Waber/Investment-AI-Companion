@@ -3,41 +3,45 @@
 ## Empty-database migrations (Refs #8, Refs #10): 2026-12-09, in review
 
 - PR #177, branch `cursor/migrations-from-empty-efd9`, on master
-  `af300d7`. The 2026-12-09 QA and Security fixes are local commits
-  on top of `dfc97dd`, not pushed yet: the coordinator pushes after
-  re-verification. No new Alembic revision (head `0012`), and `0001`
-  is unchanged this round. The agent does not merge.
-- Issue #10 owner question closed: on 2026-12-09 Przemek approved
-  adoption stamping head, startup stopping on a versioned database
-  behind head, and the PostgreSQL CI job in place of the local
-  `scripts/test_postgres.py` run log. The issue body says so.
-- What the code does now:
-  - An empty database is built by `alembic upgrade head`. A database
-    whose only table is `alembic_version` with a revision row stops
-    with `VersionWithoutTablesError`; an empty version table is empty.
-  - Startup (`init_db(upgrade_versioned=False)`) builds an empty
-    database, starts one at head, and stops without changes behind
-    head, ahead of the code, or unversioned.
-  - `python setup_database.py` prints the step before it runs it
-    ("Current revision X, head Y" before an upgrade) and upgrades a
-    versioned database. `--adopt-existing` only stamps: it refuses an
-    empty database and a versioned one behind head, and on SQLite a
-    trigger or view on a compared table. `uq_companies_ticker` is
-    compared whole.
-  - `prepare_database` leaves `sys.path` unchanged; the column checks
-    leave no transaction open on a caller's connection.
-- Decisions this round: adopting an empty database is refused; `0001`
-  is not changed for the round-trip CHECK name (see the journal), so
-  the PR body's "same schema as `create_all`" sentence has to be
-  narrowed to a fresh build.
-- Tests (2026-12-09, macOS, no `.env`, the CI SQLite command): 3069
-  passed, 2 failed (the known #122 tests), 276 deselected, coverage
-  96.55%. black, isort, flake8 clean on the changed Python files.
-  `alembic heads`: `0012`. PostgreSQL not run locally; CI runs it.
+  `af300d7`. Pushed head `3d486d2` was reviewed (code review round 1:
+  F1 to F5 and two questions). The round-1 fixes are local commits
+  on top of `3d486d2`, not pushed: the coordinator pushes. The agent
+  does not merge.
+- This round adds Alembic revision `0013` (head; revises `0012`) and
+  an API contract change: `revenue`, `net_income`, `total_assets`,
+  `total_liabilities` and `total_equity` are JSON strings with 8
+  decimal places. The PR body has to say both before Przemek decides.
+- Done this round:
+  - Money as Numeric (open question 8, Przemek, 2026-12-09): the five
+    amounts are `Numeric(28, 8)` (8-place text on SQLite) through a
+    shared `MoneyAmount` type that `AumAmount` also uses. `0013`
+    converts float rows exactly and refuses NaN, infinity, text and
+    1e20 or more before any change. API cap 1e18 in absolute value.
+  - F2: adoption compares primary keys, and on PostgreSQL the id
+    sequence or identity.
+  - D1: `init_db()` no longer upgrades by default; setup passes True.
+  - D2: tables plus an empty `alembic_version` get
+    `EmptyVersionTableError` with fixed text on adoption, and before
+    any upgrade when the tables already match the models. The
+    pre-`0001` legacy path still upgrades from base.
+  - F4, F5, and the QA round-2 probes (N04, N20, N21, N31, N32, N42,
+    and the `trigger_body` case).
+- Not done: PostgreSQL not run locally (CI runs it, including the new
+  `0013`, primary-key, and sequence tests). The `/ui` table and edit
+  form change was not driven in Chrome. The README and api-demo
+  stamp list says "until/after PR #177 reached `master`"; put the
+  merge time there when it lands.
+- Tests (2026-12-09, macOS, no `.env`, the CI SQLite command): 3129
+  passed, 2 failed (the known #122 tests), 285 deselected, coverage
+  96.67%. black, isort, flake8 clean on the changed Python files.
+  `alembic heads`: `0013`. SQLite CLI round trip and
+  `scripts/smoke_demo.py` on loopback passed.
 - Active agents: none on this branch. Blockers: none.
-- Next action: the coordinator re-verifies and pushes, and narrows the
-  PR body sentence. Then both CI jobs, QA and Security on the new
-  head, and code review. Przemek decides the merge.
+- Next action: the coordinator pushes, updates the PR body (revision
+  `0013`, the JSON contract change, the D2 behaviour, open question 8
+  decided). Then both CI jobs, QA and Security on the new head
+  (security-relevant: write paths and error handling), and code
+  review round 2 on the delta. Przemek decides the merge.
 
 ## Seed guard for setup_database.py (Refs #171): 2026-12-04, merged
 
