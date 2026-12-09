@@ -1,5 +1,24 @@
 # Development Journal
 
+## 2026-12-09 - QA and Security round 5 on the empty-database migrations (Refs #8, Refs #10)
+
+- Scope: QA and Security on PR #177 head `b3e7599`, and the one QA gap
+  that round found. One test change and docs; no production code.
+- Security round 5: approve, no findings. N5 is closed.
+- QA round 5: pass. Both CI jobs are green on `b3e7599` (run
+  48331229973; PostgreSQL 287 passed, SQLite 3205 passed). 37 mutants,
+  32 killed; the round-4 gaps M1c, N1h, L1h and L1i are killed. The one
+  real survivor, R5d (0013's plain-text rule checking only leading
+  whitespace), is now killed by the `trail` and `trail_space` cases of
+  `test_0013_downgrade_clears_a_cell_that_is_not_plain`. The mutant
+  was applied by hand and both new cases failed.
+- Follow-up, not in this PR: 0012's SQLite downgrade casts a stored
+  AUM text cell `'1_000'` to 1.0, the same problem N5 fixed in 0013.
+  0012 is on master and stays unchanged here.
+- Verification: `pytest tests/test_financial_amount_migration.py -k
+  not_plain` 6 passed; black and flake8 clean.
+- AI model: Claude Opus 5.5 (coordinator). Time: 16:05 to 16:15 CET.
+
 ## 2026-12-09 - QA round 4 fixes on the empty-database migrations (Refs #8, Refs #10)
 
 - Scope: QA round 4 on PR #177 head `b704167` and the red PostgreSQL
@@ -8,7 +27,7 @@
   head `b51a824`, not pushed: the coordinator pushes. `0013` changed
   (the leftover check); `0002` to `0012` are unchanged.
 - QA round 4 result, recorded here: 64 mutants, 42 killed, every
-  round-3 survivor killed. The PostgreSQL job was red (runs
+  round-3 real-gap survivor killed. The PostgreSQL job was red (runs
   48325773798 and 48329131706): one failure,
   `test_0013_converts_float_amounts_on_postgresql` got
   `1.00000003` for the `1.000000025` tie row and expected
