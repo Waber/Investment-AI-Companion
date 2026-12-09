@@ -441,3 +441,25 @@ def test_repository_names_the_cap_for_any_finite_amount_above_it(
     finally:
         session.close()
         engine.dispose()
+
+
+@pytest.mark.parametrize("value", ["abc", Decimal("1e16")])
+def test_the_aum_column_refuses_a_value_it_cannot_store(value):
+    from sqlalchemy.dialects import sqlite
+
+    from app.models.aum_amount import AumAmount
+
+    with pytest.raises(ValueError, match="aum is not a finite decimal"):
+        AumAmount().process_bind_param(value, sqlite.dialect())
+
+
+def test_the_aum_column_binds_its_largest_amount():
+    from sqlalchemy.dialects import sqlite
+
+    from app.models.aum_amount import AumAmount
+
+    largest = Decimal("9999999999999999.99999999")
+
+    assert AumAmount().process_bind_param(largest, sqlite.dialect()) == (
+        "9999999999999999.99999999"
+    )
