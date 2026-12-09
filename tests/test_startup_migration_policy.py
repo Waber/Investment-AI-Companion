@@ -252,6 +252,35 @@ def test_explicit_setup_stops_on_a_database_ahead_of_head(tmp_path):
     assert _digest(path) == before
 
 
+def test_adoption_stops_on_a_database_ahead_of_head(tmp_path):
+    path = tmp_path / "adopt_ahead.db"
+    _ahead_of_head(path)
+    before = _digest(path)
+
+    engine = create_db_engine(f"sqlite:///{path}")
+    with pytest.raises(DatabaseAheadOfCodeError) as error:
+        database_initializer.init_db(bind=engine, adopt_existing=True)
+    engine.dispose()
+
+    _assert_newer_code_message(str(error.value))
+    assert _digest(path) == before
+
+
+def test_report_is_silent_before_the_unversioned_refusal(tmp_path):
+    path = tmp_path / "quiet_unversioned.db"
+    engine = create_db_engine(f"sqlite:///{path}")
+    Base.metadata.create_all(bind=engine)
+    lines = []
+
+    with pytest.raises(UnversionedDatabaseError):
+        database_initializer.init_db(
+            bind=engine, upgrade_versioned=True, report=lines.append
+        )
+    engine.dispose()
+
+    assert lines == []
+
+
 def test_adoption_refuses_a_versioned_database_behind_head(tmp_path):
     path = tmp_path / "adopt_behind.db"
     engine = _behind_head(path)
