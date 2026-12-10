@@ -240,15 +240,19 @@ A revision that stops on legacy data prints only `Error type: <name>`. `alembic 
    A `financial_metrics` row has a revenue, net income, total assets,
    total liabilities, or total equity that is not finite, is text
    that is not a number, or is `1e20` or more after rounding to 8
-   places. Nothing was changed. **Solution**: Take a backup. Run
-   `alembic upgrade head` to see the ids. Correct those cells, or set
-   them to NULL, then run `python setup_database.py` again.
+   places. Revision `0013` changed nothing. On SQLite, earlier
+   revisions applied by the same run may already be stored, and the
+   next run continues from the last one. **Solution**: Take a backup.
+   Run `alembic upgrade head` to see the ids. Correct those cells, or
+   set them to NULL, then run `python setup_database.py` again.
 
 6. **`OversizedAumError` (revision `0012`)**
 
    A `fund_attributes.aum` is not finite, is text that is not a
-   number, or is `1e16` or more after rounding to 8 places. Nothing
-   was changed. **Solution**: Take a backup. Run `alembic upgrade head`
+   number, or is `1e16` or more after rounding to 8 places. Revision
+   `0012` changed nothing. On SQLite, earlier revisions applied by the
+   same run may already be stored, and the next run continues from the
+   last one. **Solution**: Take a backup. Run `alembic upgrade head`
    to see the ids. Correct those amounts, or set `aum`,
    `aum_currency`, and `aum_as_of` to NULL together, then run setup
    again.
@@ -258,13 +262,18 @@ A revision that stops on legacy data prints only `Error type: <name>`. `alembic 
 
    A SQLite rebuild that did not finish can leave a copy table named
    `_alembic_tmp_<table>`, and the next run cannot create it again.
-   Revision `0013` stops before any change. **Solution**: Stop the
-   application and copy the database file. If `financial_metrics`
-   (or `fund_attributes` for `0012`) still has every row, drop the
-   `_alembic_tmp_` table with `sqlite3`, for example
-   `DROP TABLE _alembic_tmp_financial_metrics;`, and run setup again.
-   If the original table is missing, restore the copy taken before
-   the upgrade.
+   Revision `0013` stops before any change. Its own copy runs in one
+   transaction and rolls back on failure, so the table comes from an
+   earlier build of `0013`, `0012`, or a manual batch step.
+   **Solution**: Stop the application and copy the database file. If
+   `financial_metrics` (or `fund_attributes` for `0012`) still has
+   every row, drop the `_alembic_tmp_` table with `sqlite3`, for
+   example `DROP TABLE _alembic_tmp_financial_metrics;`, and run setup
+   again. `0013` keeps a `financial_metrics` row whose company is
+   gone. `0012` does not yet: if its error comes back after the drop,
+   a `fund_attributes` row may point to a missing company (issue
+   #179). If the original table is missing, restore the copy taken
+   before the upgrade.
 
 8. **`EmptyVersionTableError`**
 
