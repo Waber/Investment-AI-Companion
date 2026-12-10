@@ -40,8 +40,11 @@
 - Active agents: none on this branch. Blockers: none.
 - QA and Security round 8 passed on `7116886`; the round-8 doc nit
   and an unreachable guard were fixed on top.
-- Next action: code review round 3 (`/review-pr 177`). Przemek
-  decides the merge.
+- Code review round 3 on `61bcb18`: ready with fixes (one Minor, F10,
+  fixed on top together with the `LeftoverBatchCopyError` wording).
+- Next action: Przemek reviews 0001 and 0013 and decides the merge
+  ("Rebase and merge"). Open question: a follow-up issue for 0007's
+  matching cleanup gap.
 
 ## Seed guard for setup_database.py (Refs #171): 2026-12-04, merged
 

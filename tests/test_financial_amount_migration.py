@@ -292,7 +292,7 @@ def test_0013_stops_on_a_leftover_batch_copy(tmp_path, target):
     assert type(error.value).__name__ == "LeftoverBatchCopyError"
     message = str(error.value)
     assert _LEFTOVER in message
-    assert "Nothing was changed" in message
+    assert "This migration changed nothing" in message
     assert "sqlite:" not in message
     with engine.connect() as connection:
         assert _version(connection) == start
