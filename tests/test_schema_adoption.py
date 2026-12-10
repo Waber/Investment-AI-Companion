@@ -6,6 +6,7 @@ from sqlalchemy import inspect, text
 from app.core.database import Base, create_db_engine
 from app.core.init_db import init_db
 from app.core.migrations import (
+    DatabaseNotAtHeadError,
     OpenTransactionError,
     SchemaMismatchError,
     UnversionedDatabaseError,
@@ -127,6 +128,21 @@ def test_versioned_database_upgrades_without_adoption(tmp_path):
 
     with engine.connect() as connection:
         assert _version(connection) == script_head()
+    engine.dispose()
+
+
+def test_prepare_database_does_not_upgrade_a_versioned_database_by_default(
+    tmp_path,
+):
+    engine = create_db_engine(f"sqlite:///{tmp_path / 'behind.db'}")
+    with engine.connect() as connection:
+        upgrade_to(connection, "0012")
+
+    with pytest.raises(DatabaseNotAtHeadError):
+        prepare_database(engine)
+
+    with engine.connect() as connection:
+        assert _version(connection) == "0012"
     engine.dispose()
 
 
