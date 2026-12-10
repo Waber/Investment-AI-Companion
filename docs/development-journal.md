@@ -1,5 +1,51 @@
 # Development Journal
 
+## 2026-12-10 - Code review round 2 fixes on the empty-database migrations (Refs #8, Refs #10)
+
+- Scope: the three findings of code review round 2 on PR #177 head
+  `e223ee5`. Revisions 0002 to 0012 are frozen and unchanged.
+- F6 (Important): on a connection with SQLite foreign keys on (the
+  application engine, so `python setup_database.py`), a
+  `financial_metrics` row whose company is gone stopped 0013's batch
+  copy with `IntegrityError` and left `_alembic_tmp_financial_metrics`
+  behind. Decision (Przemek): keep such a row, as 0007 does. 0013 now
+  runs the copy the way 0007 copies `companies`: `autocommit_block`,
+  `PRAGMA foreign_keys=OFF` (checked), its own `BEGIN`/`COMMIT`,
+  `ROLLBACK` on any failure, the previous pragma restored, and
+  `PRAGMA foreign_key_check` before and after so the copy cannot add a
+  violation. The helpers are copied, not imported, so 0013 stays
+  self-contained. Every refusal (leftover copy, oversized amount) runs
+  before the block, so it still changes nothing. The downgrade's NULL
+  clearing moved inside the copy transaction, so a failed downgrade
+  does not keep the cleared cells. A caller with an open transaction
+  is refused first, as in 0007, because the block would commit it.
+  Three tests had to roll back a read transaction before migrating.
+- F8 (Minor): DATABASE_SETUP.md items 5 and 6 said "Nothing was
+  changed". They now say that revision changed nothing, and that on
+  SQLite earlier revisions of the same run may already be stored.
+  Item 7 says where a leftover copy can still come from and that
+  0013 keeps an orphan row.
+- F9 (Minor): `prepare_database` defaults to
+  `upgrade_versioned=False`, like `init_db` and the module docstring.
+  Every production caller already passes it; a new test pins the
+  default.
+- Follow-up: issue #179 tracks the same orphan and foreign-key problem
+  in 0012 (`fund_attributes`), and 0012's SQLite downgrade casting
+  `'1_000'` to 1.0. 0012 is on master and is not changed here.
+- Red then green: the five new 0013 tests failed on `e223ee5` (three
+  with `FOREIGN KEY constraint failed`, one did not raise, one with no
+  `_with_foreign_keys_off`) and pass now. The default test failed
+  before F9.
+- Verification: the CI SQLite command (no `.env`, `DATABASE_URL`
+  unset): 3211 passed, 2 failed (the known #122 tests in
+  `tests/test_price_bar_migration.py`), 287 deselected, coverage
+  96.70%. `python setup_database.py` on a scratch 0012 SQLite file
+  with an orphan row reached 0013 and kept the row. black, isort,
+  flake8 clean on the changed Python files. PostgreSQL not run
+  locally (CI).
+- AI model: Claude Opus 5.5 (Developer subagent). Time: 08:42 to
+  08:58 CET.
+
 ## 2026-12-09 - QA and Security round 5 on the empty-database migrations (Refs #8, Refs #10)
 
 - Scope: QA and Security on PR #177 head `b3e7599`, and the one QA gap

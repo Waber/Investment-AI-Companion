@@ -1,12 +1,11 @@
 # Current Work State
 
-## Empty-database migrations (Refs #8, Refs #10): 2026-12-09, in review
+## Empty-database migrations (Refs #8, Refs #10): 2026-12-10, in review
 
 - PR #177, branch `cursor/migrations-from-empty-efd9`, on master
-  `af300d7`. QA round 5 and Security round 5 passed head `b3e7599`
-  (both CI jobs green, run 48331229973). The one QA round-5 test gap
-  (R5d, trailing whitespace in 0013's plain-text rule) is fixed in the
-  commit on top. The agent does not merge.
+  `af300d7`. Code review round 2 reviewed `e223ee5`; its findings F6,
+  F8, and F9 are fixed in the commits on top. The agent does not
+  merge.
 - The PR adds Alembic revision `0013` (head; revises `0012`) and an
   API contract change: `revenue`, `net_income`, `total_assets`,
   `total_liabilities` and `total_equity` are JSON strings with 8
@@ -14,28 +13,26 @@
 - Done earlier: money as `Numeric(28, 8)` through `MoneyAmount`,
   revision `0013`, F2 primary-key adoption check, D1, D2, F4, F5, the
   QA round-2 probes, security round 1 (M1, L1, L2, N1 to N4), QA
-  round 3 gaps, and N5 (journal, 2026-12-09 entries). The AUM API
-  refuses `"1_000"` since `b704167` and the repository path since
-  `b51a824`. `/ui` verified in Chrome by the coordinator on
-  2026-12-09.
-- Done in rounds 4 and 5: the red PostgreSQL test (a tie-row
-  expectation per database), `sNaN` and a second bad row in the
-  downgrade test, a renamed `financial_metrics` at 0012, a
-  29-significant-digit amount on create and update, a leftover check
-  in any letter case, and the trailing-whitespace cases.
-- Follow-up issue to open: 0012's SQLite downgrade casts an AUM text
-  cell `'1_000'` to 1.0 (the N5 problem, in a revision on master).
+  rounds 3 to 5, and N5 (journal, 2026-12-09 entries). `/ui` verified
+  in Chrome by the coordinator on 2026-12-09.
+- Done in code review round 2 fixes (journal, 2026-12-10): 0013 copies
+  `financial_metrics` on SQLite with foreign keys off and keeps a row
+  whose company is gone (F6); DATABASE_SETUP.md items 5 to 7 (F8);
+  `prepare_database` defaults to `upgrade_versioned=False` (F9).
+- Follow-up: issue #179 (0012's orphan and foreign-key problem on
+  `fund_attributes`, and its SQLite downgrade casting `'1_000'` to
+  1.0). 0012 stays unchanged in this PR.
 - Not done: PostgreSQL not run locally (CI runs it). The README and
   api-demo stamp list says "until/after PR #177 reached `master`";
   put the merge time there when it lands.
-- Tests (2026-12-09, macOS, no `.env`, the CI SQLite command):
-  3203 passed, 2 failed (the known #122 tests in
+- Tests (2026-12-10, macOS, no `.env`, the CI SQLite command):
+  3211 passed, 2 failed (the known #122 tests in
   `tests/test_price_bar_migration.py`), 287 deselected, coverage
   96.70%. black, isort, flake8 clean on the changed Python files.
-  `pytest -m integration --collect-only` collects 287 tests.
 - Active agents: none on this branch. Blockers: none.
-- Next action: code review round 2 on the head after `b3e7599`
-  (`/review-pr 177`). Przemek decides the merge.
+- Next action: QA and Security on the round-2 delta (security
+  relevant: migration write path and error handling), then code
+  review round 3 (`/review-pr 177`). Przemek decides the merge.
 
 ## Seed guard for setup_database.py (Refs #171): 2026-12-04, merged
 
