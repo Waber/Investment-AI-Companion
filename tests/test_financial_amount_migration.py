@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import inspect, text
+from sqlalchemy.exc import OperationalError
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
@@ -546,4 +547,112 @@ def test_0013_rolls_back_a_copy_that_adds_a_violation(tmp_path):
             ).scalar()
             == 0
         )
+    engine.dispose()
+
+
+@pytest.mark.parametrize("target", ["0013", "0012"], ids=["up", "down"])
+def test_0013_keeps_foreign_keys_off_when_they_started_off(tmp_path, target):
+    path = tmp_path / "off.db"
+    engine, connection = _at_0012(path)
+    if target == "0012":
+        upgrade_to(connection, "0013")
+    _insert(connection, 1, (10.5, None, None, None, None))
+    connection.commit()
+    connection.close()
+    _insert_orphan(path, 2)
+
+    with engine.connect() as connection:
+        connection.execute(text("PRAGMA foreign_keys=OFF"))
+        assert _foreign_keys(connection) == 0
+        connection.commit()
+        if target == "0012":
+            downgrade_to(connection, target)
+        else:
+            upgrade_to(connection, target)
+        connection.commit()
+
+        assert _version(connection) == target
+        assert _foreign_keys(connection) == 0
+        assert float(_stored(connection, 2).revenue) == 7.5
+    engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("target", "revenue"),
+    [("0013", 10.5), ("0012", "abc")],
+    ids=["up", "down"],
+)
+def test_0013_rolls_back_a_copy_that_fails_midway(tmp_path, target, revenue):
+    path = tmp_path / "midway.db"
+    engine, connection = _at_0012(path)
+    if target == "0012":
+        upgrade_to(connection, "0013")
+    _insert(connection, 1, (revenue, None, None, None, 12.5))
+    connection.execute(
+        text("CREATE VIEW metrics_view AS SELECT id FROM financial_metrics")
+    )
+    connection.commit()
+    connection.close()
+    _insert_orphan(path, 2)
+
+    with engine.connect() as connection:
+        start = _version(connection)
+        start_type = _types(connection)["revenue"]
+        before = connection.execute(
+            text("SELECT * FROM financial_metrics ORDER BY id")
+        ).all()
+        connection.rollback()
+
+        with pytest.raises(OperationalError, match="metrics_view"):
+            if target == "0012":
+                downgrade_to(connection, target)
+            else:
+                upgrade_to(connection, target)
+        connection.rollback()
+
+        assert _version(connection) == start
+        assert _types(connection)["revenue"] == start_type
+        assert _foreign_keys(connection) == 1
+        assert _LEFTOVER not in _tables(connection)
+        after = connection.execute(
+            text("SELECT * FROM financial_metrics ORDER BY id")
+        ).all()
+        assert after == before
+    engine.dispose()
+
+
+@pytest.mark.parametrize("target", ["0013", "0012"], ids=["up", "down"])
+def test_0013_does_not_count_an_orphan_in_another_table(tmp_path, target):
+    path = tmp_path / "other.db"
+    engine, connection = _at_0012(path)
+    if target == "0012":
+        upgrade_to(connection, "0013")
+    _insert(connection, 1, (10.5, None, None, None, None))
+    connection.commit()
+    connection.close()
+    raw = sqlite3.connect(path)
+    try:
+        raw.execute(
+            "INSERT INTO fund_attributes (id, company_id) VALUES (1, 77)"
+        )
+        raw.execute(
+            "INSERT INTO notes (id, company_id, body) VALUES (1, 78, 'n')"
+        )
+        raw.commit()
+    finally:
+        raw.close()
+
+    with engine.connect() as connection:
+        start = connection.execute(text("PRAGMA foreign_key_check")).all()
+        assert len(start) == 2
+        connection.rollback()
+        if target == "0012":
+            downgrade_to(connection, target)
+        else:
+            upgrade_to(connection, target)
+        connection.commit()
+
+        assert _version(connection) == target
+        after = connection.execute(text("PRAGMA foreign_key_check")).all()
+        assert sorted(after) == sorted(start)
     engine.dispose()
