@@ -270,10 +270,11 @@ A revision that stops on legacy data prints only `Error type: <name>`. `alembic 
    every row, drop the `_alembic_tmp_` table with `sqlite3`, for
    example `DROP TABLE _alembic_tmp_financial_metrics;`, and run setup
    again. `0013` keeps a `financial_metrics` row whose company is
-   gone. `0012` does not yet: if its error comes back after the drop,
-   a `fund_attributes` row may point to a missing company (issue
-   #179). If the original table is missing, restore the copy taken
-   before the upgrade.
+   gone. `0012` does not yet: if the run after the drop stops with
+   `IntegrityError` (`FOREIGN KEY constraint failed`), a
+   `fund_attributes` row points to a missing company (issue #179). If
+   the original table is missing, restore the copy taken before the
+   upgrade.
 
 8. **`EmptyVersionTableError`**
 

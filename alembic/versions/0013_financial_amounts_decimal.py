@@ -24,8 +24,11 @@ a row whose company is gone would stop the copy. That row is kept.
 ``PRAGMA foreign_key_check`` must report no violation the copy did not
 start with. ``autocommit_block`` commits the transaction before the
 copy, so a connection whose caller left a transaction open is refused
-first. The helpers are copied from 0007 so this file stays
-self-contained.
+first. The copy commits before Alembic writes the version row, so a
+crash between the two leaves 0012 over text columns, or 0013 over
+FLOAT columns after a downgrade; both read correctly, and rerunning
+the upgrade is safe. The
+helpers are copied from 0007 so this file stays self-contained.
 """
 
 import math
@@ -303,7 +306,9 @@ def _with_foreign_keys_off(work) -> None:
         bind = op.get_bind()
         raw = bind.connection.dbapi_connection
         previous = _pragma(raw, "PRAGMA foreign_keys")
-        open_copy = False
+        restore = "PRAGMA foreign_keys=" + (
+            "ON" if previous in (1, "1") else "OFF"
+        )
         try:
             _pragma(raw, "PRAGMA foreign_keys=OFF")
             if _pragma(raw, "PRAGMA foreign_keys") not in (0, "0"):
@@ -312,19 +317,38 @@ def _with_foreign_keys_off(work) -> None:
                     "was not rebuilt."
                 )
             _dbapi_execute(raw, "BEGIN")
-            open_copy = True
             before = _foreign_key_violations(bind)
             work(bind)
             introduced = _foreign_key_violations(bind) - before
             if introduced:
                 raise RuntimeError(_format_new_violations(introduced))
             _dbapi_execute(raw, "COMMIT")
-            open_copy = False
-        finally:
-            if open_copy:
-                _dbapi_execute(raw, "ROLLBACK")
-            state = "ON" if previous in (1, "1") else "OFF"
-            _pragma(raw, "PRAGMA foreign_keys=" + state)
+        except BaseException:
+            # SQLite rolls back by itself on an interrupt, a full disk,
+            # an I/O error, or out of memory, so ROLLBACK only runs
+            # while a transaction is open. A cleanup error must not
+            # replace the error that stopped the copy.
+            try:
+                if raw.in_transaction:
+                    _dbapi_execute(raw, "ROLLBACK")
+            except Exception:
+                pass
+            finally:
+                _restore_foreign_keys(bind, raw, restore, quiet=True)
+            raise
+        _restore_foreign_keys(bind, raw, restore, quiet=False)
+
+
+def _restore_foreign_keys(bind, raw, statement, *, quiet) -> None:
+    # A connection left with foreign keys off must not go back into
+    # the pool: soft invalidation lets this migration finish on it and
+    # discards it at the next checkout.
+    try:
+        _pragma(raw, statement)
+    except Exception:
+        bind.connection.invalidate(soft=True)
+        if not quiet:
+            raise
 
 
 def _format_new_violations(rows) -> str:

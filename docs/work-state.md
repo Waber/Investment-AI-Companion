@@ -4,8 +4,9 @@
 
 - PR #177, branch `cursor/migrations-from-empty-efd9`, on master
   `af300d7`. Code review round 2 reviewed `e223ee5`; its findings F6,
-  F8, and F9 are fixed in the commits on top. The agent does not
-  merge.
+  F8, and F9 are fixed on top. QA round 6 passed and Security round 6
+  approved with nits on `c362056`; the Low and the nits are fixed in
+  the commit after it. The agent does not merge.
 - The PR adds Alembic revision `0013` (head; revises `0012`) and an
   API contract change: `revenue`, `net_income`, `total_assets`,
   `total_liabilities` and `total_equity` are JSON strings with 8
@@ -19,20 +20,23 @@
   `financial_metrics` on SQLite with foreign keys off and keeps a row
   whose company is gone (F6); DATABASE_SETUP.md items 5 to 7 (F8);
   `prepare_database` defaults to `upgrade_versioned=False` (F9).
+  Round 6: the copy's cleanup no longer hides the error or leaves
+  foreign keys off when SQLite rolled back by itself.
 - Follow-up: issue #179 (0012's orphan and foreign-key problem on
   `fund_attributes`, and its SQLite downgrade casting `'1_000'` to
-  1.0). 0012 stays unchanged in this PR.
+  1.0). 0012 stays unchanged in this PR. 0007's copy has the same
+  cleanup gap as Security round 6's Low and needs a follow-up issue.
 - Not done: PostgreSQL not run locally (CI runs it). The README and
   api-demo stamp list says "until/after PR #177 reached `master`";
   put the merge time there when it lands.
 - Tests (2026-12-10, macOS, no `.env`, the CI SQLite command):
-  3211 passed, 2 failed (the known #122 tests in
+  3220 passed, 2 failed (the known #122 tests in
   `tests/test_price_bar_migration.py`), 287 deselected, coverage
   96.70%. black, isort, flake8 clean on the changed Python files.
 - Active agents: none on this branch. Blockers: none.
-- Next action: QA and Security on the round-2 delta (security
-  relevant: migration write path and error handling), then code
-  review round 3 (`/review-pr 177`). Przemek decides the merge.
+- Next action: QA and Security on the round-6 fix delta (security
+  relevant: migration error handling), then code review round 3
+  (`/review-pr 177`). Przemek decides the merge.
 
 ## Seed guard for setup_database.py (Refs #171): 2026-12-04, merged
 

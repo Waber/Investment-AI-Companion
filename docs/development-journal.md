@@ -45,6 +45,44 @@
   locally (CI).
 - AI model: Claude Opus 5.5 (Developer subagent). Time: 08:42 to
   08:58 CET.
+- QA round 6 (Claude Opus 5.5 subagent), 08:55 to about 09:30 CET:
+  pass. 20+1 mutants, 14 killed by the existing tests. The real gaps
+  M3 (restore always ON), M6 (clear-cells outside the copy
+  transaction) and M21 (the before-set limited to financial_metrics)
+  are killed by the tests QA added in `c362056`. M11, M14 and M15 are
+  equivalent or defensive. The edge cases are fine. CI on `c362056`:
+  SQLite 3219 passed, PostgreSQL 287 passed. Nits: DATABASE_SETUP.md
+  item 7, and a relative revision path in one test.
+- Security round 6 (Claude Opus 5.5 subagent): approve with nits. One
+  Low: when SQLite rolled the copy back by itself (interrupt, full
+  disk, I/O error, busy, out of memory), the explicit `ROLLBACK`
+  raised "cannot rollback - no transaction is active", the pragma
+  restore was skipped, the pooled connection kept foreign keys off,
+  and the real error was hidden. One informational note: the copy
+  commits before Alembic writes the version row.
+- Round 6 fixes: 0013 now runs `ROLLBACK` only while
+  `raw.in_transaction` is true, ignores a cleanup error so the error
+  that stopped the copy propagates, and always restores the pragma.
+  When the restore itself fails, the connection is soft-invalidated:
+  the migration finishes on it and the pool discards it at the next
+  checkout. The module docstring says what a crash between the copy
+  commit and the version row leaves. DATABASE_SETUP.md item 7 names
+  `IntegrityError` for 0012. The test loads 0013 by a path relative to
+  the test file. 0007 has the same cleanup gap and is frozen; it needs
+  a follow-up issue.
+- Round 6 red then green: on `c362056`,
+  `test_0013_restores_foreign_keys_after_sqlite_rolls_back_itself`
+  (a one-shot progress handler interrupts the canonical `UPDATE`
+  during `prepare_database`) failed with "cannot rollback - no
+  transaction is active", and both cases of
+  `test_0013_discards_a_connection_it_cannot_restore` failed. All pass
+  now; with the soft invalidation removed, the restore cases fail.
+- Round 6 verification: the CI SQLite command (no `.env`,
+  `DATABASE_URL` unset): 3220 passed, 2 failed (the known #122 tests),
+  287 deselected, coverage 96.70%. black, isort, flake8 clean on the
+  changed Python files. PostgreSQL not run locally (CI).
+- AI model: Claude Opus 5.5 (Developer subagent). Time: 09:18 to 09:26
+  CET.
 
 ## 2026-12-09 - QA and Security round 5 on the empty-database migrations (Refs #8, Refs #10)
 
