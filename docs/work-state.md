@@ -38,9 +38,10 @@
   `tests/test_price_bar_migration.py`), 287 deselected, coverage
   96.70%. black, isort, flake8 clean on the changed Python files.
 - Active agents: none on this branch. Blockers: none.
-- Next action: QA and Security on the round-7 fix delta (security
-  relevant: migration error handling), then code review round 3
-  (`/review-pr 177`). Przemek decides the merge.
+- QA and Security round 8 passed on `7116886`; the round-8 doc nit
+  and an unreachable guard were fixed on top.
+- Next action: code review round 3 (`/review-pr 177`). Przemek
+  decides the merge.
 
 ## Seed guard for setup_database.py (Refs #171): 2026-12-04, merged
 

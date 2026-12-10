@@ -277,7 +277,14 @@ A revision that stops on legacy data prints only `Error type: <name>`. `alembic 
    you fix or delete that row. If the original table is missing,
    restore the copy taken before the upgrade.
 
-8. **`EmptyVersionTableError`**
+8. **`PendingRollbackError` (revision `0013`)**
+
+   The `financial_metrics` copy stopped (Ctrl-C, a full disk, or an
+   I/O or memory error) and its connection was closed. Nothing was
+   committed, and the database is still at `0012`. **Solution**: Fix
+   the cause and run setup again.
+
+9. **`EmptyVersionTableError`**
 
    The database has tables and an `alembic_version` table with no
    revision in it, for example after `alembic stamp base`. Nothing
