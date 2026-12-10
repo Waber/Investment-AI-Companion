@@ -141,6 +141,15 @@
 - Round 8 fixes (Claude Opus 5.5, main session, 10:04 to 10:10 CET):
   DATABASE_SETUP.md item 8 covers `PendingRollbackError`; the
   unreachable guard in `_restore_foreign_keys` is removed.
+  Verification on `61bcb18`: the CI SQLite command (no `.env`,
+  `DATABASE_URL` unset) 3228 passed, 2 failed (known #122), 287
+  deselected, coverage 96.70%; CI run 48511277766 green on both jobs.
+- Code review round 3 on `61bcb18`: ready with fixes, 0 Critical, 0
+  Important, 1 Minor (F10: no recorded result for the head). F1 to F9
+  all fixed. Fixed on top: this verification line, a PR body section
+  for rounds 6 to 8, and the `LeftoverBatchCopyError` text now says
+  "This migration changed nothing" (0012 may already be committed in
+  the same run).
 
 ## 2026-12-09 - QA and Security round 5 on the empty-database migrations (Refs #8, Refs #10)
 

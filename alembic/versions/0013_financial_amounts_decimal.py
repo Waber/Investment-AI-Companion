@@ -129,7 +129,7 @@ def _refuse_leftover_copy(bind) -> None:
     raise LeftoverBatchCopyError(
         f"The database has a table named {leftover}, left by an "
         "earlier migration of financial_metrics that did not finish. "
-        "Nothing was changed. Back up the database file. If "
+        "This migration changed nothing. Back up the database file. If "
         "financial_metrics still has every row, drop "
         f"{leftover} and run the migration again. If "
         "financial_metrics is missing, restore the backup taken before "
