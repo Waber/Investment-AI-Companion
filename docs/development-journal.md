@@ -83,6 +83,51 @@
   changed Python files. PostgreSQL not run locally (CI).
 - AI model: Claude Opus 5.5 (Developer subagent). Time: 09:18 to 09:26
   CET.
+- QA round 7 (Claude Opus 5.5 subagent), 09:25 to 09:51 CET: pass. 17
+  mutants on the cleanup, 10 killed by the existing tests. Four
+  survivors are killed by the tests QA added in `30c18e2`: cleanup
+  errors not swallowed, the nested `finally` removed, `BaseException`
+  narrowed, and `COMMIT` moved out of the `try`. Two were equivalent.
+  CI green on `607fe22` (run 48504321034) and on `30c18e2` (run
+  48507329364); the suite on `30c18e2` had 3223 passed plus the two
+  known #122 failures, at 96.70%.
+- Security round 7 (Claude Opus 5.5 subagent): the round-6 Low is
+  fixed; approve with one nit, the same case QA found.
+- The case (QA and Security): a `ROLLBACK` that fails while the
+  transaction stays open (an interrupt or out of memory on the
+  `ROLLBACK`, or a second Ctrl-C). The cleanup went on, `PRAGMA
+  foreign_keys=ON` did nothing inside the transaction, and Alembic's
+  `autocommit_block` then committed the partial copy and returned the
+  connection to the pool with foreign keys off.
+- Round 7 fixes: the cleanup tries `ROLLBACK` a second time. If the
+  transaction is still open, it hard-invalidates the connection, which
+  closes the DB-API connection, so SQLite discards the partial copy
+  and the pool never sees that connection again. In that case
+  Alembic's own commit of its placeholder transaction raises
+  `PendingRollbackError`, with the copy error as its `__context__`.
+  The original error cannot stay on top there, because Alembic raises
+  from its own `finally`; data safety comes first. The restore now
+  reads `PRAGMA foreign_keys` back and soft-invalidates on a mismatch.
+  When SQLAlchemy has already invalidated the connection (Ctrl-C
+  inside an execute), the cleanup does nothing more, so a closed
+  connection's `ProgrammingError` no longer joins the chain. The soft
+  invalidation is skipped on an invalidated connection. The docstring
+  says "rerunning the migration is safe". DATABASE_SETUP.md item 7
+  says setup prints only `Error type: IntegrityError` for 0012 and
+  that each failed run leaves `_alembic_tmp_fund_attributes` again.
+- Round 7 red then green: on `30c18e2`, 5 failed:
+  `test_0013_never_commits_a_copy_whose_rollback_is_interrupted[once]`
+  (QA's repro; a fresh sqlite3 connection saw row 5 committed),
+  `[always]`, `test_0013_keeps_ctrl_c_when_sqlalchemy_closes_the_connection`,
+  and the two `ignored` cases of
+  `test_0013_discards_a_connection_it_cannot_restore`. All 46 tests in
+  the file pass now.
+- Round 7 verification: the CI SQLite command (no `.env`,
+  `DATABASE_URL` unset): 3228 passed, 2 failed (the known #122 tests),
+  287 deselected, coverage 96.70%. black, isort, flake8 clean on the
+  changed Python files. PostgreSQL not run locally (CI).
+- AI model: Claude Opus 5.5 (Developer subagent). Time: 09:51 to 09:59
+  CET.
 
 ## 2026-12-09 - QA and Security round 5 on the empty-database migrations (Refs #8, Refs #10)
 

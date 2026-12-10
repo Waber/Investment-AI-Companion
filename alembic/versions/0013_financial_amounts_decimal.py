@@ -27,7 +27,7 @@ copy, so a connection whose caller left a transaction open is refused
 first. The copy commits before Alembic writes the version row, so a
 crash between the two leaves 0012 over text columns, or 0013 over
 FLOAT columns after a downgrade; both read correctly, and rerunning
-the upgrade is safe. The
+the migration is safe. The
 helpers are copied from 0007 so this file stays self-contained.
 """
 
@@ -324,31 +324,58 @@ def _with_foreign_keys_off(work) -> None:
                 raise RuntimeError(_format_new_violations(introduced))
             _dbapi_execute(raw, "COMMIT")
         except BaseException:
-            # SQLite rolls back by itself on an interrupt, a full disk,
-            # an I/O error, or out of memory, so ROLLBACK only runs
-            # while a transaction is open. A cleanup error must not
-            # replace the error that stopped the copy.
-            try:
-                if raw.in_transaction:
-                    _dbapi_execute(raw, "ROLLBACK")
-            except Exception:
-                pass
-            finally:
-                _restore_foreign_keys(bind, raw, restore, quiet=True)
+            _abandon_copy(bind, raw, restore)
             raise
         _restore_foreign_keys(bind, raw, restore, quiet=False)
+
+
+def _abandon_copy(bind, raw, restore) -> None:
+    # SQLite rolls back by itself on an interrupt, a full disk, an I/O
+    # error, or out of memory, so ROLLBACK only runs while a
+    # transaction is open, and a failed ROLLBACK is tried once more.
+    # A cleanup error must not replace the error that stopped the copy.
+    # If the transaction is still open, the pragma cannot change and
+    # autocommit_block would commit the partial copy, so the DB-API
+    # connection is closed instead: SQLite then discards the
+    # transaction. SQLAlchemy has already closed it when Ctrl-C came
+    # inside an execute.
+    if bind.invalidated:
+        return
+    try:
+        for _attempt in range(2):
+            if not raw.in_transaction:
+                break
+            try:
+                _dbapi_execute(raw, "ROLLBACK")
+            except Exception:
+                pass
+    finally:
+        if raw.in_transaction:
+            bind.invalidate()
+        else:
+            _restore_foreign_keys(bind, raw, restore, quiet=True)
 
 
 def _restore_foreign_keys(bind, raw, statement, *, quiet) -> None:
     # A connection left with foreign keys off must not go back into
     # the pool: soft invalidation lets this migration finish on it and
-    # discards it at the next checkout.
+    # discards it at the next checkout. The value is read back because
+    # the pragma is silently ignored inside a transaction.
+    wanted = "1" if statement.endswith("ON") else "0"
     try:
         _pragma(raw, statement)
-    except Exception:
+        if str(_pragma(raw, "PRAGMA foreign_keys")) == wanted:
+            return
+        problem = RuntimeError(
+            "SQLite foreign keys could not be restored after the "
+            "financial_metrics copy."
+        )
+    except Exception as error:
+        problem = error
+    if not bind.invalidated:
         bind.connection.invalidate(soft=True)
-        if not quiet:
-            raise
+    if not quiet:
+        raise problem
 
 
 def _format_new_violations(rows) -> str:
