@@ -372,8 +372,7 @@ def _restore_foreign_keys(bind, raw, statement, *, quiet) -> None:
         )
     except Exception as error:
         problem = error
-    if not bind.invalidated:
-        bind.connection.invalidate(soft=True)
+    bind.connection.invalidate(soft=True)
     if not quiet:
         raise problem
 

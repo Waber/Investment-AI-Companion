@@ -110,8 +110,7 @@
   reads `PRAGMA foreign_keys` back and soft-invalidates on a mismatch.
   When SQLAlchemy has already invalidated the connection (Ctrl-C
   inside an execute), the cleanup does nothing more, so a closed
-  connection's `ProgrammingError` no longer joins the chain. The soft
-  invalidation is skipped on an invalidated connection. The docstring
+  connection's `ProgrammingError` no longer joins the chain. The docstring
   says "rerunning the migration is safe". DATABASE_SETUP.md item 7
   says setup prints only `Error type: IntegrityError` for 0012 and
   that each failed run leaves `_alembic_tmp_fund_attributes` again.
@@ -128,6 +127,20 @@
   changed Python files. PostgreSQL not run locally (CI).
 - AI model: Claude Opus 5.5 (Developer subagent). Time: 09:51 to 09:59
   CET.
+- QA round 8 on `7116886` (Claude Opus 5.5 subagent, 09:59 to 10:04
+  CET): pass, nothing blocking. Local CI SQLite command 3228 passed,
+  2 failed (known #122), coverage 96.70%. CI run 48509754778 green on
+  both jobs. 12 mutants on `_abandon_copy` and `_restore_foreign_keys`:
+  10 killed, 2 equivalent (the `break` when no transaction is open, and
+  an unreachable `bind.invalidated` guard in the restore). Item 7 was
+  checked end to end with `setup_database.py`.
+- Security round 8 on `7116886` (Claude Opus 5.5 subagent): approve.
+  The round-7 case is closed; hard invalidation cannot commit or hand
+  back a connection with foreign keys off. One doc nit: no
+  Troubleshooting entry for `PendingRollbackError`.
+- Round 8 fixes (Claude Opus 5.5, main session, 10:04 to 10:10 CET):
+  DATABASE_SETUP.md item 8 covers `PendingRollbackError`; the
+  unreachable guard in `_restore_foreign_keys` is removed.
 
 ## 2026-12-09 - QA and Security round 5 on the empty-database migrations (Refs #8, Refs #10)
 
