@@ -274,7 +274,7 @@ def prepare_database(
     bind,
     *,
     adopt_existing: bool = False,
-    upgrade_versioned: bool = True,
+    upgrade_versioned: bool = False,
     report: Callable[[str], None] | None = None,
 ) -> None:
     """Upgrade ``bind`` to head, or stamp head when adoption matches.
@@ -422,8 +422,9 @@ def _end_read(connection):
 
     ``prepare_database`` refuses a connection that arrives with a
     transaction open, so the only transaction here is the read's.
-    Revision 0007 refuses to rebuild ``companies`` while a transaction
-    is open, so the read is rolled back before Alembic starts its own.
+    Revisions 0007 and 0013 refuse to rebuild a SQLite table while a
+    transaction is open, so the read is rolled back before Alembic
+    starts its own.
     """
     if connection.in_transaction():
         connection.rollback()
