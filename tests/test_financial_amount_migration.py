@@ -5,7 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from sqlalchemy import inspect, text
+from sqlalchemy import event, inspect, text
 from sqlalchemy.exc import OperationalError
 
 from alembic.config import Config
@@ -17,6 +17,8 @@ from tests.company_migration import (
     downgrade_to,
     upgrade_to,
 )
+
+VERSIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
 
 COLUMNS = (
     "revenue",
@@ -513,16 +515,21 @@ def test_setup_upgrade_keeps_an_orphan_row(tmp_path):
     engine.dispose()
 
 
-def test_0013_rolls_back_a_copy_that_adds_a_violation(tmp_path):
+def _load_0013():
     import importlib.util
 
-    from alembic.migration import MigrationContext
-    from alembic.operations import Operations
-
-    path = next(Path("alembic/versions").glob("0013_*.py"))
+    path = next(VERSIONS.glob("0013_*.py"))
     spec = importlib.util.spec_from_file_location("revision_0013", path)
     revision = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(revision)
+    return revision
+
+
+def test_0013_rolls_back_a_copy_that_adds_a_violation(tmp_path):
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    revision = _load_0013()
     engine, connection = _at_0012(tmp_path / "violation.db")
     connection.close()
 
@@ -655,4 +662,79 @@ def test_0013_does_not_count_an_orphan_in_another_table(tmp_path, target):
         assert _version(connection) == target
         after = connection.execute(text("PRAGMA foreign_key_check")).all()
         assert sorted(after) == sorted(start)
+    engine.dispose()
+
+
+def test_0013_restores_foreign_keys_after_sqlite_rolls_back_itself(
+    tmp_path,
+):
+    engine, connection = _at_0012(tmp_path / "interrupt.db")
+    _insert(connection, 1, (10.5, None, None, None, None))
+    connection.commit()
+    connection.close()
+    calls = []
+
+    def interrupt_once():
+        calls.append(1)
+        return len(calls) == 1
+
+    def arm(conn, _cursor, statement, *_args):
+        if statement.startswith("UPDATE financial_metrics") and not calls:
+            raw = conn.connection.dbapi_connection
+            raw.set_progress_handler(interrupt_once, 1)
+
+    # An interrupted write makes SQLite roll the transaction back on
+    # its own, so the copy has no transaction left to roll back.
+    event.listen(engine, "before_cursor_execute", arm)
+    with pytest.raises(OperationalError, match="interrupted"):
+        prepare_database(engine, upgrade_versioned=True)
+    event.remove(engine, "before_cursor_execute", arm)
+
+    with engine.connect() as connection:
+        assert _foreign_keys(connection) == 1
+        assert _version(connection) == "0012"
+        assert "FLOAT" in _types(connection)["revenue"]
+        assert _LEFTOVER not in _tables(connection)
+        assert _stored(connection, 1).revenue == 10.5
+    engine.dispose()
+
+
+class _CopyFailed(Exception):
+    pass
+
+
+@pytest.mark.parametrize("copy_fails", [True, False], ids=["copy", "ok"])
+def test_0013_discards_a_connection_it_cannot_restore(
+    tmp_path, monkeypatch, copy_fails
+):
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    revision = _load_0013()
+    engine, connection = _at_0012(tmp_path / "restore.db")
+    connection.close()
+    pragma = revision._pragma
+
+    def restore_fails(raw, statement):
+        if statement == "PRAGMA foreign_keys=ON":
+            raise sqlite3.OperationalError("restore failed")
+        return pragma(raw, statement)
+
+    def work(_active):
+        if copy_fails:
+            raise _CopyFailed
+
+    monkeypatch.setattr(revision, "_pragma", restore_fails)
+    expected = _CopyFailed if copy_fails else sqlite3.OperationalError
+    with engine.connect() as connection:
+        first = connection.connection.dbapi_connection
+        context = MigrationContext.configure(connection)
+        with pytest.raises(expected):
+            with context.begin_transaction(), Operations.context(context):
+                revision._with_foreign_keys_off(work)
+        connection.rollback()
+
+    with engine.connect() as connection:
+        assert connection.connection.dbapi_connection is not first
+        assert _foreign_keys(connection) == 1
     engine.dispose()
