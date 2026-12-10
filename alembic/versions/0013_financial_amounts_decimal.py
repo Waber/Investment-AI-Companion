@@ -17,6 +17,15 @@ revision does not change when the application does.
 PostgreSQL ``ROUND`` rounds a tie in the ninth decimal away from zero.
 SQLite and the application round half-even, so a legacy float can
 differ by ``1e-8`` between the two databases.
+
+On SQLite the table copy runs with foreign keys off, the way revision
+0007 copies ``companies``: the application engine turns them on, and
+a row whose company is gone would stop the copy. That row is kept.
+``PRAGMA foreign_key_check`` must report no violation the copy did not
+start with. ``autocommit_block`` commits the transaction before the
+copy, so a connection whose caller left a transaction open is refused
+first. The helpers are copied from 0007 so this file stays
+self-contained.
 """
 
 import math
@@ -74,8 +83,12 @@ def upgrade() -> None:
         return
     bad, canonical = _sqlite_legacy_rows(bind, columns)
     _reject(bad)
-    _rebuild_sqlite(columns, sa.Float(), sa.Text())
-    _write_sqlite_canonical_text(bind, canonical)
+
+    def convert(active):
+        _rebuild_sqlite(columns, sa.Float(), sa.Text())
+        _write_sqlite_canonical_text(active, canonical)
+
+    _with_foreign_keys_off(convert)
 
 
 def downgrade() -> None:
@@ -90,8 +103,12 @@ def downgrade() -> None:
                 column, sa.Float(), _NUMERIC, f"{column}::double precision"
             )
         return
-    _clear_cells_a_float_cannot_hold(bind, columns)
-    _rebuild_sqlite(columns, sa.Text(), sa.Float())
+
+    def revert(active):
+        _clear_cells_a_float_cannot_hold(active, columns)
+        _rebuild_sqlite(columns, sa.Text(), sa.Float())
+
+    _with_foreign_keys_off(revert)
 
 
 def _refuse_leftover_copy(bind) -> None:
@@ -237,6 +254,91 @@ def _rebuild_sqlite(columns, old_type, new_type) -> None:
                     type_=new_type,
                     existing_nullable=True,
                 )
+
+
+def _refuse_open_caller_transaction() -> None:
+    config = op.get_context().config
+    if config is None or not config.attributes.get("caller_transaction_open"):
+        return
+    raise RuntimeError(
+        "Revision 0013 rebuilds financial_metrics on SQLite, and that "
+        "copy cannot run while this connection has an open "
+        "transaction. This migration did not change the database and "
+        "did not commit the transaction. Commit or roll it back, then "
+        "run this migration on a connection with no open transaction."
+    )
+
+
+def _pragma(raw, statement):
+    cursor = raw.cursor()
+    try:
+        cursor.execute(statement)
+        row = cursor.fetchone()
+        return None if row is None else row[0]
+    finally:
+        cursor.close()
+
+
+def _dbapi_execute(raw, statement) -> None:
+    cursor = raw.cursor()
+    try:
+        cursor.execute(statement)
+    finally:
+        cursor.close()
+
+
+def _foreign_key_violations(bind):
+    rows = bind.execute(sa.text("PRAGMA foreign_key_check"))
+    return {tuple(row) for row in rows}
+
+
+def _with_foreign_keys_off(work) -> None:
+    # PRAGMA foreign_keys is ignored inside a transaction.
+    # autocommit_block commits Alembic's transaction first, so every
+    # refusal above has to run before this point. The pragma and the
+    # BEGIN go through the DB-API connection: an execute on the
+    # SQLAlchemy connection would open a transaction of its own.
+    _refuse_open_caller_transaction()
+    with op.get_context().autocommit_block():
+        bind = op.get_bind()
+        raw = bind.connection.dbapi_connection
+        previous = _pragma(raw, "PRAGMA foreign_keys")
+        open_copy = False
+        try:
+            _pragma(raw, "PRAGMA foreign_keys=OFF")
+            if _pragma(raw, "PRAGMA foreign_keys") not in (0, "0"):
+                raise RuntimeError(
+                    "SQLite foreign keys stayed on, so financial_metrics "
+                    "was not rebuilt."
+                )
+            _dbapi_execute(raw, "BEGIN")
+            open_copy = True
+            before = _foreign_key_violations(bind)
+            work(bind)
+            introduced = _foreign_key_violations(bind) - before
+            if introduced:
+                raise RuntimeError(_format_new_violations(introduced))
+            _dbapi_execute(raw, "COMMIT")
+            open_copy = False
+        finally:
+            if open_copy:
+                _dbapi_execute(raw, "ROLLBACK")
+            state = "ON" if previous in (1, "1") else "OFF"
+            _pragma(raw, "PRAGMA foreign_keys=" + state)
+
+
+def _format_new_violations(rows) -> str:
+    listed = ", ".join(
+        f"{table} rowid {rowid} -> {parent}"
+        for table, rowid, parent, _fkid in sorted(
+            rows, key=lambda item: (str(item[0]), item[1] or 0)
+        )
+    )
+    return (
+        "Rebuilding financial_metrics introduced foreign-key violations "
+        f"that were not there before the copy: {listed}. The copy was "
+        "rolled back."
+    )
 
 
 def _write_sqlite_canonical_text(bind, canonical) -> None:

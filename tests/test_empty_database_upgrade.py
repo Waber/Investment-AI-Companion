@@ -36,6 +36,7 @@ def test_upgrade_head_on_an_empty_sqlite_database_matches_the_models(tmp_path):
     engine = create_db_engine(f"sqlite:///{tmp_path / 'empty.db'}")
     with engine.connect() as connection:
         assert inspect(connection).get_table_names() == []
+        connection.rollback()
         upgrade_head(connection)
         version = connection.execute(
             text("SELECT version_num FROM alembic_version")

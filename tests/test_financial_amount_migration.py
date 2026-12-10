@@ -1,6 +1,8 @@
 """Revision 0013 on SQLite: statement amounts move from FLOAT to text."""
 
+import sqlite3
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from sqlalchemy import inspect, text
@@ -8,6 +10,7 @@ from sqlalchemy import inspect, text
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from app.core.database import create_db_engine
+from app.core.migrations import prepare_database
 from tests.company_migration import (
     assert_empty_metadata_diff,
     downgrade_to,
@@ -83,6 +86,7 @@ def _at_0012(path):
     connection.execute(
         text("INSERT INTO companies (id, name, ticker) VALUES (1, 'K', 'K')")
     )
+    connection.commit()
     return engine, connection
 
 
@@ -126,8 +130,8 @@ def test_0013_converts_float_amounts_exactly_and_downgrades(tmp_path):
         for row_id, (raw, _expected) in enumerate(EXACT, start=1):
             _insert(connection, row_id, raw)
         _insert(connection, 9, (None,) * 5)
-        connection.commit()
         assert "FLOAT" in _types(connection)["revenue"]
+        connection.commit()
 
         upgrade_to(connection, "0013")
         connection.commit()
@@ -144,6 +148,7 @@ def test_0013_converts_float_amounts_exactly_and_downgrades(tmp_path):
             text("SELECT roe FROM financial_metrics WHERE id = 1")
         ).scalar() == pytest.approx(0.25)
         assert_empty_metadata_diff(connection)
+        connection.rollback()
 
         downgrade_to(connection, "0012")
         connection.commit()
@@ -156,6 +161,7 @@ def test_0013_converts_float_amounts_exactly_and_downgrades(tmp_path):
         second = _stored(connection, 2)
         assert second.revenue == pytest.approx(0.1)
         assert second.net_income == -1234.5
+        connection.rollback()
 
         upgrade_to(connection, "0013")
         connection.commit()
@@ -410,3 +416,134 @@ def test_0013_downgrade_clears_a_cell_that_is_not_plain(tmp_path, cell):
     finally:
         connection.close()
         engine.dispose()
+
+
+def _insert_orphan(path, row_id):
+    # sqlite3 leaves foreign keys off, as an older build or a raw
+    # client did when it stored a row whose company is gone.
+    raw = sqlite3.connect(path)
+    try:
+        raw.execute(
+            "INSERT INTO financial_metrics (id, company_id, period_end, "
+            "period_type, revenue) VALUES (?, 99, '2030-12-31 00:00:00', "
+            "'annual', 7.5)",
+            (row_id,),
+        )
+        raw.commit()
+    finally:
+        raw.close()
+
+
+def _foreign_keys(connection):
+    return connection.execute(text("PRAGMA foreign_keys")).scalar()
+
+
+def _orphans(connection):
+    return connection.execute(
+        text("PRAGMA foreign_key_check(financial_metrics)")
+    ).all()
+
+
+@pytest.mark.parametrize("target", ["0013", "0012"], ids=["up", "down"])
+def test_0013_keeps_an_orphan_row_with_foreign_keys_on(tmp_path, target):
+    path = tmp_path / "orphan.db"
+    engine, connection = _at_0012(path)
+    if target == "0012":
+        upgrade_to(connection, "0013")
+    _insert(connection, 1, (10.5, None, None, None, None))
+    connection.commit()
+    connection.close()
+    _insert_orphan(path, 2)
+
+    with engine.connect() as connection:
+        assert _foreign_keys(connection) == 1
+        connection.rollback()
+        if target == "0012":
+            downgrade_to(connection, target)
+        else:
+            upgrade_to(connection, target)
+        connection.commit()
+
+        assert _version(connection) == target
+        assert _foreign_keys(connection) == 1
+        assert _LEFTOVER not in _tables(connection)
+        assert float(_stored(connection, 2).revenue) == 7.5
+        assert float(_stored(connection, 1).revenue) == 10.5
+        assert len(_orphans(connection)) == 1
+    engine.dispose()
+
+
+def test_0013_refuses_a_caller_transaction_and_keeps_it_open(tmp_path):
+    engine, connection = _at_0012(tmp_path / "caller.db")
+    try:
+        _insert(connection, 1, (10.5, None, None, None, None))
+
+        with pytest.raises(RuntimeError, match="open transaction"):
+            upgrade_to(connection, "0013")
+
+        connection.rollback()
+        assert _version(connection) == "0012"
+        assert "FLOAT" in _types(connection)["revenue"]
+        assert (
+            connection.execute(
+                text("SELECT count(*) FROM financial_metrics")
+            ).scalar()
+            == 0
+        )
+    finally:
+        connection.close()
+        engine.dispose()
+
+
+def test_setup_upgrade_keeps_an_orphan_row(tmp_path):
+    path = tmp_path / "setup.db"
+    engine, connection = _at_0012(path)
+    connection.close()
+    _insert_orphan(path, 1)
+
+    prepare_database(engine, upgrade_versioned=True)
+
+    with engine.connect() as connection:
+        assert _version(connection) == "0013"
+        assert _foreign_keys(connection) == 1
+        assert _LEFTOVER not in _tables(connection)
+        assert _types(connection)["revenue"] == "TEXT"
+        assert _stored(connection, 1).revenue == "7.50000000"
+    engine.dispose()
+
+
+def test_0013_rolls_back_a_copy_that_adds_a_violation(tmp_path):
+    import importlib.util
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    path = next(Path("alembic/versions").glob("0013_*.py"))
+    spec = importlib.util.spec_from_file_location("revision_0013", path)
+    revision = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(revision)
+    engine, connection = _at_0012(tmp_path / "violation.db")
+    connection.close()
+
+    def adds_an_orphan(active):
+        active.execute(
+            text(
+                "INSERT INTO financial_metrics (id, company_id, period_end, "
+                "period_type) VALUES (5, 99, '2030-12-31', 'annual')"
+            )
+        )
+
+    with engine.connect() as connection:
+        context = MigrationContext.configure(connection)
+        with pytest.raises(RuntimeError, match="rowid 5 -> companies"):
+            with context.begin_transaction(), Operations.context(context):
+                revision._with_foreign_keys_off(adds_an_orphan)
+        connection.rollback()
+        assert _foreign_keys(connection) == 1
+        assert (
+            connection.execute(
+                text("SELECT count(*) FROM financial_metrics")
+            ).scalar()
+            == 0
+        )
+    engine.dispose()
