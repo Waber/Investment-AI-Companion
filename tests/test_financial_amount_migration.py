@@ -703,9 +703,10 @@ class _CopyFailed(Exception):
     pass
 
 
+@pytest.mark.parametrize("restore", ["raises", "ignored"])
 @pytest.mark.parametrize("copy_fails", [True, False], ids=["copy", "ok"])
 def test_0013_discards_a_connection_it_cannot_restore(
-    tmp_path, monkeypatch, copy_fails
+    tmp_path, monkeypatch, copy_fails, restore
 ):
     from alembic.migration import MigrationContext
     from alembic.operations import Operations
@@ -716,24 +717,32 @@ def test_0013_discards_a_connection_it_cannot_restore(
     pragma = revision._pragma
 
     def restore_fails(raw, statement):
-        if statement == "PRAGMA foreign_keys=ON":
+        if statement != "PRAGMA foreign_keys=ON":
+            return pragma(raw, statement)
+        if restore == "raises":
             raise sqlite3.OperationalError("restore failed")
-        return pragma(raw, statement)
+        return None
 
     def work(_active):
         if copy_fails:
             raise _CopyFailed
 
     monkeypatch.setattr(revision, "_pragma", restore_fails)
-    expected = _CopyFailed if copy_fails else sqlite3.OperationalError
+    if copy_fails:
+        expected = _CopyFailed
+    elif restore == "raises":
+        expected = sqlite3.OperationalError
+    else:
+        expected = RuntimeError
     with engine.connect() as connection:
         first = connection.connection.dbapi_connection
         context = MigrationContext.configure(connection)
-        with pytest.raises(expected):
+        with pytest.raises(expected) as error:
             with context.begin_transaction(), Operations.context(context):
                 revision._with_foreign_keys_off(work)
         connection.rollback()
 
+    assert type(error.value) is expected
     with engine.connect() as connection:
         assert connection.connection.dbapi_connection is not first
         assert _foreign_keys(connection) == 1
@@ -830,4 +839,94 @@ def test_0013_keeps_the_copy_error_when_rollback_reports_one(
     with engine.connect() as connection:
         assert connection.connection.dbapi_connection is first
         assert _foreign_keys(connection) == 1
+    engine.dispose()
+
+
+@pytest.mark.parametrize("interrupts", [1, 1000], ids=["once", "always"])
+def test_0013_never_commits_a_copy_whose_rollback_is_interrupted(
+    tmp_path, interrupts
+):
+    from sqlalchemy.exc import PendingRollbackError
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    revision = _load_0013()
+    path = tmp_path / "stuck.db"
+    engine, connection = _at_0012(path)
+    connection.close()
+    calls = []
+
+    def interrupt():
+        calls.append(1)
+        return len(calls) <= interrupts
+
+    def work(active):
+        active.execute(
+            text(
+                "INSERT INTO financial_metrics (id, company_id, period_end, "
+                "period_type) VALUES (5, 1, '2030-12-31', 'annual')"
+            )
+        )
+        active.connection.dbapi_connection.set_progress_handler(interrupt, 1)
+        raise _CopyFailed
+
+    with engine.connect() as connection:
+        first = connection.connection.dbapi_connection
+        context = MigrationContext.configure(connection)
+        with pytest.raises(Exception) as error:
+            with context.begin_transaction(), Operations.context(context):
+                revision._with_foreign_keys_off(work)
+        connection.rollback()
+
+    if interrupts == 1:
+        assert type(error.value) is _CopyFailed
+    else:
+        # The connection is closed, so Alembic's own commit of its
+        # placeholder transaction fails; the copy error is its context.
+        assert type(error.value) is PendingRollbackError
+        assert type(error.value.__context__) is _CopyFailed
+    fresh = sqlite3.connect(path)
+    try:
+        stored = fresh.execute("SELECT count(*) FROM financial_metrics")
+        assert stored.fetchone() == (0,)
+    finally:
+        fresh.close()
+    with engine.connect() as connection:
+        reused = connection.connection.dbapi_connection is first
+        assert reused is (interrupts == 1)
+        assert _foreign_keys(connection) == 1
+    engine.dispose()
+
+
+def test_0013_keeps_ctrl_c_when_sqlalchemy_closes_the_connection(tmp_path):
+    engine, connection = _at_0012(tmp_path / "closed.db")
+    _insert(connection, 1, (10.5, None, None, None, None))
+    connection.commit()
+    connection.close()
+
+    def stop(_cursor, statement, *_args):
+        if statement.startswith("UPDATE financial_metrics"):
+            raise KeyboardInterrupt
+
+    # Raised inside the execute, so SQLAlchemy invalidates the
+    # connection and closes the DB-API connection before 0013 cleans up.
+    event.listen(engine, "do_execute", stop)
+    with pytest.raises(BaseException) as error:
+        prepare_database(engine, upgrade_versioned=True)
+    event.remove(engine, "do_execute", stop)
+
+    chain = []
+    current = error.value
+    while current is not None:
+        chain.append(type(current).__name__)
+        current = current.__context__
+    assert "KeyboardInterrupt" in chain
+    assert "ProgrammingError" not in chain
+    with engine.connect() as connection:
+        assert _foreign_keys(connection) == 1
+        assert _version(connection) == "0012"
+        assert "FLOAT" in _types(connection)["revenue"]
+        assert _LEFTOVER not in _tables(connection)
+        assert _stored(connection, 1).revenue == 10.5
     engine.dispose()
