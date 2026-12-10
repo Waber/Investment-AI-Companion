@@ -113,8 +113,8 @@ def run_migrations_online() -> None:
     if connection is not None:
         # Taken before begin_transaction. After that call,
         # in_transaction() is also true when Alembic started the
-        # transaction. Revision 0007 reads this flag through
-        # op.get_context().config and refuses to rebuild companies
+        # transaction. Revisions 0007 and 0013 read this flag through
+        # op.get_context().config and refuse to rebuild a SQLite table
         # while the caller still has uncommitted work.
         config.attributes["caller_transaction_open"] = bool(
             connection.in_transaction()
