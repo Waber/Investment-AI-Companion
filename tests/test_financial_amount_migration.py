@@ -738,3 +738,96 @@ def test_0013_discards_a_connection_it_cannot_restore(
         assert connection.connection.dbapi_connection is not first
         assert _foreign_keys(connection) == 1
     engine.dispose()
+
+
+def test_0013_rolls_back_and_restores_foreign_keys_on_keyboard_interrupt(
+    tmp_path,
+):
+    engine, connection = _at_0012(tmp_path / "ctrl_c.db")
+    _insert(connection, 1, (10.5, None, None, None, None))
+    connection.commit()
+    first = connection.connection.dbapi_connection
+    connection.close()
+
+    def stop(_conn, _cursor, statement, *_args):
+        if statement.startswith("UPDATE financial_metrics"):
+            raise KeyboardInterrupt
+
+    event.listen(engine, "before_cursor_execute", stop)
+    with pytest.raises(KeyboardInterrupt):
+        prepare_database(engine, upgrade_versioned=True)
+    event.remove(engine, "before_cursor_execute", stop)
+
+    with engine.connect() as connection:
+        assert connection.connection.dbapi_connection is first
+        assert _foreign_keys(connection) == 1
+        assert _version(connection) == "0012"
+        assert "FLOAT" in _types(connection)["revenue"]
+        assert _LEFTOVER not in _tables(connection)
+        assert _stored(connection, 1).revenue == 10.5
+    engine.dispose()
+
+
+def test_0013_rolls_back_when_a_reader_blocks_the_commit(tmp_path):
+    path = tmp_path / "busy.db"
+    engine, connection = _at_0012(path)
+    _insert(connection, 1, (10.5, None, None, None, None))
+    connection.commit()
+    connection.exec_driver_sql("PRAGMA busy_timeout=50")
+    first = connection.connection.dbapi_connection
+    connection.close()
+    reader = sqlite3.connect(path, isolation_level=None)
+    try:
+        reader.execute("BEGIN")
+        reader.execute("SELECT count(*) FROM financial_metrics").fetchall()
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            prepare_database(engine, upgrade_versioned=True)
+    finally:
+        reader.close()
+
+    with engine.connect() as connection:
+        assert connection.connection.dbapi_connection is first
+        assert _foreign_keys(connection) == 1
+        assert _version(connection) == "0012"
+        assert "FLOAT" in _types(connection)["revenue"]
+        assert _LEFTOVER not in _tables(connection)
+        assert _stored(connection, 1).revenue == 10.5
+    prepare_database(engine, upgrade_versioned=True)
+    with engine.connect() as connection:
+        assert _version(connection) == "0013"
+        assert _stored(connection, 1).revenue == "10.50000000"
+    engine.dispose()
+
+
+def test_0013_keeps_the_copy_error_when_rollback_reports_one(
+    tmp_path, monkeypatch
+):
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    revision = _load_0013()
+    engine, connection = _at_0012(tmp_path / "rollback.db")
+    connection.close()
+    execute = revision._dbapi_execute
+
+    def rollback_reports_an_error(raw, statement):
+        execute(raw, statement)
+        if statement == "ROLLBACK":
+            raise sqlite3.OperationalError("rollback failed")
+
+    def work(_active):
+        raise _CopyFailed
+
+    monkeypatch.setattr(revision, "_dbapi_execute", rollback_reports_an_error)
+    with engine.connect() as connection:
+        first = connection.connection.dbapi_connection
+        context = MigrationContext.configure(connection)
+        with pytest.raises(_CopyFailed):
+            with context.begin_transaction(), Operations.context(context):
+                revision._with_foreign_keys_off(work)
+        connection.rollback()
+
+    with engine.connect() as connection:
+        assert connection.connection.dbapi_connection is first
+        assert _foreign_keys(connection) == 1
+    engine.dispose()
