@@ -40,6 +40,7 @@ DIFF = (
     "--find-renames",
     "--no-color",
     "--no-ext-diff",
+    "--no-textconv",
     "--src-prefix=a/",
     "--dst-prefix=b/",
 )
@@ -226,8 +227,10 @@ def added_lines(base, paths=(), cwd="."):
 def _parse_diff(diff):
     added = {}
     path = None
+    previous = ""
     for line in diff.splitlines():
-        if line.startswith("+++ "):
+        header, previous = previous.startswith("--- "), line
+        if header and line.startswith("+++ "):
             target = line[4:].rstrip("\t")
             path = target[2:] if target.startswith("b/") else None
             if path is not None:
@@ -271,12 +274,8 @@ def run_hook(stdin, base, stderr):
     try:
         event = json.load(stdin)
         file_path = Path(event["tool_input"]["file_path"]).resolve()
-        if not file_path.is_relative_to(PROJECT):
-            return 0
-        root = Path(
-            _git(["rev-parse", "--show-toplevel"], file_path.parent).strip()
-        ).resolve()
-        if not root.is_relative_to(PROJECT):
+        root = _worktree_of(file_path)
+        if root is None:
             return 0
         relative = file_path.relative_to(root).as_posix()
         violations = check_changes(base, [relative], root)
@@ -286,6 +285,18 @@ def run_hook(stdin, base, stderr):
         return 0
     _report(violations, stderr)
     return 2
+
+
+def _worktree_of(file_path):
+    # Git runs only in this repository's worktrees, never in a foreign one.
+    listing = _git(["worktree", "list", "--porcelain", "-z"], PROJECT)
+    roots = [
+        Path(entry.removeprefix("worktree ")).resolve()
+        for entry in listing.split("\0")
+        if entry.startswith("worktree ")
+    ]
+    inside = [root for root in roots if file_path.is_relative_to(root)]
+    return max(inside, key=lambda root: len(root.parts), default=None)
 
 
 def _report(violations, stream):
@@ -315,6 +326,9 @@ def main(argv=None, stdin=sys.stdin, stdout=sys.stdout, stderr=sys.stderr):
         violations = check_changes(arguments.base, paths, root)
     except subprocess.CalledProcessError as error:
         print(f"git failed: {error.stderr.strip()}", file=stderr)
+        return 1
+    except ValueError as error:
+        print(f"error: {error}", file=stderr)
         return 1
     if violations:
         _report(violations, stdout)
