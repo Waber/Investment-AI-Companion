@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -n \"$CLAUDE_PROJECT_DIR\" ] || exit 0; f=\"$CLAUDE_PROJECT_DIR/scripts/check_comment_budget.py\"; [ -f \"$f\" ] || exit 0; python3 -I \"$f\" --hook",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

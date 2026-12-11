@@ -1,5 +1,187 @@
 # Development Journal
 
+## 2026-12-11 - Code review round 2 fixes on the comment budget (PR #180)
+
+- Code review round 2 on `a254634`: not ready, 0 Critical, 1
+  Important, 2 Minor. F1 to F4 from round 1 are fixed.
+- F5 (Important): no test covered `--ignore-submodules=all` on the
+  `--name-only` call; a run without paths would have run a submodule's
+  clean filter. The submodule test now also runs the check without
+  paths; dropping the flag fails it.
+- F6 (Minor): four entries of this PR ended after their own commit.
+  Their end times now match the commit times.
+- F7 (Minor): the verification below.
+- Verification: `pytest -q -p no:cacheprovider -W
+  error::DeprecationWarning --cov=app --cov=main --cov=scripts
+  --cov-branch --cov-fail-under=80` (no `.env`, `DATABASE_URL`
+  unset): 3302 passed, 2 failed (known #122), 287 deselected, coverage
+  96.77%. black, isort, flake8 and the checker itself: clean.
+- AI model: Claude Opus 5.5 (main session). Time: 13:15 to 13:23 CET.
+
+## 2026-12-11 - Security delta check and code review round 1 on the comment budget (PR #180)
+
+- Security on `be80c32`: approve with three notes. A tracked submodule
+  could run its own clean filter, a worktree whose `.git` file points
+  at another repository was accepted, and an unset
+  `CLAUDE_PROJECT_DIR` made the hook look for `/scripts/...`.
+- Code review round 1 on `be80c32`: not ready, 0 Critical, 1
+  Important, 3 Minor. F1: no test pinned `--no-color`,
+  `--no-ext-diff` or `--no-textconv`; dropping either of the first two
+  made the checker pass everything under `color.diff=always` or
+  `diff.external`. F2: AGENTS.md said "not in the code" next to the
+  two-line rule. F3: developer.md said "CI does not lint". F4: the PR
+  body's count for PR #177 (65; 75 with the current checker) and its
+  claim that no local git config can run a command (a clean filter can).
+- Fixes: `--ignore-submodules=all`; the chosen worktree must share the
+  project's git common directory; the hook command exits 0 without
+  `CLAUDE_PROJECT_DIR`; a `+++ ` line is a header only between
+  `diff --git` and the first hunk. Tests for `color.diff=always`,
+  `diff.external` and a repository textconv (each of the three flag
+  mutants now fails one test), a submodule and a redirected `.git`
+  file. AGENTS.md and developer.md keep the two-line reason in code;
+  AGENTS.md says moved code counts as added. REVIEW.md lists
+  `.claude/settings.json` and the checker as always needing Przemek.
+- Verification: `tests/test_check_comment_budget.py`, 74 tests.
+- AI model: Claude Opus 5.5 (main session). Time: 12:50 to 13:06 CET.
+
+## 2026-12-11 - Security round 2 and QA round 2 notes on the comment budget (PR #180)
+
+- Security round 2 on `5718097`: approve with one note (a foreign
+  repository nested in the project could still run `textconv` or a
+  clean filter). QA round 2: pass, plus notes N1 to N5.
+- Fixes: the hook asks `git worktree list` in the project and runs git
+  only in one of those worktrees, so a nested foreign repository is
+  never used and worktrees outside the project (the scratchpad) are
+  checked too (N1, N2). `--no-textconv` on the diff. A `+++ ` line
+  counts as a file header only after a `--- ` line. The hook command
+  exits 0 when the checkout has no script (N3). A path outside the
+  repository prints one line (N4). The nested-repository test now
+  plants `textconv`, a clean filter and `fsmonitor` in a real nested
+  repository (N5).
+- Verification: `tests/test_check_comment_budget.py`, 68 tests, 99%
+  of the checker; six new or changed tests fail on `7447e54`.
+- Local CI SQLite command: 3296 passed, 2 known macOS failures
+  (#122), coverage 96.76%.
+- AI model: Claude Opus 5.5 (main session). Time: 12:30 to 12:45 CET.
+
+## 2026-12-11 - QA round 2 on the comment budget (PR #180)
+
+- Scope: QA of head `5718097` (delta `393e8c1..5718097`). CI on that
+  head: comment budget passed on merge commit `118ba1d`, whose first
+  parent is the base `45fc78b`, so `--base HEAD^1` is right. A planted
+  violation on a local merge commit fails with `HEAD^1` and passes
+  with `HEAD^2`, so the parent order matters. SQLite 3290 passed at
+  96.76%, PostgreSQL 287 passed.
+- Mutation: 12 mutants on the new lines, 5 killed and 7 survived on
+  `5718097`. Tests added for the 7: an untouched test-module docstring
+  passes, a long one is reported once, a form feed keeps YAML and
+  indented Python comment lines, the last line of a new file without a
+  newline counts, and the repository's `core.fsmonitor` does not run.
+  The outside-the-project hook test passed on its mutant because
+  `pytest.fail` with a list raised `TypeError`, which the hook swallows,
+  so it now records the `_git` calls. All 12 mutants are killed.
+- Worktrees: with the hook script from the main checkout, a file in
+  `.claude/worktrees/<name>` is checked against that worktree's own
+  diff. A Claude Code session started in a worktree checks that
+  worktree. A file in a worktree outside the project, like the
+  scratchpad worktrees, is not checked when the script comes from the
+  main checkout. A repository nested inside the project still runs its
+  own `filter.*.clean` and `diff.*.textconv` commands. Both are notes
+  for the author and Security.
+- Verification: the CI SQLite command, 3294 passed, 2 failed (the known
+  macOS cases of #122), coverage 96.76%, the checker at 99%. black,
+  isort, flake8 and `python3 scripts/check_comment_budget.py` pass.
+  PostgreSQL ran only in CI.
+- AI model: Claude Opus 5.5 (QA subagent). Time: 12:24 to 12:39 CET.
+
+## 2026-12-11 - Security round 1 and QA B1 fixes on the comment budget (PR #180)
+
+- Security round 1 on `47b0208` (Claude Opus 5.5 subagent): approve
+  with nits. Low: the hook ran git in whatever repository held the
+  edited file, so a crafted `.git/config` (`core.fsmonitor`) could run
+  code without a prompt. Nit: paths were git pathspecs, so a file named
+  `*.py` matched every file. Note: the hook runs a repository script
+  after every edit, so a change to that script changes what runs.
+  Przemek decides whether to add `ask` permission rules for it.
+- Fixes: the hook checks only files inside this project (the
+  script's own checkout) and repositories inside it; git runs with
+  `--literal-pathspecs` and `core.fsmonitor=false`. QA B1: a module
+  docstring in `tests/` is a violation, as AGENTS.md says. From the
+  QA notes: the command works from a subdirectory, a git failure
+  prints one line, a byte order mark and form feeds keep line numbers,
+  and CI uses `--base HEAD^1` instead of `pull_request.base.sha`.
+  AGENTS.md says that touching an old block makes it count.
+- Verification: `tests/test_check_comment_budget.py`, 60 tests, the
+  checker at 99% branch coverage; the new tests fail on `393e8c1`.
+- AI model: Claude Opus 5.5 (main session). Time: 12:05 to 12:24 CET.
+
+## 2026-12-11 - QA round 1 on the comment budget (PR #180)
+
+- Scope: QA of head `47b0208`. CI on that head: comment budget passed
+  (`Comment budget: OK` on the detached merge commit), SQLite 3260
+  passed at 96.74%, PostgreSQL 287 passed. The one warning
+  (`StarletteDeprecationWarning` from `fastapi.testclient`) is on master
+  too.
+- Fixed in `scripts/check_comment_budget.py`, each with a test that
+  fails on `47b0208`: a non-UTF-8 byte anywhere in the diff crashed the
+  run (`UnicodeDecodeError`); a committed path with a space or a
+  non-ASCII character was skipped; `diff.noprefix` or
+  `diff.mnemonicPrefix` skipped every committed file;
+  `diff.interHunkContext` counted unchanged lines as added; the hook and
+  a path argument counted every line of a renamed file (the pathspec hid
+  the rename source), so the hook flagged old comments CI passes;
+  `# pragmatic` and `# nosecurity` counted as directives.
+- Tests added for surviving mutants: async functions, a nested `tests/`
+  directory, an untouched module docstring, the merge base (not the base
+  tip), indented YAML comments, ignored files, a changed symlink to a
+  directory, a symlinked project path in the hook, and the `.yaml`,
+  `.cfg`, `.ini`, `.gitignore` and `Dockerfile` kinds. Mutation: 20
+  mutants on `47b0208`, 9 killed and 11 survived; all 11 and 5 mutants
+  of the fix are killed now.
+- Open for the author: test-module docstrings pass although AGENTS.md
+  says nothing in `tests/` has a docstring (134 of 152 test modules have
+  one), so either the rule or the checker changes.
+- Verification: the CI SQLite command, 3280 passed, 2 failed
+  (`tests/test_price_bar_migration.py`, the known macOS float cases of
+  #122), coverage 96.76%, the checker at 99%. black, isort, flake8 and
+  `python3 scripts/check_comment_budget.py` pass. The hook was run end
+  to end with a PostToolUse payload from `/` (exit 2, stderr only).
+  PostgreSQL ran only in CI.
+- AI model: Claude Opus 5.5 (QA subagent). Time: 11:56 to 12:12 CET.
+
+## 2026-12-11 - Comment budget: CI check, Claude Code hook, and agent rules
+
+- Scope: too many comments and long docstrings were added to code (PR
+  #177 alone would have broken the new limits in 65 places).
+  Przemek asked on 2026-12-10 for a guardrail in a separate PR.
+- `scripts/check_comment_budget.py` (standard library only) checks the
+  lines a change adds since the merge base with `origin/master`,
+  including uncommitted and untracked files. Limits: a `#` comment
+  block of at most 2 lines (Python, YAML, TOML, INI, shell); no
+  docstring on a private function or anywhere in `tests/`; at most 3
+  lines on a public function or class and 5 on a module (Alembic header
+  lines excluded). Directives (`# noqa`, `# type:`, shebang) and inline
+  comments do not count. Lock files, `static/vendor/` and
+  `.agents/skills/` are skipped. Old comments are checked only when a
+  change touches them.
+- CI: `.github/workflows/comment-budget.yml` runs it on every pull
+  request against `HEAD^1`, the base side of GitHub's merge commit.
+- Claude Code: `.claude/settings.json` adds a `PostToolUse` hook on
+  Edit, MultiEdit and Write. It runs the checker for the edited file
+  and returns exit code 2 with the violations, so the agent sees them
+  right after the edit. Any error inside the hook exits 0, so the hook
+  never blocks work by itself.
+- AGENTS.md: "About me" asks for explanations in the chat or the PR,
+  not in code; a new "Comments" section holds the limits.
+  REVIEW.md: a comment that restates the code is a Minor finding even
+  within the budget. The developer and frontend-developer agents run
+  the checker before they push.
+- Verification: `tests/test_check_comment_budget.py`, 30 tests, the
+  checker at 98% branch coverage. The CI SQLite command and black,
+  isort and flake8 results are in the PR body. Run against PR #177
+  (`--base af300d7`): 65 violations.
+- AI model: Claude Opus 5.5 (main session). Time: 11:35 to 11:55 CET.
+
 ## 2026-12-10 - Code review round 2 fixes on the empty-database migrations (Refs #8, Refs #10)
 
 - Scope: the three findings of code review round 2 on PR #177 head

@@ -72,6 +72,11 @@ block this PR.
 
 Do not report what black, isort, flake8, or CI already enforce.
 
+CI checks only the size of comments and docstrings
+(`scripts/check_comment_budget.py`). A comment that restates the code,
+narrates the change, or stands in for a better name is a Minor finding
+even when it fits the budget. Suggest the rename or the deletion.
+
 ## Evidence
 
 - Every finding names a file and line, the input or state that triggers
@@ -105,6 +110,8 @@ These always need Przemek's review, whatever the automated review says:
 - `app/core/config.py`, `.gitleaks.toml`, and the lock files when a
   dependency changes;
 - `app/data_collectors/guard.py` and `app/data_collectors/call_budget.py`;
+- `.claude/settings.json` and `scripts/check_comment_budget.py`, because
+  the hook runs that script after every agent edit;
 - any code that sends data to an AI model.
 
 An agent's review never counts as Przemek's approval, and agents never

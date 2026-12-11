@@ -1,6 +1,37 @@
 # Current Work State
 
-## Empty-database migrations (Refs #8, Refs #10): 2026-12-10, in review
+## Comment budget: 2026-12-11, in review
+
+- Branch `chore/comment-budget` from master `45fc78b`. Adds
+  `scripts/check_comment_budget.py`, the CI workflow
+  `comment-budget.yml`, the Claude Code hook in `.claude/settings.json`,
+  and the "Comments" rules in AGENTS.md and REVIEW.md.
+- QA round 1 on `47b0208`: six checker bugs fixed with tests on top
+  (journal, 2026-12-11 QA round 1). Local CI SQLite command: 3280
+  passed, 2 known macOS failures (#122), 96.76%.
+- Security round 1 (Low: the hook ran git in any repository) and QA
+  B1 (test-module docstrings) are fixed on top (journal, 2026-12-11).
+- QA round 2 on `5718097`: no blocking finding; 7 surviving mutants
+  got tests on top (journal, 2026-12-11 QA round 2). Local CI SQLite
+  command: 3294 passed, 2 known macOS failures (#122), 96.76%.
+- QA round 2 and Security round 2 passed; their notes are fixed on
+  top (journal, 2026-12-11).
+- Code review round 1 on `be80c32`: F1 to F4 fixed on top, with the
+  last Security notes (journal, 2026-12-11).
+- Code review round 2 on `a254634`: F5 to F7 fixed on top. CI SQLite
+  command on the fix: 3302 passed, 2 known #122 failures, 96.77%.
+- Code review round 3 on `40483da`: ready, nothing to fix. CI green
+  on all three jobs.
+- Next action: Przemek reviews `comment-budget.yml`,
+  `.claude/settings.json` and the checker, and the "About me"
+  wording in AGENTS.md. Przemek decides the
+  merge, whether the check becomes required, and whether to add `ask`
+  permission rules for the hook script.
+
+## Empty-database migrations (Refs #8, Refs #10): 2026-12-10, merged
+
+- Merged by Przemek on 2026-12-10 as `45fc78b` (PR #177). Follow-ups:
+  #179 (0012), and a possible issue for 0007's matching cleanup gap.
 
 - PR #177, branch `cursor/migrations-from-empty-efd9`, on master
   `af300d7`. Code review round 2 reviewed `e223ee5`; its findings F6,
