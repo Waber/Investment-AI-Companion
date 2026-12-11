@@ -16,7 +16,7 @@
   --cov-branch --cov-fail-under=80` (no `.env`, `DATABASE_URL`
   unset): 3302 passed, 2 failed (known #122), 287 deselected, coverage
   96.77%. black, isort, flake8 and the checker itself: clean.
-- AI model: Claude Opus 5.5 (main session). Time: 13:15 to 13:24 CET.
+- AI model: Claude Opus 5.5 (main session). Time: 13:15 to 13:23 CET.
 
 ## 2026-12-11 - Security delta check and code review round 1 on the comment budget (PR #180)
 
@@ -92,7 +92,7 @@
   macOS cases of #122), coverage 96.76%, the checker at 99%. black,
   isort, flake8 and `python3 scripts/check_comment_budget.py` pass.
   PostgreSQL ran only in CI.
-- AI model: Claude Opus 5.5 (QA subagent). Time: 12:24 to 12:40 CET.
+- AI model: Claude Opus 5.5 (QA subagent). Time: 12:24 to 12:39 CET.
 
 ## 2026-12-11 - Security round 1 and QA B1 fixes on the comment budget (PR #180)
 
@@ -147,7 +147,7 @@
   `python3 scripts/check_comment_budget.py` pass. The hook was run end
   to end with a PostToolUse payload from `/` (exit 2, stderr only).
   PostgreSQL ran only in CI.
-- AI model: Claude Opus 5.5 (QA subagent). Time: 11:56 to 12:15 CET.
+- AI model: Claude Opus 5.5 (QA subagent). Time: 11:56 to 12:12 CET.
 
 ## 2026-12-11 - Comment budget: CI check, Claude Code hook, and agent rules
 
