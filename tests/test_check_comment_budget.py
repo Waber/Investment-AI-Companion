@@ -116,6 +116,20 @@ def test_any_docstring_in_a_test_file_fails(path):
     ]
 
 
+def test_a_module_docstring_in_a_test_file_fails():
+    assert check("tests/test_a.py", '"""Tests."""\nx = 1\n') == [
+        "tests/test_a.py:1: module docstring in a test file"
+    ]
+
+
+def test_a_byte_order_mark_and_a_form_feed_keep_line_numbers(repo):
+    (repo / "app" / "bom.py").write_bytes(
+        "\ufeffx = '\x0c'\n# 1\n# 2\n# 3\n".encode()
+    )
+    found = [str(v) for v in budget.check_changes("main", cwd=repo)]
+    assert found == ["app/bom.py:2: comment block of 3 lines (at most 2)"]
+
+
 def test_module_docstring_allows_five_lines_and_alembic_headers():
     alembic = '''
         """Convert amounts.
@@ -245,7 +259,8 @@ def git(repo, *arguments):
 
 
 @pytest.fixture
-def repo(tmp_path):
+def repo(tmp_path, monkeypatch):
+    monkeypatch.setattr(budget, "PROJECT", tmp_path.resolve())
     git(tmp_path, "init", "-q", "-b", "main")
     (tmp_path / "app").mkdir()
     (tmp_path / "app" / "old.py").write_text("# a\n# b\n# c\nx = 1\n")
@@ -364,6 +379,57 @@ def test_hook_resolves_a_symlinked_project_path(repo, tmp_path_factory):
     (repo / "app" / "loose.py").write_text("# 1\n# 2\n# 3\n")
     stdin = hook_input(link / "app" / "loose.py")
     assert budget.run_hook(stdin, "main", io.StringIO()) == 2
+
+
+def test_hook_ignores_a_repository_outside_the_project(repo, monkeypatch):
+    target = repo / "app" / "loose.py"
+    target.write_text("# 1\n# 2\n# 3\n")
+    monkeypatch.setattr(budget, "PROJECT", repo / "app" / "elsewhere")
+    monkeypatch.setattr(budget, "_git", pytest.fail)
+    assert budget.run_hook(hook_input(target), "main", io.StringIO()) == 0
+
+
+def test_hook_ignores_a_nested_repository_outside_the_project(repo):
+    nested = repo.parent / (repo.name + "-nested")
+    nested.mkdir()
+    git(nested, "init", "-q")
+    target = nested / "x.py"
+    target.write_text("# 1\n# 2\n# 3\n")
+    assert budget.run_hook(hook_input(target), "main", io.StringIO()) == 0
+
+
+def test_hook_ignores_a_repository_that_contains_the_project(
+    repo, monkeypatch
+):
+    target = repo / "app" / "loose.py"
+    target.write_text("# 1\n# 2\n# 3\n")
+    monkeypatch.setattr(budget, "PROJECT", (repo / "app").resolve())
+    assert budget.run_hook(hook_input(target), "main", io.StringIO()) == 0
+
+
+def test_paths_are_literal_not_patterns(repo):
+    (repo / "app" / "*.py").write_text("# 1\n# 2\n# 3\n")
+    (repo / "app" / "other.py").write_text("# 1\n# 2\n# 3\n")
+    found = budget.check_changes("main", ["app/*.py"], cwd=repo)
+    assert [v.path for v in found] == ["app/*.py"]
+
+
+def test_main_works_from_a_subdirectory(repo, monkeypatch):
+    (repo / "app" / "new.py").write_text("# 1\n# 2\n# 3\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "new")
+    monkeypatch.chdir(repo / "app")
+    out = io.StringIO()
+    assert budget.main(["--base", "main", "new.py"], stdout=out) == 1
+    assert out.getvalue().startswith("app/new.py:1:")
+
+
+def test_main_reports_a_git_failure_in_one_line(repo, monkeypatch):
+    monkeypatch.chdir(repo)
+    stderr = io.StringIO()
+    assert budget.main(["--base", "missing"], stderr=stderr) == 1
+    assert stderr.getvalue().startswith("git failed: ")
+    assert stderr.getvalue().count("\n") == 1
 
 
 def test_hook_passes_a_clean_file(repo):
