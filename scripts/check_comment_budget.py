@@ -20,6 +20,7 @@ MAX_COMMENT_BLOCK = 2
 MAX_PUBLIC_DOCSTRING = 3
 MAX_MODULE_DOCSTRING = 5
 DEFAULT_BASE = "origin/master"
+PROJECT = Path(__file__).resolve().parents[1]
 
 HASH_SUFFIXES = {".yml", ".yaml", ".toml", ".cfg", ".ini", ".sh"}
 HASH_NAMES = {".flake8", ".gitignore", ".gitleaks.toml", "Dockerfile"}
@@ -76,7 +77,7 @@ def _checked(path):
 def _hash_comment_lines(text):
     return {
         number
-        for number, line in enumerate(text.splitlines(), start=1)
+        for number, line in enumerate(text.split("\n"), start=1)
         if line.lstrip().startswith("#") and not _is_directive(line)
     }
 
@@ -91,7 +92,7 @@ def _check_python(path, text, added):
         tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
     except (SyntaxError, tokenize.TokenError):
         return []
-    lines = text.splitlines()
+    lines = text.split("\n")
     comments = {
         token.start[0]
         for token in tokens
@@ -138,7 +139,11 @@ def _check_docstrings(path, tree, added):
     violations = []
     in_tests = path.startswith("tests/") or "/tests/" in path
     module = _docstring_node(tree)
-    if module is not None and _node_touches(module, added):
+    if module is not None and _node_touches(module, added) and in_tests:
+        violations.append(
+            Violation(path, module.lineno, "module docstring in a test file")
+        )
+    elif module is not None and _node_touches(module, added):
         size = _content_lines(module, skip_alembic_header=True)
         if size > MAX_MODULE_DOCSTRING:
             violations.append(
@@ -238,7 +243,8 @@ def _parse_diff(diff):
 
 def _git(arguments, cwd):
     return subprocess.run(
-        ["git", *arguments],
+        ["git", "--literal-pathspecs", "-c", "core.fsmonitor=false"]
+        + list(arguments),
         cwd=cwd,
         check=True,
         capture_output=True,
@@ -254,9 +260,9 @@ def check_changes(base, paths=(), cwd="."):
         file = root / path
         if not file.is_file():
             continue
-        text = file.read_text(encoding="utf-8", errors="replace")
+        text = file.read_text(encoding="utf-8-sig", errors="replace")
         if added is None:
-            added = set(range(1, len(text.splitlines()) + 1))
+            added = set(range(1, text.count("\n") + 2))
         violations += check_text(path, text, added)
     return violations
 
@@ -265,9 +271,13 @@ def run_hook(stdin, base, stderr):
     try:
         event = json.load(stdin)
         file_path = Path(event["tool_input"]["file_path"]).resolve()
+        if not file_path.is_relative_to(PROJECT):
+            return 0
         root = Path(
             _git(["rev-parse", "--show-toplevel"], file_path.parent).strip()
-        )
+        ).resolve()
+        if not root.is_relative_to(PROJECT):
+            return 0
         relative = file_path.relative_to(root).as_posix()
         violations = check_changes(base, [relative], root)
     except Exception:
@@ -296,7 +306,16 @@ def main(argv=None, stdin=sys.stdin, stdout=sys.stdout, stderr=sys.stderr):
     arguments = parser.parse_args(argv)
     if arguments.hook:
         return run_hook(stdin, arguments.base, stderr)
-    violations = check_changes(arguments.base, arguments.paths)
+    try:
+        root = Path(_git(["rev-parse", "--show-toplevel"], ".").strip())
+        paths = [
+            Path(path).resolve().relative_to(root.resolve()).as_posix()
+            for path in arguments.paths
+        ]
+        violations = check_changes(arguments.base, paths, root)
+    except subprocess.CalledProcessError as error:
+        print(f"git failed: {error.stderr.strip()}", file=stderr)
+        return 1
     if violations:
         _report(violations, stdout)
         return 1

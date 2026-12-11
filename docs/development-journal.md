@@ -1,5 +1,26 @@
 # Development Journal
 
+## 2026-12-11 - Security round 1 and QA B1 fixes on the comment budget (PR #180)
+
+- Security round 1 on `47b0208` (Claude Opus 5.5 subagent): approve
+  with nits. Low: the hook ran git in whatever repository held the
+  edited file, so a crafted `.git/config` (`core.fsmonitor`) could run
+  code without a prompt. Nit: paths were git pathspecs, so a file named
+  `*.py` matched every file. Note: the hook runs a repository script
+  after every edit, so a change to that script changes what runs.
+  Przemek decides whether to add `ask` permission rules for it.
+- Fixes: the hook checks only files inside this project (the
+  script's own checkout) and repositories inside it; git runs with
+  `--literal-pathspecs` and `core.fsmonitor=false`. QA B1: a module
+  docstring in `tests/` is a violation, as AGENTS.md says. From the
+  QA notes: the command works from a subdirectory, a git failure
+  prints one line, a byte order mark and form feeds keep line numbers,
+  and CI uses `--base HEAD^1` instead of `pull_request.base.sha`.
+  AGENTS.md says that touching an old block makes it count.
+- Verification: `tests/test_check_comment_budget.py`, 60 tests, the
+  checker at 99% branch coverage; the new tests fail on `393e8c1`.
+- AI model: Claude Opus 5.5 (main session). Time: 12:05 to 12:25 CET.
+
 ## 2026-12-11 - QA round 1 on the comment budget (PR #180)
 
 - Scope: QA of head `47b0208`. CI on that head: comment budget passed
@@ -50,8 +71,7 @@
   `.agents/skills/` are skipped. Old comments are checked only when a
   change touches them.
 - CI: `.github/workflows/comment-budget.yml` runs it on every pull
-  request against the base SHA (passed through an environment
-  variable, not interpolated into the script).
+  request against `HEAD^1`, the base side of GitHub's merge commit.
 - Claude Code: `.claude/settings.json` adds a `PostToolUse` hook on
   Edit, MultiEdit and Write. It runs the checker for the edited file
   and returns exit code 2 with the violations, so the agent sees them
