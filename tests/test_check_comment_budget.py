@@ -90,7 +90,18 @@ def test_public_docstring_allows_three_lines():
     ]
 
 
-def test_any_docstring_in_a_test_file_fails():
+def test_async_functions_follow_the_same_rules():
+    source = '''
+        async def _fetch():
+            """Fetch."""
+    '''
+    assert check("app/a.py", source) == [
+        "app/a.py:2: docstring on private _fetch"
+    ]
+
+
+@pytest.mark.parametrize("path", ["tests/test_a.py", "app/tests/test_a.py"])
+def test_any_docstring_in_a_test_file_fails(path):
     source = '''
         def test_it():
             """Checks it."""
@@ -99,9 +110,9 @@ def test_any_docstring_in_a_test_file_fails():
         class TestThing:
             """Group."""
     '''
-    assert check("tests/test_a.py", source) == [
-        "tests/test_a.py:2: docstring on test_it in a test file",
-        "tests/test_a.py:6: docstring on TestThing in a test file",
+    assert check(path, source) == [
+        f"{path}:2: docstring on test_it in a test file",
+        f"{path}:6: docstring on TestThing in a test file",
     ]
 
 
@@ -135,17 +146,52 @@ def test_a_docstring_the_change_does_not_touch_passes():
     assert check("app/a.py", source, added={3}) == []
 
 
+def test_an_old_module_docstring_the_change_does_not_touch_passes():
+    long = '"""' + "\n".join(f"Line {n}." for n in range(6)) + '\n"""\nx = 1\n'
+    assert check("app/a.py", long, added={8}) == []
+
+
+def test_a_word_that_starts_like_a_directive_is_a_comment():
+    source = "# pragmatic\n# nosecurity\n# drop the # type: ignore\nx = 1\n"
+    assert check("app/a.py", source) == [
+        "app/a.py:1: comment block of 3 lines (at most 2)"
+    ]
+
+
 def test_a_file_that_does_not_parse_is_left_to_other_checks():
     assert check("app/a.py", "def broken(:\n# a\n# b\n# c\n") == []
 
 
 @pytest.mark.parametrize(
     "path",
-    [".github/workflows/x.yml", "pyproject.toml", ".flake8", "run.sh"],
+    [
+        ".github/workflows/x.yml",
+        ".pre-commit-config.yaml",
+        "pyproject.toml",
+        "setup.cfg",
+        "alembic.ini",
+        ".flake8",
+        ".gitignore",
+        "docker/Dockerfile",
+        "run.sh",
+    ],
 )
 def test_hash_comments_in_config_files_count(path):
     assert check(path, "# one\n# two\n# three\nkey: 1\n") == [
         f"{path}:1: comment block of 3 lines (at most 2)"
+    ]
+
+
+def test_indented_comments_in_a_workflow_count():
+    source = """
+        steps:
+          # one
+          # two
+          # three
+          - run: echo
+    """
+    assert check(".github/workflows/x.yml", source) == [
+        ".github/workflows/x.yml:2: comment block of 3 lines (at most 2)"
     ]
 
 
@@ -229,6 +275,76 @@ def test_paths_limit_the_check(repo):
     assert [v.path for v in found] == ["app/other.py"]
 
 
+def test_commits_on_the_base_after_the_branch_point_are_not_checked(repo):
+    git(repo, "checkout", "-q", "main")
+    (repo / "app" / "old.py").write_text("x = 1\n")
+    git(repo, "commit", "-q", "-am", "trim")
+    git(repo, "checkout", "-q", "work")
+    assert budget.check_changes("main", cwd=repo) == []
+
+
+def test_ignored_files_are_not_checked(repo):
+    (repo / ".gitignore").write_text("ignored.py\n")
+    (repo / "ignored.py").write_text("# 1\n# 2\n# 3\n")
+    assert budget.check_changes("main", cwd=repo) == []
+
+
+def test_a_changed_symlink_to_a_directory_is_skipped(repo):
+    (repo / "skills").mkdir()
+    (repo / "skills" / "x.py").write_text("x = 1\n")
+    (repo / "link").symlink_to("skills")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "link")
+    assert budget.check_changes("main", cwd=repo) == []
+
+
+def test_bytes_that_are_not_utf8_do_not_stop_the_check(repo):
+    (repo / "app" / "data.csv").write_bytes(b"caf\xe9\n")
+    (repo / "app" / "new.py").write_text("# 1\n# 2\n# 3\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "latin-1")
+    found = budget.check_changes("main", cwd=repo)
+    assert [v.path for v in found] == ["app/new.py"]
+
+
+@pytest.mark.parametrize("name", ["app/my file.py", "app/żółw.py"])
+def test_committed_paths_with_spaces_or_non_ascii_are_checked(repo, name):
+    (repo / name).write_text("# 1\n# 2\n# 3\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "name")
+    assert [v.path for v in budget.check_changes("main", cwd=repo)] == [name]
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        None,
+        "diff.noprefix=true",
+        "diff.mnemonicPrefix=true",
+        "diff.renames=false",
+        "diff.interHunkContext=5",
+    ],
+)
+def test_a_renamed_file_counts_only_its_edits(repo, setting):
+    code = "".join(f"x{n} = {n}\n" for n in range(10))
+    (repo / "app" / "big.py").write_text("# a\n# b\n# c\n" + code)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "big")
+    git(repo, "branch", "-f", "main")
+    if setting:
+        git(repo, "config", *setting.split("="))
+    git(repo, "mv", "app/big.py", "app/moved.py")
+    edited = "y = 0\n# a\n# b\n# c\n" + code.replace("x0 = 0", "x0 = 1")
+    (repo / "app" / "moved.py").write_text(edited)
+    (repo / "app" / "new.py").write_text("# 1\n# 2\n# 3\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "move")
+    found = [str(v) for v in budget.check_changes("main", cwd=repo)]
+    assert found == ["app/new.py:1: comment block of 3 lines (at most 2)"]
+    moved = hook_input(repo / "app" / "moved.py")
+    assert budget.run_hook(moved, "main", io.StringIO()) == 0
+
+
 def hook_input(path):
     return io.StringIO(json.dumps({"tool_input": {"file_path": str(path)}}))
 
@@ -240,6 +356,14 @@ def test_hook_reports_a_violation_with_exit_code_2(repo):
     assert budget.run_hook(hook_input(target), "main", stderr) == 2
     assert "app/loose.py:1: comment block of 3 lines" in stderr.getvalue()
     assert "AGENTS.md" in stderr.getvalue()
+
+
+def test_hook_resolves_a_symlinked_project_path(repo, tmp_path_factory):
+    link = tmp_path_factory.mktemp("link") / "repo"
+    link.symlink_to(repo)
+    (repo / "app" / "loose.py").write_text("# 1\n# 2\n# 3\n")
+    stdin = hook_input(link / "app" / "loose.py")
+    assert budget.run_hook(stdin, "main", io.StringIO()) == 2
 
 
 def test_hook_passes_a_clean_file(repo):
