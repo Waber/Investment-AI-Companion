@@ -253,11 +253,14 @@ def test_a_shebang_does_not_start_a_block():
 def test_diff_parser_reads_added_ranges_and_skips_deletions():
     diff = textwrap.dedent("""
         diff --git a/app/a.py b/app/a.py
+        --- a/app/a.py
         +++ b/app/a.py
         @@ -1,0 +2,3 @@
+        +++ b/other.py
         @@ -9 +12 @@
         @@ -20,4 +30,0 @@
         diff --git a/gone.py b/gone.py
+        --- a/gone.py
         +++ /dev/null
         @@ -1,2 +0,0 @@
         """)
@@ -422,32 +425,56 @@ def test_hook_resolves_a_symlinked_project_path(repo, tmp_path_factory):
     assert budget.run_hook(stdin, "main", io.StringIO()) == 2
 
 
-def test_hook_ignores_a_repository_outside_the_project(repo, monkeypatch):
-    target = repo / "app" / "loose.py"
+def test_hook_runs_git_only_in_the_project(repo, monkeypatch):
+    other = repo.parent / (repo.name + "-other")
+    other.mkdir()
+    git(other, "init", "-q")
+    target = other / "x.py"
     target.write_text("# 1\n# 2\n# 3\n")
-    monkeypatch.setattr(budget, "PROJECT", repo / "app" / "elsewhere")
-    calls = []
-    monkeypatch.setattr(budget, "_git", lambda *args: calls.append(args))
+    real, places = budget._git, []
+    monkeypatch.setattr(
+        budget,
+        "_git",
+        lambda arguments, cwd: places.append(cwd) or real(arguments, cwd),
+    )
     assert budget.run_hook(hook_input(target), "main", io.StringIO()) == 0
-    assert calls == []
+    assert places == [budget.PROJECT]
 
 
-def test_hook_ignores_a_nested_repository_outside_the_project(repo):
-    nested = repo.parent / (repo.name + "-nested")
-    nested.mkdir()
-    git(nested, "init", "-q")
-    target = nested / "x.py"
+def test_hook_checks_a_worktree_outside_the_project(repo):
+    outside = repo.parent / (repo.name + "-wt")
+    git(repo, "worktree", "add", "-q", "-b", "wt", str(outside))
+    target = outside / "app" / "loose.py"
     target.write_text("# 1\n# 2\n# 3\n")
-    assert budget.run_hook(hook_input(target), "main", io.StringIO()) == 0
+    stderr = io.StringIO()
+    assert budget.run_hook(hook_input(target), "main", stderr) == 2
+    assert stderr.getvalue().startswith("app/loose.py:1:")
 
 
-def test_hook_ignores_a_repository_that_contains_the_project(
-    repo, monkeypatch
+def test_a_nested_foreign_repository_runs_none_of_its_commands(
+    repo, tmp_path_factory
 ):
-    target = repo / "app" / "loose.py"
-    target.write_text("# 1\n# 2\n# 3\n")
-    monkeypatch.setattr(budget, "PROJECT", (repo / "app").resolve())
-    assert budget.run_hook(hook_input(target), "main", io.StringIO()) == 0
+    marker = tmp_path_factory.mktemp("nested") / "ran"
+    nested = repo / "vendor"
+    nested.mkdir()
+    git(nested, "init", "-q", "-b", "main")
+    (nested / ".gitattributes").write_text("* diff=x filter=x\n")
+    (nested / "x.py").write_text("# 1\n# 2\n# 3\n")
+    git(nested, "add", "-A")
+    git(nested, "commit", "-q", "-m", "base")
+    for key in ("diff.x.textconv", "filter.x.clean", "core.fsmonitor"):
+        git(nested, "config", key, f'touch "{marker}"; cat')
+    (nested / "x.py").write_text("# 1\n# 2\n# 3\n# 4\n")
+    budget.run_hook(hook_input(nested / "x.py"), "main", io.StringIO())
+    assert not marker.exists()
+
+
+def test_main_reports_a_path_outside_the_repository(repo, monkeypatch):
+    monkeypatch.chdir(repo)
+    stderr = io.StringIO()
+    code = budget.main(["--base", "main", str(repo.parent)], stderr=stderr)
+    assert code == 1
+    assert stderr.getvalue().startswith("error: ")
 
 
 def test_paths_are_literal_not_patterns(repo):
@@ -516,5 +543,19 @@ def test_claude_hook_and_ci_run_this_script():
     workflow = (
         ROOT / ".github" / "workflows" / "comment-budget.yml"
     ).read_text()
-    assert 'scripts/check_comment_budget.py" --hook' in command
+    assert 'scripts/check_comment_budget.py"; [ -f "$f" ]' in command
+    assert command.endswith('python3 -I "$f" --hook')
     assert "scripts/check_comment_budget.py --base" in workflow
+
+
+def test_the_hook_command_skips_a_checkout_without_the_script(tmp_path):
+    settings = json.loads((ROOT / ".claude" / "settings.json").read_text())
+    command = settings["hooks"]["PostToolUse"][0]["hooks"][0]["command"]
+    result = subprocess.run(
+        ["sh", "-c", command],
+        env={"CLAUDE_PROJECT_DIR": str(tmp_path), "PATH": "/usr/bin:/bin"},
+        input="{}",
+        text=True,
+        capture_output=True,
+    )
+    assert (result.returncode, result.stderr) == (0, "")

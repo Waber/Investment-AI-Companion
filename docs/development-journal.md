@@ -1,5 +1,25 @@
 # Development Journal
 
+## 2026-12-11 - Security round 2 and QA round 2 notes on the comment budget (PR #180)
+
+- Security round 2 on `5718097`: approve with one note (a foreign
+  repository nested in the project could still run `textconv` or a
+  clean filter). QA round 2: pass, plus notes N1 to N5.
+- Fixes: the hook asks `git worktree list` in the project and runs git
+  only in one of those worktrees, so a nested foreign repository is
+  never used and worktrees outside the project (the scratchpad) are
+  checked too (N1, N2). `--no-textconv` on the diff. A `+++ ` line
+  counts as a file header only after a `--- ` line. The hook command
+  exits 0 when the checkout has no script (N3). A path outside the
+  repository prints one line (N4). The nested-repository test now
+  plants `textconv`, a clean filter and `fsmonitor` in a real nested
+  repository (N5).
+- Verification: `tests/test_check_comment_budget.py`, 68 tests, 99%
+  of the checker; six new or changed tests fail on `7447e54`.
+- Local CI SQLite command: 3296 passed, 2 known macOS failures
+  (#122), coverage 96.76%.
+- AI model: Claude Opus 5.5 (main session). Time: 12:30 to 12:50 CET.
+
 ## 2026-12-11 - QA round 2 on the comment budget (PR #180)
 
 - Scope: QA of head `5718097` (delta `393e8c1..5718097`). CI on that
