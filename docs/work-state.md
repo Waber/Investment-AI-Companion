@@ -20,7 +20,11 @@
   last Security notes (journal, 2026-12-11).
 - Code review round 2 on `a254634`: F5 to F7 fixed on top. CI SQLite
   command on the fix: 3302 passed, 2 known #122 failures, 96.77%.
-- Next action: code review round 3 (`/review-pr 180`). Przemek decides the
+- Code review round 3 on `40483da`: ready, nothing to fix. CI green
+  on all three jobs.
+- Next action: Przemek reviews `comment-budget.yml`,
+  `.claude/settings.json` and the checker, and the "About me"
+  wording in AGENTS.md. Przemek decides the
   merge, whether the check becomes required, and whether to add `ask`
   permission rules for the hook script.
 
