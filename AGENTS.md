@@ -2,13 +2,13 @@
 
 ## About me
 
-- I am Przemek (also called Przemo), an experienced test automation engineer who wants to expand his programming knowledge and skills. I code mostly in Java but want to learn Python so either you should 
-- explain to me how your code works and/or document it in a way that a junior developer can understand. 
+- I am Przemek (also called Przemo), an experienced test automation engineer. I code mostly in Java and am learning Python.
+- Explain how your code works in the chat or the pull request description, not in code comments. The code itself should read without them: clear names, small functions, and tests that show the behaviour.
 
 ## Working Agreements
 
 - Answer in the language used by the user. Keep code, identifiers, and technical documentation in English.
-- Explain non-obvious implementation choices clearly enough for a developer still learning this codebase.
+- Explain non-obvious implementation choices clearly enough for a developer still learning this codebase. Put that explanation in the chat, the PR description, or the journal, not in the code.
 - Work on a dedicated branch for non-trivial changes.
 - Keep changes focused, testable, and close to existing project patterns.
 - Prefer small domain/service boundaries over broad rewrites.
@@ -109,7 +109,17 @@ The `code-reviewer` agent (`.claude/agents/code-reviewer/code-reviewer.md`) is t
 
 - Add or update tests for behavior changes.
 - Do not call live market-data providers in automated tests.
-- Do not add comments unless it's necessary to explain a non-obvious design decision, a workaround, or a known limitation. Avoid comments that restate the code.
+- Keep comments within the budget in "Comments" below.
 - Use deterministic fakes for external providers.
 - Run the relevant pytest suite before claiming completion.
 - Read `REVIEW.md` before you review a pull request or ask for a review. It says what failure looks like in this repository, which severity labels to use, and how to write the summary.
+
+## Comments
+
+A comment has to earn its place. Prefer a better name, a smaller function, or a test over a comment.
+
+- Docstrings and comments in configuration files (YAML, TOML, shell) count as comments.
+- A `#` comment explains a non-obvious decision, a workaround, or a known limitation, in at most two lines. It does not restate the code, list the cases the tests already show, or tell the history of a change: that goes in the PR description or the journal.
+- Private functions and methods, and everything in `tests/`, have no docstring. A public function or class has at most three lines of docstring, and a module at most five (Alembic's `Revision ID`, `Revises` and `Create Date` lines do not count).
+- `scripts/check_comment_budget.py` checks the lines a change adds against these limits. CI runs it on every pull request (`.github/workflows/comment-budget.yml`), and the Claude Code hook in `.claude/settings.json` runs it after every edit. Run `python3 scripts/check_comment_budget.py` before you push.
+- When an explanation does not fit, it belongs in a doc under `docs/`, and the code links to it in one line.

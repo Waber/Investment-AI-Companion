@@ -89,6 +89,7 @@ entry in `docs/development-journal.md`, and
 - Integrate with GitHub's "Rebase and merge". No merge commits.
 - Every commit is green before you continue. Black and isort use
   line length 79 (`pyproject.toml`). flake8 uses the same limit.
+  `python3 scripts/check_comment_budget.py` passes.
   The coverage gate is 80% for `app`, `main`, and `scripts`
   (statements plus branches). Run tests with
   `-W error::DeprecationWarning`. The SQLite job in

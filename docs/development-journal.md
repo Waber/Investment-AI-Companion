@@ -1,5 +1,39 @@
 # Development Journal
 
+## 2026-12-11 - Comment budget: CI check, Claude Code hook, and agent rules
+
+- Scope: too many comments and long docstrings were added to code (PR
+  #177 alone would have broken the new limits in 65 places).
+  Przemek asked on 2026-12-10 for a guardrail in a separate PR.
+- `scripts/check_comment_budget.py` (standard library only) checks the
+  lines a change adds since the merge base with `origin/master`,
+  including uncommitted and untracked files. Limits: a `#` comment
+  block of at most 2 lines (Python, YAML, TOML, INI, shell); no
+  docstring on a private function or anywhere in `tests/`; at most 3
+  lines on a public function or class and 5 on a module (Alembic header
+  lines excluded). Directives (`# noqa`, `# type:`, shebang) and inline
+  comments do not count. Lock files, `static/vendor/` and
+  `.agents/skills/` are skipped. Old comments are checked only when a
+  change touches them.
+- CI: `.github/workflows/comment-budget.yml` runs it on every pull
+  request against the base SHA (passed through an environment
+  variable, not interpolated into the script).
+- Claude Code: `.claude/settings.json` adds a `PostToolUse` hook on
+  Edit, MultiEdit and Write. It runs the checker for the edited file
+  and returns exit code 2 with the violations, so the agent sees them
+  right after the edit. Any error inside the hook exits 0, so the hook
+  never blocks work by itself.
+- AGENTS.md: "About me" asks for explanations in the chat or the PR,
+  not in code; a new "Comments" section holds the limits.
+  REVIEW.md: a comment that restates the code is a Minor finding even
+  within the budget. The developer and frontend-developer agents run
+  the checker before they push.
+- Verification: `tests/test_check_comment_budget.py`, 30 tests, the
+  checker at 98% branch coverage. The CI SQLite command and black,
+  isort and flake8 results are in the PR body. Run against PR #177
+  (`--base af300d7`): 65 violations.
+- AI model: Claude Opus 5.5 (main session). Time: 11:35 to 12:00 CET.
+
 ## 2026-12-10 - Code review round 2 fixes on the empty-database migrations (Refs #8, Refs #10)
 
 - Scope: the three findings of code review round 2 on PR #177 head

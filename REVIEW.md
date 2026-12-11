@@ -72,6 +72,11 @@ block this PR.
 
 Do not report what black, isort, flake8, or CI already enforce.
 
+CI checks only the size of comments and docstrings
+(`scripts/check_comment_budget.py`). A comment that restates the code,
+narrates the change, or stands in for a better name is a Minor finding
+even when it fits the budget. Suggest the rename or the deletion.
+
 ## Evidence
 
 - Every finding names a file and line, the input or state that triggers
