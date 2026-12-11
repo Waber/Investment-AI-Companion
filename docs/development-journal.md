@@ -1,5 +1,39 @@
 # Development Journal
 
+## 2026-12-11 - QA round 1 on the comment budget (PR #180)
+
+- Scope: QA of head `47b0208`. CI on that head: comment budget passed
+  (`Comment budget: OK` on the detached merge commit), SQLite 3260
+  passed at 96.74%, PostgreSQL 287 passed. The one warning
+  (`StarletteDeprecationWarning` from `fastapi.testclient`) is on master
+  too.
+- Fixed in `scripts/check_comment_budget.py`, each with a test that
+  fails on `47b0208`: a non-UTF-8 byte anywhere in the diff crashed the
+  run (`UnicodeDecodeError`); a committed path with a space or a
+  non-ASCII character was skipped; `diff.noprefix` or
+  `diff.mnemonicPrefix` skipped every committed file;
+  `diff.interHunkContext` counted unchanged lines as added; the hook and
+  a path argument counted every line of a renamed file (the pathspec hid
+  the rename source), so the hook flagged old comments CI passes;
+  `# pragmatic` and `# nosecurity` counted as directives.
+- Tests added for surviving mutants: async functions, a nested `tests/`
+  directory, an untouched module docstring, the merge base (not the base
+  tip), indented YAML comments, ignored files, a changed symlink to a
+  directory, a symlinked project path in the hook, and the `.yaml`,
+  `.cfg`, `.ini`, `.gitignore` and `Dockerfile` kinds. Mutation: 20
+  mutants on `47b0208`, 9 killed and 11 survived; all 11 and 5 mutants
+  of the fix are killed now.
+- Open for the author: test-module docstrings pass although AGENTS.md
+  says nothing in `tests/` has a docstring (134 of 152 test modules have
+  one), so either the rule or the checker changes.
+- Verification: the CI SQLite command, 3280 passed, 2 failed
+  (`tests/test_price_bar_migration.py`, the known macOS float cases of
+  #122), coverage 96.76%, the checker at 99%. black, isort, flake8 and
+  `python3 scripts/check_comment_budget.py` pass. The hook was run end
+  to end with a PostToolUse payload from `/` (exit 2, stderr only).
+  PostgreSQL ran only in CI.
+- AI model: Claude Opus 5.5 (QA subagent). Time: 11:56 to 12:15 CET.
+
 ## 2026-12-11 - Comment budget: CI check, Claude Code hook, and agent rules
 
 - Scope: too many comments and long docstrings were added to code (PR

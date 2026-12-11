@@ -26,10 +26,22 @@ HASH_NAMES = {".flake8", ".gitignore", ".gitleaks.toml", "Dockerfile"}
 SKIPPED_PREFIXES = (".agents/skills/", "static/vendor/")
 SKIPPED_SUFFIXES = (".lock",)
 DIRECTIVE = re.compile(
-    r"#\s*(noqa|type:|pragma|fmt:|isort:|-\*-|!|pylint:|nosec)"
+    r"#\s*(noqa\b|type:|pragma\b|fmt:|isort:|-\*-|!|pylint:|nosec\b)"
 )
 ALEMBIC_HEADER = re.compile(r"^(Revision ID|Revises|Create Date):")
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+DIFF = (
+    "-c",
+    "core.quotePath=false",
+    "diff",
+    "-U0",
+    "--inter-hunk-context=0",
+    "--find-renames",
+    "--no-color",
+    "--no-ext-diff",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+)
 
 
 @dataclass(frozen=True)
@@ -193,11 +205,10 @@ def _content_lines(node, skip_alembic_header=False):
 
 def added_lines(base, paths=(), cwd="."):
     since = _git(["merge-base", base, "HEAD"], cwd).strip()
-    diff = _git(
-        ["diff", "-U0", "--no-color", "--no-ext-diff", since, "--", *paths],
-        cwd,
-    )
-    added = _parse_diff(diff)
+    # A pathspec hides a rename's source, so diff everything and filter.
+    diff = _parse_diff(_git([*DIFF, since], cwd))
+    selected = _git(["diff", "--name-only", "-z", since, "--", *paths], cwd)
+    added = {path: diff[path] for path in selected.split("\0") if path in diff}
     untracked = _git(
         ["ls-files", "--others", "--exclude-standard", "-z", "--", *paths],
         cwd,
@@ -212,7 +223,7 @@ def _parse_diff(diff):
     path = None
     for line in diff.splitlines():
         if line.startswith("+++ "):
-            target = line[4:]
+            target = line[4:].rstrip("\t")
             path = target[2:] if target.startswith("b/") else None
             if path is not None:
                 added.setdefault(path, set())
@@ -231,7 +242,8 @@ def _git(arguments, cwd):
         cwd=cwd,
         check=True,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
     ).stdout
 
 

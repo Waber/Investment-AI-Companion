@@ -6,9 +6,14 @@
   `scripts/check_comment_budget.py`, the CI workflow
   `comment-budget.yml`, the Claude Code hook in `.claude/settings.json`,
   and the "Comments" rules in AGENTS.md and REVIEW.md.
-- Next action: QA and Security on the PR head, then code review
-  (`/review-pr`). Przemek decides the merge and whether the new check
-  becomes a required status check.
+- QA round 1 on `47b0208`: six checker bugs fixed with tests on top
+  (journal, 2026-12-11 QA round 1). Local CI SQLite command: 3280
+  passed, 2 known macOS failures (#122), 96.76%. Open: the author or
+  Przemek decides whether test-module docstrings are allowed (AGENTS.md
+  says no, the checker allows five lines).
+- Next action: QA re-check of the new head, Security on the same head,
+  then code review (`/review-pr`). Przemek decides the merge and
+  whether the new check becomes a required status check.
 
 ## Empty-database migrations (Refs #8, Refs #10): 2026-12-10, merged
 
