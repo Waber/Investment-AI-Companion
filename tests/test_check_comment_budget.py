@@ -122,6 +122,30 @@ def test_a_module_docstring_in_a_test_file_fails():
     ]
 
 
+def test_an_old_test_module_docstring_the_change_does_not_touch_passes():
+    assert check("tests/test_a.py", '"""Tests."""\nx = 1\n', added={2}) == []
+
+
+def test_a_long_test_module_docstring_is_reported_once():
+    long = '"""' + "\n".join(f"Line {n}." for n in range(6)) + '\n"""\n'
+    assert check("tests/test_a.py", long) == [
+        "tests/test_a.py:1: module docstring in a test file"
+    ]
+
+
+@pytest.mark.parametrize(
+    "path, source, line",
+    [
+        ("config.yml", "a: '\x0c'\n# 1\n# 2\n# 3\n", 2),
+        ("app/a.py", "x = '\x0c'\nif x:\n # 1\n # 2\n # 3\n x\n", 3),
+    ],
+)
+def test_a_form_feed_does_not_shift_comment_lines(path, source, line):
+    assert check(path, source) == [
+        f"{path}:{line}: comment block of 3 lines (at most 2)"
+    ]
+
+
 def test_a_byte_order_mark_and_a_form_feed_keep_line_numbers(repo):
     (repo / "app" / "bom.py").write_bytes(
         "\ufeffx = '\x0c'\n# 1\n# 2\n# 3\n".encode()
@@ -283,6 +307,23 @@ def test_changes_since_the_base_are_checked(repo):
     ]
 
 
+def test_the_last_line_of_a_new_file_without_a_newline_counts(repo):
+    (repo / "app" / "tail.py").write_text("def _f():\n    'Doc.'")
+    found = [str(v) for v in budget.check_changes("main", cwd=repo)]
+    assert found == ["app/tail.py:2: docstring on private _f"]
+
+
+def test_the_repository_fsmonitor_does_not_run(repo, tmp_path_factory):
+    marker = tmp_path_factory.mktemp("fsmonitor") / "ran"
+    hook = marker.parent / "hook.sh"
+    hook.write_text(f'#!/bin/sh\ntouch "{marker}"\nexit 1\n')
+    hook.chmod(0o755)
+    git(repo, "config", "core.fsmonitor", str(hook))
+    (repo / "app" / "old.py").write_text("# a\n# b\n# c\nx = 2\n")
+    budget.check_changes("main", cwd=repo)
+    assert not marker.exists()
+
+
 def test_paths_limit_the_check(repo):
     (repo / "app" / "loose.py").write_text("# 1\n# 2\n# 3\n")
     (repo / "app" / "other.py").write_text("# 1\n# 2\n# 3\n")
@@ -385,8 +426,10 @@ def test_hook_ignores_a_repository_outside_the_project(repo, monkeypatch):
     target = repo / "app" / "loose.py"
     target.write_text("# 1\n# 2\n# 3\n")
     monkeypatch.setattr(budget, "PROJECT", repo / "app" / "elsewhere")
-    monkeypatch.setattr(budget, "_git", pytest.fail)
+    calls = []
+    monkeypatch.setattr(budget, "_git", lambda *args: calls.append(args))
     assert budget.run_hook(hook_input(target), "main", io.StringIO()) == 0
+    assert calls == []
 
 
 def test_hook_ignores_a_nested_repository_outside_the_project(repo):
