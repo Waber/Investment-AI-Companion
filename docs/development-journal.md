@@ -1,5 +1,31 @@
 # Development Journal
 
+## 2026-12-11 - Security delta check and code review round 1 on the comment budget (PR #180)
+
+- Security on `be80c32`: approve with three notes. A tracked submodule
+  could run its own clean filter, a worktree whose `.git` file points
+  at another repository was accepted, and an unset
+  `CLAUDE_PROJECT_DIR` made the hook look for `/scripts/...`.
+- Code review round 1 on `be80c32`: not ready, 0 Critical, 1
+  Important, 3 Minor. F1: no test pinned `--no-color`,
+  `--no-ext-diff` or `--no-textconv`; dropping either of the first two
+  made the checker pass everything under `color.diff=always` or
+  `diff.external`. F2: AGENTS.md said "not in the code" next to the
+  two-line rule. F3: developer.md said "CI does not lint". F4: the PR
+  body's count for PR #177 (65; 75 with the current checker) and its
+  claim that no local git config can run a command (a clean filter can).
+- Fixes: `--ignore-submodules=all`; the chosen worktree must share the
+  project's git common directory; the hook command exits 0 without
+  `CLAUDE_PROJECT_DIR`; a `+++ ` line is a header only between
+  `diff --git` and the first hunk. Tests for `color.diff=always`,
+  `diff.external` and a repository textconv (each of the three flag
+  mutants now fails one test), a submodule and a redirected `.git`
+  file. AGENTS.md and developer.md keep the two-line reason in code;
+  AGENTS.md says moved code counts as added. REVIEW.md lists
+  `.claude/settings.json` and the checker as always needing Przemek.
+- Verification: `tests/test_check_comment_budget.py`, 74 tests.
+- AI model: Claude Opus 5.5 (main session). Time: 12:50 to 13:10 CET.
+
 ## 2026-12-11 - Security round 2 and QA round 2 notes on the comment budget (PR #180)
 
 - Security round 2 on `5718097`: approve with one note (a foreign

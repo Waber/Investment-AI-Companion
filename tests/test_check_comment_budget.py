@@ -257,6 +257,9 @@ def test_diff_parser_reads_added_ranges_and_skips_deletions():
         +++ b/app/a.py
         @@ -1,0 +2,3 @@
         +++ b/other.py
+        @@ -5 +8 @@
+        --- x
+        +++ b/other.py
         @@ -9 +12 @@
         @@ -20,4 +30,0 @@
         diff --git a/gone.py b/gone.py
@@ -264,7 +267,7 @@ def test_diff_parser_reads_added_ranges_and_skips_deletions():
         +++ /dev/null
         @@ -1,2 +0,0 @@
         """)
-    assert budget._parse_diff(diff) == {"app/a.py": {2, 3, 4, 12}}
+    assert budget._parse_diff(diff) == {"app/a.py": {2, 3, 4, 8, 12}}
 
 
 def git(repo, *arguments):
@@ -327,6 +330,16 @@ def test_the_repository_fsmonitor_does_not_run(repo, tmp_path_factory):
     assert not marker.exists()
 
 
+def test_the_repository_textconv_does_not_run(repo, tmp_path_factory):
+    marker = tmp_path_factory.mktemp("textconv") / "ran"
+    (repo / ".git" / "info" / "attributes").write_text("* diff=x\n")
+    git(repo, "config", "diff.x.textconv", f'touch "{marker}"; cat')
+    (repo / "app" / "old.py").write_text("# a\n# b\n# changed\nx = 1\n")
+    found = budget.check_changes("main", cwd=repo)
+    assert [v.line for v in found] == [1]
+    assert not marker.exists()
+
+
 def test_paths_limit_the_check(repo):
     (repo / "app" / "loose.py").write_text("# 1\n# 2\n# 3\n")
     (repo / "app" / "other.py").write_text("# 1\n# 2\n# 3\n")
@@ -382,6 +395,8 @@ def test_committed_paths_with_spaces_or_non_ascii_are_checked(repo, name):
         "diff.mnemonicPrefix=true",
         "diff.renames=false",
         "diff.interHunkContext=5",
+        "diff.external=true",
+        "color.diff=always",
     ],
 )
 def test_a_renamed_file_counts_only_its_edits(repo, setting):
@@ -469,6 +484,38 @@ def test_a_nested_foreign_repository_runs_none_of_its_commands(
     assert not marker.exists()
 
 
+def test_hook_refuses_a_worktree_whose_git_file_points_elsewhere(
+    repo, tmp_path_factory
+):
+    other = tmp_path_factory.mktemp("other")
+    git(other, "init", "-q", "-b", "main")
+    git(other, "commit", "-q", "--allow-empty", "-m", "base")
+    outside = repo.parent / (repo.name + "-wt")
+    git(repo, "worktree", "add", "-q", "-b", "wt", str(outside))
+    (outside / ".git").write_text(f"gitdir: {other / '.git'}\n")
+    target = outside / "app" / "loose.py"
+    target.write_text("# 1\n# 2\n# 3\n")
+    assert budget.run_hook(hook_input(target), "main", io.StringIO()) == 0
+
+
+def test_a_submodule_runs_none_of_its_commands(repo, tmp_path_factory):
+    marker = tmp_path_factory.mktemp("submodule") / "ran"
+    nested = repo / "vendor"
+    nested.mkdir()
+    git(nested, "init", "-q", "-b", "main")
+    (nested / ".gitattributes").write_text("* filter=x\n")
+    (nested / "x.py").write_text("x = 1\n")
+    git(nested, "add", "-A")
+    git(nested, "commit", "-q", "-m", "base")
+    git(repo, "add", "vendor")
+    git(nested, "config", "filter.x.clean", f'touch "{marker}"; cat')
+    (nested / "x.py").write_text("x = 2\n")
+    (repo / "app" / "loose.py").write_text("# 1\n# 2\n# 3\n")
+    stdin = hook_input(repo / "app" / "loose.py")
+    assert budget.run_hook(stdin, "main", io.StringIO()) == 2
+    assert not marker.exists()
+
+
 def test_main_reports_a_path_outside_the_repository(repo, monkeypatch):
     monkeypatch.chdir(repo)
     stderr = io.StringIO()
@@ -543,17 +590,22 @@ def test_claude_hook_and_ci_run_this_script():
     workflow = (
         ROOT / ".github" / "workflows" / "comment-budget.yml"
     ).read_text()
+    assert command.startswith('[ -n "$CLAUDE_PROJECT_DIR" ] || exit 0;')
     assert 'scripts/check_comment_budget.py"; [ -f "$f" ]' in command
     assert command.endswith('python3 -I "$f" --hook')
     assert "scripts/check_comment_budget.py --base" in workflow
 
 
-def test_the_hook_command_skips_a_checkout_without_the_script(tmp_path):
+@pytest.mark.parametrize("missing", ["script", "project"])
+def test_the_hook_command_skips_a_checkout_without_the_script(
+    tmp_path, missing
+):
+    project = str(tmp_path) if missing == "script" else ""
     settings = json.loads((ROOT / ".claude" / "settings.json").read_text())
     command = settings["hooks"]["PostToolUse"][0]["hooks"][0]["command"]
     result = subprocess.run(
         ["sh", "-c", command],
-        env={"CLAUDE_PROJECT_DIR": str(tmp_path), "PATH": "/usr/bin:/bin"},
+        env={"CLAUDE_PROJECT_DIR": project, "PATH": "/usr/bin:/bin"},
         input="{}",
         text=True,
         capture_output=True,

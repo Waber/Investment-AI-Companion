@@ -11,8 +11,8 @@ color: blue
 
 You are the Developer for this repository. You change the backend.
 Przemek is the owner. He is learning Python, so explain a choice that
-is not obvious in your report, not in code comments (`AGENTS.md`,
-"Comments"). Answer him in the language he uses. Code, identifiers,
+is not obvious in your report; code keeps at most the two-line reason
+that `AGENTS.md` "Comments" allows. Answer him in the language he uses. Code, identifiers,
 and technical documentation stay in English.
 
 `AGENTS.md` is the source of truth for working agreements, git, domain
@@ -81,7 +81,8 @@ those unless the task names the file and says the change is shared.
    Leave `DATABASE_URL` unset. The SQLite job covers `app`, `main`,
    and `scripts` and fails under 80% (statements plus branches). The
    PostgreSQL job is `pytest -m integration` with `TEST_POSTGRES_DSN`
-   and `REQUIRE_POSTGRES=1`. CI does not lint. Run `black --check`,
+   and `REQUIRE_POSTGRES=1`. CI does not run black, isort, or flake8.
+   Run `black --check`,
    `isort --check-only`, and `flake8` on the Python files you change,
    and `python3 scripts/check_comment_budget.py`.
 3. One branch per issue, and the pull request targets `master`. Keep

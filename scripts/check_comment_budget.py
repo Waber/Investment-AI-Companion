@@ -41,6 +41,7 @@ DIFF = (
     "--no-color",
     "--no-ext-diff",
     "--no-textconv",
+    "--ignore-submodules=all",
     "--src-prefix=a/",
     "--dst-prefix=b/",
 )
@@ -213,7 +214,18 @@ def added_lines(base, paths=(), cwd="."):
     since = _git(["merge-base", base, "HEAD"], cwd).strip()
     # A pathspec hides a rename's source, so diff everything and filter.
     diff = _parse_diff(_git([*DIFF, since], cwd))
-    selected = _git(["diff", "--name-only", "-z", since, "--", *paths], cwd)
+    selected = _git(
+        [
+            "diff",
+            "--name-only",
+            "-z",
+            "--ignore-submodules=all",
+            since,
+            "--",
+            *paths,
+        ],
+        cwd,
+    )
     added = {path: diff[path] for path in selected.split("\0") if path in diff}
     untracked = _git(
         ["ls-files", "--others", "--exclude-standard", "-z", "--", *paths],
@@ -227,9 +239,12 @@ def added_lines(base, paths=(), cwd="."):
 def _parse_diff(diff):
     added = {}
     path = None
-    previous = ""
+    header = False
     for line in diff.splitlines():
-        header, previous = previous.startswith("--- "), line
+        if line.startswith("diff --git "):
+            header = True
+        elif line.startswith("@@"):
+            header = False
         if header and line.startswith("+++ "):
             target = line[4:].rstrip("\t")
             path = target[2:] if target.startswith("b/") else None
@@ -296,7 +311,17 @@ def _worktree_of(file_path):
         if entry.startswith("worktree ")
     ]
     inside = [root for root in roots if file_path.is_relative_to(root)]
-    return max(inside, key=lambda root: len(root.parts), default=None)
+    root = max(inside, key=lambda root: len(root.parts), default=None)
+    if root is None or _common_dir(root) != _common_dir(PROJECT):
+        return None
+    return root
+
+
+def _common_dir(path):
+    found = _git(
+        ["rev-parse", "--path-format=absolute", "--git-common-dir"], path
+    )
+    return Path(found.strip()).resolve()
 
 
 def _report(violations, stream):
