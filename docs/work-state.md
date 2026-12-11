@@ -1,6 +1,19 @@
 # Current Work State
 
-## Empty-database migrations (Refs #8, Refs #10): 2026-12-10, in review
+## Comment budget: 2026-12-11, in review
+
+- Branch `chore/comment-budget` from master `45fc78b`. Adds
+  `scripts/check_comment_budget.py`, the CI workflow
+  `comment-budget.yml`, the Claude Code hook in `.claude/settings.json`,
+  and the "Comments" rules in AGENTS.md and REVIEW.md.
+- Next action: QA and Security on the PR head, then code review
+  (`/review-pr`). Przemek decides the merge and whether the new check
+  becomes a required status check.
+
+## Empty-database migrations (Refs #8, Refs #10): 2026-12-10, merged
+
+- Merged by Przemek on 2026-12-10 as `45fc78b` (PR #177). Follow-ups:
+  #179 (0012), and a possible issue for 0007's matching cleanup gap.
 
 - PR #177, branch `cursor/migrations-from-empty-efd9`, on master
   `af300d7`. Code review round 2 reviewed `e223ee5`; its findings F6,
