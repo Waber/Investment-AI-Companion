@@ -110,6 +110,8 @@ These always need Przemek's review, whatever the automated review says:
 - `app/core/config.py`, `.gitleaks.toml`, and the lock files when a
   dependency changes;
 - `app/data_collectors/guard.py` and `app/data_collectors/call_budget.py`;
+- `.claude/settings.json` and `scripts/check_comment_budget.py`, because
+  the hook runs that script after every agent edit;
 - any code that sends data to an AI model.
 
 An agent's review never counts as Przemek's approval, and agents never

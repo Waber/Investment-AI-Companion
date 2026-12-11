@@ -8,7 +8,7 @@
 ## Working Agreements
 
 - Answer in the language used by the user. Keep code, identifiers, and technical documentation in English.
-- Explain non-obvious implementation choices clearly enough for a developer still learning this codebase. Put that explanation in the chat, the PR description, or the journal, not in the code.
+- Explain non-obvious implementation choices clearly enough for a developer still learning this codebase. Put the explanation in the chat, the PR description, or the journal; the code keeps at most the two-line reason that "Comments" allows.
 - Work on a dedicated branch for non-trivial changes.
 - Keep changes focused, testable, and close to existing project patterns.
 - Prefer small domain/service boundaries over broad rewrites.
@@ -121,5 +121,5 @@ A comment has to earn its place. Prefer a better name, a smaller function, or a 
 - Docstrings and comments in configuration files (YAML, TOML, shell) count as comments.
 - A `#` comment explains a non-obvious decision, a workaround, or a known limitation, in at most two lines. It does not restate the code, list the cases the tests already show, or tell the history of a change: that goes in the PR description or the journal.
 - Private functions and methods, and everything in `tests/`, have no docstring. A public function or class has at most three lines of docstring, and a module at most five (Alembic's `Revision ID`, `Revises` and `Create Date` lines do not count).
-- `scripts/check_comment_budget.py` checks the lines a change adds against these limits. Changing one line of an old block or docstring makes the whole block count, so shorten it while you are there. CI runs it on every pull request (`.github/workflows/comment-budget.yml`), and the Claude Code hook in `.claude/settings.json` runs it after every edit. Run `python3 scripts/check_comment_budget.py` before you push.
+- `scripts/check_comment_budget.py` checks the lines a change adds against these limits. Changing one line of an old block or docstring makes the whole block count, and code moved into a new file counts as added, so shorten its comments while you are there. CI runs it on every pull request (`.github/workflows/comment-budget.yml`), and the Claude Code hook in `.claude/settings.json` runs it after every edit. Run `python3 scripts/check_comment_budget.py` before you push.
 - When an explanation does not fit, it belongs in a doc under `docs/`, and the code links to it in one line.
