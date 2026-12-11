@@ -1,5 +1,35 @@
 # Development Journal
 
+## 2026-12-11 - QA round 2 on the comment budget (PR #180)
+
+- Scope: QA of head `5718097` (delta `393e8c1..5718097`). CI on that
+  head: comment budget passed on merge commit `118ba1d`, whose first
+  parent is the base `45fc78b`, so `--base HEAD^1` is right. A planted
+  violation on a local merge commit fails with `HEAD^1` and passes
+  with `HEAD^2`, so the parent order matters. SQLite 3290 passed at
+  96.76%, PostgreSQL 287 passed.
+- Mutation: 12 mutants on the new lines, 5 killed and 7 survived on
+  `5718097`. Tests added for the 7: an untouched test-module docstring
+  passes, a long one is reported once, a form feed keeps YAML and
+  indented Python comment lines, the last line of a new file without a
+  newline counts, and the repository's `core.fsmonitor` does not run.
+  The outside-the-project hook test passed on its mutant because
+  `pytest.fail` with a list raised `TypeError`, which the hook swallows,
+  so it now records the `_git` calls. All 12 mutants are killed.
+- Worktrees: with the hook script from the main checkout, a file in
+  `.claude/worktrees/<name>` is checked against that worktree's own
+  diff. A Claude Code session started in a worktree checks that
+  worktree. A file in a worktree outside the project, like the
+  scratchpad worktrees, is not checked when the script comes from the
+  main checkout. A repository nested inside the project still runs its
+  own `filter.*.clean` and `diff.*.textconv` commands. Both are notes
+  for the author and Security.
+- Verification: the CI SQLite command, 3294 passed, 2 failed (the known
+  macOS cases of #122), coverage 96.76%, the checker at 99%. black,
+  isort, flake8 and `python3 scripts/check_comment_budget.py` pass.
+  PostgreSQL ran only in CI.
+- AI model: Claude Opus 5.5 (QA subagent). Time: 12:24 to 12:40 CET.
+
 ## 2026-12-11 - Security round 1 and QA B1 fixes on the comment budget (PR #180)
 
 - Security round 1 on `47b0208` (Claude Opus 5.5 subagent): approve

@@ -11,7 +11,12 @@
   passed, 2 known macOS failures (#122), 96.76%.
 - Security round 1 (Low: the hook ran git in any repository) and QA
   B1 (test-module docstrings) are fixed on top (journal, 2026-12-11).
-- Next action: QA and Security on the new head, then code review
+- QA round 2 on `5718097`: no blocking finding; 7 surviving mutants
+  got tests on top (journal, 2026-12-11 QA round 2). Local CI SQLite
+  command: 3294 passed, 2 known macOS failures (#122), 96.76%. Open
+  notes: the hook skips worktrees outside the project, and a nested
+  repository's clean and textconv filters still run.
+- Next action: Security on the new head, then code review
   (`/review-pr 180`). Przemek decides the merge, whether the check
   becomes required, and whether to add `ask` permission rules for the
   hook script.
