@@ -18,7 +18,9 @@
   top (journal, 2026-12-11).
 - Code review round 1 on `be80c32`: F1 to F4 fixed on top, with the
   last Security notes (journal, 2026-12-11).
-- Next action: code review round 2 (`/review-pr 180`). Przemek decides the
+- Code review round 2 on `a254634`: F5 to F7 fixed on top. CI SQLite
+  command on the fix: 3302 passed, 2 known #122 failures, 96.77%.
+- Next action: code review round 3 (`/review-pr 180`). Przemek decides the
   merge, whether the check becomes required, and whether to add `ask`
   permission rules for the hook script.
 

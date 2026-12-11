@@ -511,6 +511,8 @@ def test_a_submodule_runs_none_of_its_commands(repo, tmp_path_factory):
     git(nested, "config", "filter.x.clean", f'touch "{marker}"; cat')
     (nested / "x.py").write_text("x = 2\n")
     (repo / "app" / "loose.py").write_text("# 1\n# 2\n# 3\n")
+    found = budget.check_changes("main", cwd=repo)
+    assert [v.path for v in found] == ["app/loose.py"]
     stdin = hook_input(repo / "app" / "loose.py")
     assert budget.run_hook(stdin, "main", io.StringIO()) == 2
     assert not marker.exists()

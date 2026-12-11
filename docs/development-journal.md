@@ -1,5 +1,23 @@
 # Development Journal
 
+## 2026-12-11 - Code review round 2 fixes on the comment budget (PR #180)
+
+- Code review round 2 on `a254634`: not ready, 0 Critical, 1
+  Important, 2 Minor. F1 to F4 from round 1 are fixed.
+- F5 (Important): no test covered `--ignore-submodules=all` on the
+  `--name-only` call; a run without paths would have run a submodule's
+  clean filter. The submodule test now also runs the check without
+  paths; dropping the flag fails it.
+- F6 (Minor): four entries of this PR ended after their own commit.
+  Their end times now match the commit times.
+- F7 (Minor): the verification below.
+- Verification: `pytest -q -p no:cacheprovider -W
+  error::DeprecationWarning --cov=app --cov=main --cov=scripts
+  --cov-branch --cov-fail-under=80` (no `.env`, `DATABASE_URL`
+  unset): 3302 passed, 2 failed (known #122), 287 deselected, coverage
+  96.77%. black, isort, flake8 and the checker itself: clean.
+- AI model: Claude Opus 5.5 (main session). Time: 13:15 to 13:24 CET.
+
 ## 2026-12-11 - Security delta check and code review round 1 on the comment budget (PR #180)
 
 - Security on `be80c32`: approve with three notes. A tracked submodule
@@ -24,7 +42,7 @@
   AGENTS.md says moved code counts as added. REVIEW.md lists
   `.claude/settings.json` and the checker as always needing Przemek.
 - Verification: `tests/test_check_comment_budget.py`, 74 tests.
-- AI model: Claude Opus 5.5 (main session). Time: 12:50 to 13:10 CET.
+- AI model: Claude Opus 5.5 (main session). Time: 12:50 to 13:06 CET.
 
 ## 2026-12-11 - Security round 2 and QA round 2 notes on the comment budget (PR #180)
 
@@ -44,7 +62,7 @@
   of the checker; six new or changed tests fail on `7447e54`.
 - Local CI SQLite command: 3296 passed, 2 known macOS failures
   (#122), coverage 96.76%.
-- AI model: Claude Opus 5.5 (main session). Time: 12:30 to 12:50 CET.
+- AI model: Claude Opus 5.5 (main session). Time: 12:30 to 12:45 CET.
 
 ## 2026-12-11 - QA round 2 on the comment budget (PR #180)
 
@@ -95,7 +113,7 @@
   AGENTS.md says that touching an old block makes it count.
 - Verification: `tests/test_check_comment_budget.py`, 60 tests, the
   checker at 99% branch coverage; the new tests fail on `393e8c1`.
-- AI model: Claude Opus 5.5 (main session). Time: 12:05 to 12:25 CET.
+- AI model: Claude Opus 5.5 (main session). Time: 12:05 to 12:24 CET.
 
 ## 2026-12-11 - QA round 1 on the comment budget (PR #180)
 
@@ -162,7 +180,7 @@
   checker at 98% branch coverage. The CI SQLite command and black,
   isort and flake8 results are in the PR body. Run against PR #177
   (`--base af300d7`): 65 violations.
-- AI model: Claude Opus 5.5 (main session). Time: 11:35 to 12:00 CET.
+- AI model: Claude Opus 5.5 (main session). Time: 11:35 to 11:55 CET.
 
 ## 2026-12-10 - Code review round 2 fixes on the empty-database migrations (Refs #8, Refs #10)
 
