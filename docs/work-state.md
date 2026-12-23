@@ -22,11 +22,12 @@
   command on the fix: 3302 passed, 2 known #122 failures, 96.77%.
 - Code review round 3 on `40483da`: ready, nothing to fix. CI green
   on all three jobs.
-- Next action: Przemek reviews `comment-budget.yml`,
-  `.claude/settings.json` and the checker, and the "About me"
-  wording in AGENTS.md. Przemek decides the
-  merge, whether the check becomes required, and whether to add `ask`
-  permission rules for the hook script.
+- 2026-12-23: Przemek accepted the "About me" wording and the review
+  list, kept the check optional, and asked for `ask` rules on the
+  script and settings; added with a test (journal, 2026-12-23).
+- Next action: QA and Security on the new head, then code review
+  round 4. Przemek authorized the merge ("Rebase and merge") once
+  that round passes.
 
 ## Empty-database migrations (Refs #8, Refs #10): 2026-12-10, merged
 
