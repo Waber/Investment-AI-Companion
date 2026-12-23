@@ -1,35 +1,25 @@
 # Current Work State
 
-## Comment budget: 2026-12-23, in review
+## Ask rules for local settings and worktrees: 2026-12-23, in review
 
-- Branch `chore/comment-budget` from master `45fc78b`. Adds
-  `scripts/check_comment_budget.py`, the CI workflow
-  `comment-budget.yml`, the Claude Code hook in `.claude/settings.json`,
-  and the "Comments" rules in AGENTS.md and REVIEW.md.
-- QA round 1 on `47b0208`: six checker bugs fixed with tests on top
-  (journal, 2026-12-11 QA round 1). Local CI SQLite command: 3280
-  passed, 2 known macOS failures (#122), 96.76%.
-- Security round 1 (Low: the hook ran git in any repository) and QA
-  B1 (test-module docstrings) are fixed on top (journal, 2026-12-11).
-- QA round 2 on `5718097`: no blocking finding; 7 surviving mutants
-  got tests on top (journal, 2026-12-11 QA round 2). Local CI SQLite
-  command: 3294 passed, 2 known macOS failures (#122), 96.76%.
-- QA round 2 and Security round 2 passed; their notes are fixed on
-  top (journal, 2026-12-11).
-- Code review round 1 on `be80c32`: F1 to F4 fixed on top, with the
-  last Security notes (journal, 2026-12-11).
-- Code review round 2 on `a254634`: F5 to F7 fixed on top. CI SQLite
-  command on the fix: 3302 passed, 2 known #122 failures, 96.77%.
-- Code review round 3 on `40483da`: ready, nothing to fix. CI green
-  on all three jobs.
-- 2026-12-23: Przemek accepted the "About me" wording and the review
-  list, kept the check optional, and asked for `ask` rules on the
-  script and settings; added with a test (journal, 2026-12-23).
-- QA passed and Security approved `765216a`; their notes are fixed on
-  top. Open for Przemek: an ask rule for `.claude/settings.local.json`
-  (Security L1).
-- Next action: code review round 4. Przemek authorized the merge ("Rebase and merge") once
-  that round passes.
+- Branch `chore/ask-rules-local-worktrees` from master `8b3dc00`.
+  Przemek asked for ask rules on `.claude/settings.local.json` (Security
+  L1 on PR #180) and on worktree copies under `.claude/worktrees/`
+  (code review round 4 question on PR #180).
+- Six `Edit` ask rules: the hook script, `.claude/settings.json` and
+  `.claude/settings.local.json`, at the project root and at
+  `/.claude/worktrees/*/`. The worktree rules spell out the dot
+  directories because the docs do not say whether `**` enters them.
+- Not verified in a running Claude Code: that a root-anchored rule
+  matches a file under `.claude/worktrees/`. Check with `/permissions`
+  after the merge.
+- Next action: QA and Security on the head, then code review. Przemek
+  decides the merge.
+
+## Comment budget: 2026-12-23, merged
+
+- Merged by Przemek's decision on 2026-12-23 as `8b3dc00` (PR #180,
+  Rebase and merge). The check stays optional in branch protection.
 
 ## Empty-database migrations (Refs #8, Refs #10): 2026-12-10, merged
 
