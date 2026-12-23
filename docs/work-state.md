@@ -25,8 +25,11 @@
   on top.
 - QA on the fix delta: pass. Code review round 2 on `d8ef011`: ready
   with fixes; F4 to F6 fixed on top (docs and PR body only).
-- Next action: Przemek runs the acceptEdits check if he wants and
-  decides the merge.
+- `.gitignore` ignores `.claude/settings.local.json` and
+  `.claude/worktrees/` (Przemek's decision). He declined user-level
+  absolute rules and authorized the merge after review of this delta.
+- Next action: QA and code review on the `.gitignore` delta, then
+  Rebase and merge.
 
 ## Comment budget: 2026-12-23, merged
 
