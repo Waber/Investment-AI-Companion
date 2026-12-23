@@ -17,6 +17,8 @@
   `EnterWorktree` or `/cd` into a worktree they point inside it, and
   the main checkout's script (which the hook still runs) matches no
   rule. A branch cut before PR #180 has no ask rules.
+- Also not covered: hooks declared in subagent or skill frontmatter
+  (`.claude/agents/`, `.claude/skills/`, `.agents/skills/`).
 - The test compares the six rules as a set and checks that the two
   tracked targets exist; it fails with master's two rules. AGENTS.md
   names the new files.
@@ -24,8 +26,9 @@
   error::DeprecationWarning tests/test_check_comment_budget.py`: 75
   passed. black, isort, flake8 and the checker: clean.
 - QA on `a4b788c`: pass. 27 of 31 mutants killed; the survivors
-  (order, duplicates, an extra `allow`, a typo in the untracked
-  `settings.local.json` path) change nothing the test can see. Full CI
+  (order or duplicates, an extra `allow`, a typo in the untracked
+  `settings.local.json` path, and `defaultMode: bypassPermissions`).
+  The test now also fails on a `defaultMode` key. Full CI
   SQLite command: 3303 passed, 2 known #122 failures, 287 deselected,
   96.77%.
 - Security on `a4b788c`: approve with nits. L1 (the outside-working-
@@ -33,6 +36,12 @@
   and N1 (how to check the worktree rule) are fixed in the docs.
 - AI model: Claude Opus 5.5 (main session). Time: 15:15 to 15:19 CET,
   notes 15:20 to 15:25 CET.
+- Code review round 1 on `0307645`: ready with fixes, 3 Minor. F1:
+  AGENTS.md now states the working-directory condition once for all
+  files. F2: the survivor list above, and the `defaultMode` assert.
+  F3: the PR body's undo names both commits. Its question on
+  frontmatter hooks is answered in the "not covered" list. 75 passed;
+  the `defaultMode` mutant now fails the test. Time: 15:30 to 15:31 CET.
 
 ## 2026-12-23 - Code review round 4 and merge of the comment budget (PR #180)
 

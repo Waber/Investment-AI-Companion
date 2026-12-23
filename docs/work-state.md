@@ -19,7 +19,10 @@
 - QA on `a4b788c`: pass; full CI SQLite command 3303 passed, 2 known
   #122 failures, 96.77%. Security: approve, doc notes fixed on top.
   CI on `a4b788c`: comment budget and PostgreSQL pass.
-- Next action: code review. Przemek decides the merge.
+- Code review round 1 on `0307645`: ready with fixes; F1 to F3 fixed
+  on top.
+- Next action: QA and code review on the fix delta. Przemek decides
+  the merge.
 
 ## Comment budget: 2026-12-23, merged
 
