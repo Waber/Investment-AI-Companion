@@ -39,9 +39,13 @@
 - Code review round 1 on `0307645`: ready with fixes, 3 Minor. F1:
   AGENTS.md now states the working-directory condition once for all
   files. F2: the survivor list above, and the `defaultMode` assert.
-  F3: the PR body's undo names both commits. Its question on
+  F3: the PR body's undo reverts every commit. Its question on
   frontmatter hooks is answered in the "not covered" list. 75 passed;
   the `defaultMode` mutant now fails the test. Time: 15:30 to 15:31 CET.
+- QA on the fix delta: pass, one wording nit fixed. Code review
+  round 2 on `d8ef011`: ready with fixes, 3 Minor (F4 work-state check
+  timing, F5 minimal undo in the PR body, F6 this entry's F3 line),
+  fixed. Time: 15:45 to 15:36 CET.
 
 ## 2026-12-23 - Code review round 4 and merge of the comment budget (PR #180)
 
