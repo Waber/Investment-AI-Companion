@@ -11,9 +11,11 @@
   `/.claude/worktrees/*/`. The worktree rules spell out the dot
   directories because the docs do not say whether `**` enters them.
 - Not verified in a running Claude Code: that a root-anchored rule
-  matches a file under `.claude/worktrees/`. Check after the merge: in
-  a session started at the repository root, in acceptEdits mode, ask
-  for an Edit of `.claude/worktrees/<name>/scripts/check_comment_budget.py`.
+  matches a file under `.claude/worktrees/`. Check on this branch or
+  after the merge: in a session started at the repository root, in
+  acceptEdits mode, ask for an Edit of
+  `.claude/worktrees/<name>/scripts/check_comment_budget.py`, where
+  `<name>` is a worktree of a branch that has the script.
   That path is not a protected path, so a prompt comes only from the
   new rule.
 - QA on `a4b788c`: pass; full CI SQLite command 3303 passed, 2 known
@@ -21,8 +23,10 @@
   CI on `a4b788c`: comment budget and PostgreSQL pass.
 - Code review round 1 on `0307645`: ready with fixes; F1 to F3 fixed
   on top.
-- Next action: QA and code review on the fix delta. Przemek decides
-  the merge.
+- QA on the fix delta: pass. Code review round 2 on `d8ef011`: ready
+  with fixes; F4 to F6 fixed on top (docs and PR body only).
+- Next action: Przemek runs the acceptEdits check if he wants and
+  decides the merge.
 
 ## Comment budget: 2026-12-23, merged
 
