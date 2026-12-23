@@ -613,6 +613,7 @@ def test_claude_code_asks_before_editing_the_hook_script_or_settings():
     }
     assert (ROOT / targets[0]).is_file()
     assert (ROOT / targets[1]).is_file()
+    assert "defaultMode" not in settings["permissions"]
 
 
 @pytest.mark.parametrize("missing", ["script", "project"])
