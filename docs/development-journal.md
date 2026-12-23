@@ -25,7 +25,7 @@
 - Verification: `pytest -q -p no:cacheprovider -W
   error::DeprecationWarning tests/test_check_comment_budget.py`: 75
   passed. black, isort, flake8 and the checker: clean.
-- QA on `a4b788c`: pass. 27 of 31 mutants killed; the survivors
+- QA on `a4b788c`: pass. 27 of 31 mutants killed. Survivors
   (order or duplicates, an extra `allow`, a typo in the untracked
   `settings.local.json` path, and `defaultMode: bypassPermissions`).
   The test now also fails on a `defaultMode` key. Full CI
