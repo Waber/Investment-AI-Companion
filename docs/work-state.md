@@ -1,6 +1,6 @@
 # Current Work State
 
-## Comment budget: 2026-12-11, in review
+## Comment budget: 2026-12-23, in review
 
 - Branch `chore/comment-budget` from master `45fc78b`. Adds
   `scripts/check_comment_budget.py`, the CI workflow
@@ -25,8 +25,10 @@
 - 2026-12-23: Przemek accepted the "About me" wording and the review
   list, kept the check optional, and asked for `ask` rules on the
   script and settings; added with a test (journal, 2026-12-23).
-- Next action: QA and Security on the new head, then code review
-  round 4. Przemek authorized the merge ("Rebase and merge") once
+- QA passed and Security approved `765216a`; their notes are fixed on
+  top. Open for Przemek: an ask rule for `.claude/settings.local.json`
+  (Security L1).
+- Next action: code review round 4. Przemek authorized the merge ("Rebase and merge") once
   that round passes.
 
 ## Empty-database migrations (Refs #8, Refs #10): 2026-12-10, merged
