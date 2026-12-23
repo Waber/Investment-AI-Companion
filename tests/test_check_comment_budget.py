@@ -631,3 +631,21 @@ def test_the_hook_command_skips_a_checkout_without_the_script(
         capture_output=True,
     )
     assert (result.returncode, result.stderr) == (0, "")
+
+
+@pytest.mark.parametrize(
+    "path", [".claude/settings.local.json", ".claude/worktrees/x/y.py"]
+)
+def test_git_ignores_claude_local_settings_and_worktrees(path):
+    result = subprocess.run(
+        [
+            "git",
+            "-c",
+            "core.excludesFile=/dev/null",
+            "check-ignore",
+            "-q",
+            path,
+        ],
+        cwd=ROOT,
+    )
+    assert result.returncode == 0

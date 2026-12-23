@@ -45,11 +45,17 @@
 - QA on the fix delta: pass, one wording nit fixed. Code review
   round 2 on `d8ef011`: ready with fixes, 3 Minor (F4 work-state check
   timing, F5 minimal undo in the PR body, F6 this entry's F3 line),
-  fixed. Time: 15:45 to 15:36 CET.
+  fixed. Time: 15:33 to 15:36 CET.
 - Przemek's decisions: merge this PR, add the `.gitignore` entries
   here, no user-level absolute rules. `.gitignore` now ignores
   `.claude/settings.local.json` and `.claude/worktrees/`; before, only
   a global git rule kept the local file out. Time: 16:03 CET.
+- QA on `1f91aec`: pass; no tracked file becomes ignored, full CI
+  SQLite command 3303 passed, 2 known #122 failures, 96.77%. Fixed on
+  top: a test that git ignores both paths without the global rule
+  (deleting either line fails it), the trailing space on the touched
+  `.gitignore` line, and the 15:45 start time above. 77 passed.
+  Time: 16:10 to 16:11 CET.
 
 ## 2026-12-23 - Code review round 4 and merge of the comment budget (PR #180)
 
