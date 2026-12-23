@@ -46,6 +46,10 @@
   round 2 on `d8ef011`: ready with fixes, 3 Minor (F4 work-state check
   timing, F5 minimal undo in the PR body, F6 this entry's F3 line),
   fixed. Time: 15:45 to 15:36 CET.
+- Przemek's decisions: merge this PR, add the `.gitignore` entries
+  here, no user-level absolute rules. `.gitignore` now ignores
+  `.claude/settings.local.json` and `.claude/worktrees/`; before, only
+  a global git rule kept the local file out. Time: 16:03 CET.
 
 ## 2026-12-23 - Code review round 4 and merge of the comment budget (PR #180)
 

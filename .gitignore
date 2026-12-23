@@ -81,3 +81,7 @@ package-lock.json
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log* 
+
+# Claude Code: personal settings and agent worktrees
+.claude/settings.local.json
+.claude/worktrees/
