@@ -598,6 +598,14 @@ def test_claude_hook_and_ci_run_this_script():
     assert "scripts/check_comment_budget.py --base" in workflow
 
 
+def test_claude_code_asks_before_editing_the_hook_script_or_settings():
+    settings = json.loads((ROOT / ".claude" / "settings.json").read_text())
+    assert settings["permissions"]["ask"] == [
+        "Edit(/scripts/check_comment_budget.py)",
+        "Edit(/.claude/settings.json)",
+    ]
+
+
 @pytest.mark.parametrize("missing", ["script", "project"])
 def test_the_hook_command_skips_a_checkout_without_the_script(
     tmp_path, missing

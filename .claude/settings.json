@@ -1,4 +1,10 @@
 {
+  "permissions": {
+    "ask": [
+      "Edit(/scripts/check_comment_budget.py)",
+      "Edit(/.claude/settings.json)"
+    ]
+  },
   "hooks": {
     "PostToolUse": [
       {

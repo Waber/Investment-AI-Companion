@@ -1,5 +1,22 @@
 # Development Journal
 
+## 2026-12-23 - Ask rules for the hook script and settings (PR #180)
+
+- Przemek's decisions after code review round 3: the "About me"
+  wording and the review list stay; the comment budget check stays
+  optional in branch protection; add `ask` rules.
+- `.claude/settings.json` now has `permissions.ask` for
+  `Edit(/scripts/check_comment_budget.py)` and
+  `Edit(/.claude/settings.json)`. Per the Claude Code permissions docs,
+  `/path` anchors at the project root, `Edit` rules cover Write and
+  MultiEdit, and ask rules prompt in every mode, bypassPermissions
+  included. They do not cover shell edits such as `sed -i`; AGENTS.md
+  says so.
+- New test pins both rules; it fails without them.
+- Verification: `pytest -q -p no:cacheprovider
+  tests/test_check_comment_budget.py`: 75 passed. Checker: OK.
+- AI model: Claude Opus 5.5 (main session). Time: 11:55 to 12:05 CET.
+
 ## 2026-12-11 - Code review round 2 fixes on the comment budget (PR #180)
 
 - Code review round 2 on `a254634`: not ready, 0 Critical, 1
