@@ -9,16 +9,38 @@
   the project root and at `/.claude/worktrees/*/`. The permission docs
   say Edit rules use gitignore syntax, but not whether `**` enters dot
   directories, so the worktree paths are spelled out.
-- Worktrees outside the project directory are not covered; an edit
-  outside the working directories prompts anyway, except in
-  bypassPermissions.
+- Worktrees outside the project directory are not covered. An edit
+  outside the working directories prompts in default and acceptEdits
+  mode; in auto mode the classifier decides, and a worktree added as a
+  working directory gets no prompt.
+- The rules anchor at the session's primary working directory. After
+  `EnterWorktree` or `/cd` into a worktree they point inside it, and
+  the main checkout's script (which the hook still runs) matches no
+  rule. A branch cut before PR #180 has no ask rules.
 - The test compares the six rules as a set and checks that the two
   tracked targets exist; it fails with master's two rules. AGENTS.md
   names the new files.
 - Verification: `pytest -q -p no:cacheprovider -W
   error::DeprecationWarning tests/test_check_comment_budget.py`: 75
   passed. black, isort, flake8 and the checker: clean.
-- AI model: Claude Opus 5.5 (main session). Time: 15:15 to 15:19 CET.
+- QA on `a4b788c`: pass. 27 of 31 mutants killed; the survivors
+  (order, duplicates, an extra `allow`, a typo in the untracked
+  `settings.local.json` path) change nothing the test can see. Full CI
+  SQLite command: 3303 passed, 2 known #122 failures, 287 deselected,
+  96.77%.
+- Security on `a4b788c`: approve with nits. L1 (the outside-working-
+  directory sentence), L2 (rules follow the primary working directory)
+  and N1 (how to check the worktree rule) are fixed in the docs.
+- AI model: Claude Opus 5.5 (main session). Time: 15:15 to 15:19 CET,
+  notes 15:20 to 15:25 CET.
+
+## 2026-12-23 - Code review round 4 and merge of the comment budget (PR #180)
+
+- Code review round 4 on `67d86a7`: ready with fixes, one Minor (F8:
+  stale PR body), fixed in the PR body. It asked whether the ask rules
+  should cover worktree copies under `.claude/worktrees/`.
+- CI green on all three jobs. Przemek authorized the merge; merged
+  with Rebase and merge as `8b3dc00` at 12:20 CET.
 
 ## 2026-12-23 - Ask rules for the hook script and settings (PR #180)
 
