@@ -2,7 +2,11 @@
   "permissions": {
     "ask": [
       "Edit(/scripts/check_comment_budget.py)",
-      "Edit(/.claude/settings.json)"
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/settings.local.json)",
+      "Edit(/.claude/worktrees/*/scripts/check_comment_budget.py)",
+      "Edit(/.claude/worktrees/*/.claude/settings.json)",
+      "Edit(/.claude/worktrees/*/.claude/settings.local.json)"
     ]
   },
   "hooks": {

@@ -1,5 +1,25 @@
 # Development Journal
 
+## 2026-12-23 - Ask rules for local settings and worktree copies
+
+- Przemek asked for both open points from PR #180: an ask rule for
+  `.claude/settings.local.json`, which can add hooks too, and rules
+  for worktree copies under `.claude/worktrees/`.
+- `.claude/settings.json` now has six ask rules: the three files at
+  the project root and at `/.claude/worktrees/*/`. The permission docs
+  say Edit rules use gitignore syntax, but not whether `**` enters dot
+  directories, so the worktree paths are spelled out.
+- Worktrees outside the project directory are not covered; an edit
+  outside the working directories prompts anyway, except in
+  bypassPermissions.
+- The test compares the six rules as a set and checks that the two
+  tracked targets exist; it fails with master's two rules. AGENTS.md
+  names the new files.
+- Verification: `pytest -q -p no:cacheprovider -W
+  error::DeprecationWarning tests/test_check_comment_budget.py`: 75
+  passed. black, isort, flake8 and the checker: clean.
+- AI model: Claude Opus 5.5 (main session). Time: 15:15 to 15:19 CET.
+
 ## 2026-12-23 - Ask rules for the hook script and settings (PR #180)
 
 - Przemek's decisions after code review round 3: the "About me"

@@ -601,12 +601,18 @@ def test_claude_hook_and_ci_run_this_script():
 def test_claude_code_asks_before_editing_the_hook_script_or_settings():
     settings = json.loads((ROOT / ".claude" / "settings.json").read_text())
     rules = set(settings["permissions"]["ask"])
+    targets = [
+        "scripts/check_comment_budget.py",
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+    ]
     assert rules == {
-        "Edit(/scripts/check_comment_budget.py)",
-        "Edit(/.claude/settings.json)",
+        f"Edit(/{prefix}{target})"
+        for prefix in ("", ".claude/worktrees/*/")
+        for target in targets
     }
-    for rule in rules:
-        assert (ROOT / rule.removeprefix("Edit(/").removesuffix(")")).is_file()
+    assert (ROOT / targets[0]).is_file()
+    assert (ROOT / targets[1]).is_file()
 
 
 @pytest.mark.parametrize("missing", ["script", "project"])
