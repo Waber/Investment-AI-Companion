@@ -28,8 +28,9 @@
 - `.gitignore` ignores `.claude/settings.local.json` and
   `.claude/worktrees/` (Przemek's decision). He declined user-level
   absolute rules and authorized the merge after review of this delta.
-- Next action: QA and code review on the `.gitignore` delta, then
-  Rebase and merge.
+- QA on `1f91aec`: pass; its notes fixed on top.
+- Next action: code review on the `.gitignore` delta, then Rebase and
+  merge.
 
 ## Comment budget: 2026-12-23, merged
 
