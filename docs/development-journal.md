@@ -9,13 +9,22 @@
   `Edit(/scripts/check_comment_budget.py)` and
   `Edit(/.claude/settings.json)`. Per the Claude Code permissions docs,
   `/path` anchors at the project root, `Edit` rules cover Write and
-  MultiEdit, and ask rules prompt in every mode, bypassPermissions
-  included. They do not cover shell edits such as `sed -i`; AGENTS.md
+  MultiEdit, and ask rules are never auto-approved, bypassPermissions
+  included; where no prompt can be shown (dontAsk, `-p`) the edit is
+  refused. They do not cover shell edits such as `sed -i`; AGENTS.md
   says so.
-- New test pins both rules; it fails without them.
-- Verification: `pytest -q -p no:cacheprovider
-  tests/test_check_comment_budget.py`: 75 passed. Checker: OK.
-- AI model: Claude Opus 5.5 (main session). Time: 11:55 to 12:05 CET.
+- New test pins both rules and checks that each names a file that
+  exists; it fails without them.
+- QA on `765216a`: pass. 13 of 14 changed settings files fail the new
+  test (the 14th only adds the same paths to `allow`, which ask
+  overrides). Full CI SQLite command: 3303 passed, 2 known #122
+  failures, 287 deselected, 96.77%.
+- Security on `765216a`: approve with nits. N1 (the "every mode"
+  wording) and QA's F1, F3 and F4 are fixed on top. L1 (no ask rule
+  for `.claude/settings.local.json`, which can also add hooks) is left
+  to Przemek.
+- AI model: Claude Opus 5.5 (main session). Time: 11:55 to 12:02 CET,
+  fixes 12:05 to 12:12 CET.
 
 ## 2026-12-11 - Code review round 2 fixes on the comment budget (PR #180)
 
