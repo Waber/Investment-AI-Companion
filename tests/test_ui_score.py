@@ -154,7 +154,6 @@ def _demo_fund(client, ticker):
 
 
 def _section(html):
-    """The score section only. The page disclaimer is outside it."""
     start = html.index('<section class="score"')
     end = html.index("</section>", start)
     stop = end + len("</section>")

@@ -64,10 +64,7 @@ def with_ui_headers(response):
 def is_htmx(request):
     """True when HTMX asked for a fragment instead of the whole page.
 
-    A history restore sets ``HX-Request`` and
-    ``HX-History-Restore-Request``. HTMX then writes the response
-    into ``body``. The fragment has no header, language switch, or
-    disclaimer, so a restore must get the full page.
+    A history restore is treated as a full-page request.
     """
     restore = request.headers.get("hx-history-restore-request", "")
     if restore.casefold() == "true":

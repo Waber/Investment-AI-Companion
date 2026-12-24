@@ -17,8 +17,8 @@ def test_required_phrases_are_in_the_catalogs():
     assert CATALOGS["en"]["missing"] == "no data"
     assert CATALOGS["pl"]["badge.synthetic"] == "dane syntetyczne"
     assert CATALOGS["en"]["badge.synthetic"] == "synthetic data"
-    assert "poradą inwestycyjną" in CATALOGS["pl"]["disclaimer"]
-    assert "not financial advice" in CATALOGS["en"]["disclaimer"].casefold()
+    assert "disclaimer" not in CATALOGS["pl"]
+    assert "disclaimer" not in CATALOGS["en"]
     assert CATALOGS["pl"]["filter.type"] == "Typ"
     assert CATALOGS["en"]["filter.type"] == "Type"
     assert CATALOGS["pl"]["type.stock"] == "akcja"
@@ -63,5 +63,5 @@ def test_missing_key_falls_back_to_polish_then_to_the_key():
     assert translate("en", "only_pl", catalogs) == "polski"
     assert translate("fr", "both", catalogs) == "po polsku"
     assert translate("en", "missing", catalogs) == "missing"
-    assert translate("pl", "disclaimer") == CATALOGS["pl"]["disclaimer"]
-    assert translate("en", "disclaimer") == CATALOGS["en"]["disclaimer"]
+    assert translate("pl", "missing") == CATALOGS["pl"]["missing"]
+    assert translate("en", "missing") == CATALOGS["en"]["missing"]

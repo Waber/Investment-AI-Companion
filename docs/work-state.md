@@ -1,5 +1,23 @@
 # Current Work State
 
+## Remove the /ui disclaimer banner (Refs #184): 2026-12-24, in review
+
+- Branch `cursor/remove-ui-banner-184-a662` from master `5c04997`.
+  Refs #184. The agent does not merge.
+- Completed: the yellow disclaimer banner is gone from every `/ui`
+  page. Markup in `base.html`, `.disclaimer` CSS, and the
+  `disclaimer` catalog key are removed. No footer notice. Yahoo
+  import outcome notice and the PL/EN switch stay. Tests assert
+  the banner is absent on the main `/ui` pages in PL and EN.
+- Not done: models, schema, migrations, collectors, scoring, and
+  AI adapters were not touched. PostgreSQL was not run locally.
+- Tests (2026-12-24, Linux, no `.env`, the CI SQLite command):
+  3308 passed, 287 deselected, coverage 96.77%. black, isort,
+  flake8, and the comment budget check are clean on this change.
+- Active agents: none. Blockers: none.
+- Next action: GitHub Actions on this head, then review. Do not
+  merge.
+
 ## Ask rules for local settings and worktrees: 2026-12-23, in review
 
 - Branch `chore/ask-rules-local-worktrees` from master `8b3dc00`.

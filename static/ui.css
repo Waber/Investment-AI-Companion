@@ -95,14 +95,6 @@ nav {
   font-weight: 700;
 }
 
-.disclaimer {
-  margin: 0 0 1.25rem;
-  padding: 0.75rem 1rem;
-  background: #fff4d6;
-  border: 1px solid #e0b44a;
-  border-radius: 0.4rem;
-}
-
 .badge {
   display: inline-block;
   margin-left: 0.4rem;

@@ -12,6 +12,16 @@ from app.models.database_models import CompanyDB, FinancialMetricsDB
 from scripts.seed_demo import SqliteSeedClient, load_fixture, seed_demo
 from tests.ui_html import assert_no_dangerous_href, parse_page, plain
 
+_BANNER_PL = "Nie jest poradą inwestycyjną"
+_BANNER_EN = "not financial advice"
+
+
+def _assert_banner_absent(html):
+    assert 'class="disclaimer"' not in html
+    assert _BANNER_PL not in html
+    assert _BANNER_EN not in html.casefold()
+
+
 _CDN = (
     "cdn.jsdelivr.net",
     "unpkg.com",
@@ -417,9 +427,8 @@ async def seeded(client):
 async def test_pages_render_in_polish_by_default(seeded):
     page = await seeded.get("/ui")
     assert page.status_code == 200
-    assert "Nie jest poradą inwestycyjną" in page.text
+    _assert_banner_absent(page.text)
     assert "dane syntetyczne" in page.text
-    assert "not financial advice" not in page.text.casefold()
     assert "DEMO_PL_TECH" in page.text
     row = _list_row(page.text, "DEMO_PL_TECH")
     assert "<td>demo</td>" in row
@@ -443,7 +452,7 @@ async def test_pages_render_in_polish_by_default(seeded):
 
     detail = await seeded.get(_href_for(page.text, "DEMO_PL_TECH"))
     assert detail.status_code == 200
-    assert "Nie jest poradą inwestycyjną" in detail.text
+    _assert_banner_absent(detail.text)
     assert "dane syntetyczne" in detail.text
     assert "akcja" in detail.text
     assert _detail_source(detail.text) == "demo"
@@ -465,11 +474,11 @@ async def test_english_cookie_persists_across_pages(seeded):
     assert "max-age=31536000" in folded
 
     page = await seeded.get("/ui")
-    assert "not financial advice" in page.text.casefold()
+    _assert_banner_absent(page.text)
     assert "synthetic data" in page.text
     assert "dane syntetyczne" not in page.text
     detail = await seeded.get(_href_for(page.text, "DEMO_PL_EMPTY"))
-    assert "not financial advice" in detail.text.casefold()
+    _assert_banner_absent(detail.text)
     assert "synthetic data" in detail.text
     assert "stock" in detail.text
     assert "No reports" in detail.text
@@ -480,7 +489,29 @@ async def test_english_cookie_persists_across_pages(seeded):
     assert "synthetic data" in restarted.text
     seeded.cookies.set("ui_lang", "fr")
     invalid = await seeded.get("/ui")
-    assert "Nie jest poradą inwestycyjną" in invalid.text
+    _assert_banner_absent(invalid.text)
+    assert "dane syntetyczne" in invalid.text
+
+
+@pytest.mark.asyncio
+async def test_main_pages_have_no_disclaimer_banner(seeded):
+    listing = await seeded.get("/ui")
+    detail_path = _href_for(listing.text, "DEMO_PL_TECH")
+    paths = ("/ui", detail_path, "/ui/watchlist", "/ui/import")
+    for path in paths:
+        polish = await seeded.get(path)
+        assert polish.status_code == 200, path
+        _assert_banner_absent(polish.text)
+        assert 'action="/ui/language/pl"' in polish.text
+        assert 'action="/ui/language/en"' in polish.text
+
+    seeded.cookies.set("ui_lang", "en")
+    for path in paths:
+        english = await seeded.get(path)
+        assert english.status_code == 200, path
+        _assert_banner_absent(english.text)
+        assert 'action="/ui/language/pl"' in english.text
+        assert 'action="/ui/language/en"' in english.text
 
 
 @pytest.mark.asyncio
@@ -528,7 +559,7 @@ async def test_language_switch_rejects_open_redirects(client):
     assert "set-cookie" not in foreign_post.headers
     unknown = await client.get("/ui/instruments/999999")
     assert unknown.status_code == 404
-    assert "Nie jest poradą inwestycyjną" in unknown.text
+    _assert_banner_absent(unknown.text)
 
 
 def _assert_ui_headers(response):
@@ -555,19 +586,19 @@ async def test_history_restore_returns_the_full_page(seeded):
     )
     assert restored.status_code == 200
     assert "<html" in restored.text.casefold()
-    assert "Nie jest poradą inwestycyjną" in restored.text
+    _assert_banner_absent(restored.text)
     _assert_ui_headers(restored)
 
     fragment = await seeded.get("/ui", headers={"HX-Request": "true"})
     assert "<html" not in fragment.text.casefold()
-    assert "Nie jest poradą inwestycyjną" not in fragment.text
+    _assert_banner_absent(fragment.text)
     assert 'action="/ui/language/pl"' in restored.text
     assert 'action="/ui/language/en"' in restored.text
     assert 'method="post"' in restored.text
     assert "hx-post" not in restored.text
     assert 'hx-swap-oob="outerHTML"' not in restored.text
     # The fragment carries the return path out of band. It still has
-    # no language form, header, or disclaimer.
+    # no language form or header.
     assert 'action="/ui/language/' not in fragment.text
     assert 'hx-swap-oob="outerHTML"' in fragment.text
     assert 'id="language-next-pl"' in fragment.text
@@ -581,7 +612,7 @@ async def test_non_integer_instrument_id_is_html_not_json(client):
     assert page.status_code == 404
     assert "text/html" in page.headers["content-type"]
     assert "Nie znaleziono instrumentu" in page.text
-    assert "Nie jest poradą inwestycyjną" in page.text
+    _assert_banner_absent(page.text)
     assert not page.text.lstrip().startswith("{")
     _assert_ui_headers(page)
 
@@ -596,7 +627,7 @@ async def test_instrument_id_rejects_unicode_digits_and_overflow(seeded):
     detail = await seeded.get(_href_for(listing.text, "DEMO_PL_TECH"))
     assert detail.status_code == 200
     assert "DEMO_PL_TECH" in detail.text
-    assert "Nie jest poradą inwestycyjną" in detail.text
+    _assert_banner_absent(detail.text)
 
     rejected = (
         "/ui/instruments/\u00b2",
@@ -822,7 +853,7 @@ async def test_filters_limit_the_list_and_htmx_returns_a_fragment(seeded):
     )
     assert fragment.status_code == 200
     assert "<html" not in fragment.text.casefold()
-    assert "Nie jest poradą" not in fragment.text
+    _assert_banner_absent(fragment.text)
     assert "DEMO_PL_TECH" in fragment.text
     assert "DEMO_PL_EMPTY" in fragment.text
     assert "DEMO_US_GROWTH" not in fragment.text

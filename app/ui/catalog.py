@@ -16,11 +16,6 @@ DEFAULT_LANGUAGE = "pl"
 
 _POLISH = {
     "app_name": "Investment AI Companion",
-    "disclaimer": (
-        "To narzędzie pomaga w analizie i porządkowaniu decyzji. "
-        "Nie jest poradą inwestycyjną. "
-        "Nie wskazuje, co kupić ani sprzedać."
-    ),
     "language.label": "Język",
     "language.pl": "PL",
     "language.en": "EN",
@@ -406,11 +401,6 @@ _POLISH = {
 
 _ENGLISH = {
     "app_name": "Investment AI Companion",
-    "disclaimer": (
-        "This tool helps with research and decision hygiene. "
-        "It is not financial advice. "
-        "It does not say what to buy or sell."
-    ),
     "language.label": "Language",
     "language.pl": "PL",
     "language.en": "EN",

@@ -63,9 +63,8 @@ returned 200. `demo/` is gitignored.
 
 - Polish is the default. The EN link stores `ui_lang` and comes back
   to the same `/ui` path.
-- Rows from this fixture show the synthetic-data badge. The current
-  `/ui` pages still show the older disclaimer banner. Product
-  requirements v0.4 no longer require that notice.
+- Rows from this fixture show the synthetic-data badge. The `/ui`
+  pages do not show a "not investment advice" banner.
 - The badge is the `companies.is_synthetic` column. Both
   `seed_demo` modes set that flag and `source` to `demo`.
   `--database-url` writes the columns in process and does not

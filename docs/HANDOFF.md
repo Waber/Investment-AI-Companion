@@ -147,8 +147,8 @@ transactions.
 - The app is a research tool. Show source, freshness, assumptions,
   risks and uncertainty.
 - Disclaimer: requirements section 12 dropped the "not investment
-  advice" requirement on 2026-10-10. The existing `/ui` banner stays;
-  add no new disclaimer copy.
+  advice" requirement on 2026-10-10. The `/ui` pages show no such
+  banner or footer notice; add no new disclaimer copy.
 - Demo is local (loopback), no authentication, AI analysis mocked
   (deterministic PL/EN mock).
 - UI: server-rendered Jinja2 + HTMX, Polish and English.

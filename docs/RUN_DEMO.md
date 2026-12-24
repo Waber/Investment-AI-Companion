@@ -60,9 +60,7 @@ The seed reports 6 companies created and 20 metric rows. The list
 shows `DEMO_PL_TECH`, `DEMO_US_GROWTH`, `DEMO_DE_INDUSTRY`,
 `DEMO_JP_STABLE`, `DEMO_SG_EARLY`, and `DEMO_PL_EMPTY`. Polish is
 the default. PL and EN switch the language with a cookie. The
-current pages still show the older disclaimer ("Nie jest poradą
-inwestycyjną" / "It is not financial advice."). Product
-requirements v0.4 no longer require that notice.
+pages do not show a "not investment advice" banner.
 
 The watchlist starts empty. Open a company and click the heart next
 to its name, then open "Watchlista" / "Watchlist" in the header. Each
