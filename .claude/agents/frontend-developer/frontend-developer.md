@@ -50,8 +50,7 @@ so you must not cross the lines below.
   12: the application, together with an agent, may issue buy and sell
   signals, and only on an owner-approved issue. Do not add a "not
   investment advice" notice. Never present output as financial
-  advice. The older disclaimer on the shipped `/ui` is not a
-  pattern to copy.
+  advice. Do not add a banner or footer notice for that.
 - When a page shows market data, a score, or an AI analysis, show
   the source, how fresh the data is, the assumptions, the risks, and
   what is uncertain.

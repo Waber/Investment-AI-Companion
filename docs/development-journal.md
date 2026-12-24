@@ -1,5 +1,38 @@
 # Development Journal
 
+## 2026-12-24 - Remove the /ui disclaimer banner (Refs #184)
+
+- Owner decision of 2026-12-11 on issue #184: remove the yellow
+  banner and the not-financial-advice notice completely. No footer
+  replacement. This matches the 2026-10-10 decision in AGENTS.md
+  and requirements section 12.
+- Removed `<p class="disclaimer" role="note">` from
+  `app/ui/templates/base.html`, the `.disclaimer` rules in
+  `static/ui.css`, and the `disclaimer` key from both catalogs.
+  The PL/EN switch, Yahoo import notice, and other notices stay.
+- Tests that asserted the banner text now assert it is absent.
+  `test_main_pages_have_no_disclaimer_banner` covers `/ui`, an
+  instrument detail, the watchlist, and `/ui/import` in PL and EN.
+- Living docs that still said the shipped `/ui` showed the banner
+  were updated: AGENTS.md, product requirements, RUN_DEMO.md,
+  demo-data.md, HANDOFF.md, and the frontend-developer agent note.
+- No model, schema, migration, collector, scoring, or AI adapter
+  change. Jinja2 autoescape, CSP, and `|safe` are unchanged.
+- Verification (Linux, Python 3.12.3, SQLite 3.45.1, no `.env`):
+  `python3 -m pytest -q -p no:cacheprovider -W
+  error::DeprecationWarning --cov=app --cov=main --cov=scripts
+  --cov-branch --cov-report=term-missing --cov-fail-under=80`:
+  3308 passed, 287 deselected, coverage 96.77%. black, isort, and
+  flake8 clean on the changed Python files.
+  `python3 scripts/check_comment_budget.py`: OK. PostgreSQL runs
+  in CI. No live market-data calls.
+- Browser check on the demo (`python3 -m scripts.run_demo`):
+  before screenshots on master `5c04997` showed the yellow banner
+  on `/ui`, instrument detail, watchlist, and `/ui/import` in
+  Polish. After this branch the banner is gone on those pages.
+  Console: `favicon.ico` 404, pre-existing. No CSP errors.
+- AI model: Grok 4.7. Time: 08:13 to 08:30 UTC.
+
 ## 2026-12-23 - Ask rules for local settings and worktree copies
 
 - Przemek asked for both open points from PR #180: an ask rule for
