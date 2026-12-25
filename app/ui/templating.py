@@ -54,6 +54,26 @@ def resolve_language(request):
     return DEFAULT_LANGUAGE
 
 
+def active_nav(path):
+    """Primary nav key for a ``/ui`` path.
+
+    Watchlist and import have their own items; other pages mark
+    Instruments.
+    """
+    if path == "/ui/watchlist" or path.startswith("/ui/watchlist/"):
+        return "watchlist"
+    if path == "/ui/import" or path.startswith("/ui/import/"):
+        return "import"
+    return "instruments"
+
+
+def search_query(request):
+    """Header search value from a GET ``q``, otherwise empty."""
+    if request.method.upper() != "GET":
+        return ""
+    return request.query_params.get("q", "")
+
+
 # POST /ui/companies/{id}/edit and .../delete already have a GET at
 # the same path. The create actions do not: the empty forms live at
 # /new.
@@ -216,6 +236,8 @@ def render(request, template_name, *, status_code=200, **extra):
         "format_price": format_price,
         "format_change": format_change,
         "next_path": language_next_path(request),
+        "active_nav": active_nav(request.url.path),
+        "search_query": search_query(request),
     }
     context.update(extra)
     return templates.TemplateResponse(

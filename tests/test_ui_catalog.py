@@ -31,6 +31,12 @@ def test_required_phrases_are_in_the_catalogs():
     assert CATALOGS["en"]["error.instrument_type"].startswith("Type must")
     assert CATALOGS["pl"]["nav.skip"] == "Przejdź do treści"
     assert CATALOGS["en"]["nav.skip"] == "Skip to main content"
+    assert CATALOGS["pl"]["nav.primary"] == "Główna nawigacja"
+    assert CATALOGS["en"]["nav.primary"] == "Main navigation"
+    assert CATALOGS["pl"]["nav.import"] == "Import Yahoo"
+    assert CATALOGS["en"]["nav.import"] == "Yahoo Import"
+    assert CATALOGS["pl"]["search.placeholder"] == "Ticker, ISIN lub nazwa"
+    assert CATALOGS["en"]["search.placeholder"] == "Ticker, ISIN, or name"
 
 
 def test_size_sentence_fills_currencies_from_the_score_constant():
