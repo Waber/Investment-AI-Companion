@@ -1,5 +1,47 @@
 # Development Journal
 
+## 2026-12-25 - /ui design tokens and DEGIRO-style app shell (Refs #166)
+
+- Slice 1 of issue #166: shared `/ui` shell and design system only.
+  Catalog, instrument detail, watchlist, and import/form page
+  layouts stay for later pull requests. Refs #166.
+- `static/ui.css` now uses the broker palette as custom properties:
+  canvas `#f4f5f7`, white surfaces, slate text, accent `#0062b8`,
+  gain/loss/warning colours, 6px cards, 4px controls, pill badges,
+  system sans-serif, and tabular numbers. Shared tables, buttons,
+  inputs, definition lists, notices, warnings, and error summaries
+  pick up that look without changing page markup.
+- `base.html` keeps the skip link and the POST language switch
+  (`/ui/language/pl` and `/ui/language/en`, hidden `next` fields).
+  The sticky header adds a GET search form to `/ui` with `name="q"`.
+  Primary nav links to Instruments, Watchlist, and Yahoo Import,
+  with original inline SVG icons. `active_nav` in
+  `app/ui/templating.py` sets `aria-current="page"`. No disclaimer
+  banner. CSP stays `default-src 'self'`. No new JS/CSS libraries.
+- Catalog keys added in both PL and EN: `nav.import`, `nav.primary`,
+  `search.label`, `search.placeholder`.
+- Tests: `tests/test_ui_shell.py` covers nav links, `aria-current`,
+  header search, language switch, CSP, and no disclaimer. Existing
+  language-switch HTML and catalog key checks were updated.
+- Verification (Linux, Python 3.12.3, SQLite 3.45.1, no `.env`):
+  `python3 -m pytest -q -p no:cacheprovider -W
+  error::DeprecationWarning --cov=app --cov=main --cov=scripts
+  --cov-branch --cov-report=term-missing --cov-fail-under=80`:
+  3312 passed, 287 deselected, coverage 96.77%. black, isort, and
+  flake8 clean on the changed Python files.
+  `python3 scripts/check_comment_budget.py`: OK. PostgreSQL runs
+  in CI. No live market-data calls.
+- Browser check (`python3 -m scripts.run_demo`, 1280x800, Polish):
+  before screenshots on master `d7a2b49` and after screenshots on
+  this branch for `/ui`, `/ui/instruments/3`, `/ui/watchlist`, and
+  `/ui/import`. Header search for `DEMO_PL_TECH` filtered the list.
+  PL/EN kept the query. Console: `favicon.ico` 404, pre-existing.
+  No CSP errors and no JS errors.
+- No model, schema, migration, collector, scoring, or AI adapter
+  change.
+- AI model: Grok 4.7. Time: 22:20 to 22:50 UTC. This session
+  cannot read the usage meter.
+
 ## 2026-12-24 - Remove the /ui disclaimer banner (Refs #184)
 
 - Owner decision of 2026-12-11 on issue #184: remove the yellow

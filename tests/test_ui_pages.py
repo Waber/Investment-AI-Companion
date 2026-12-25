@@ -718,9 +718,9 @@ async def test_language_switch_requires_same_origin(client):
     assert 'action="/ui/language/en"' in page.text
     assert (
         'action="/ui/language/en">\n'
-        '          <input type="hidden" name="next" value="/ui" '
+        '        <input type="hidden" name="next" value="/ui" '
         'id="language-next-en">\n'
-        '          <button type="submit" aria-current="true">'
+        '        <button type="submit" aria-current="true">'
     ) in page.text
     client.cookies.clear()
 

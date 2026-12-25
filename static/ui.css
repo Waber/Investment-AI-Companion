@@ -1,25 +1,56 @@
 /* Local styles for /ui. No remote fonts or images. */
 
 :root {
-  color: #1c1b19;
-  background: #f7f6f3;
-  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+  --canvas: #f4f5f7;
+  --surface: #ffffff;
+  --border: #e2e6ec;
+  --border-strong: #cfd6e0;
+  --text: #18202c;
+  --text-muted: #5a6678;
+  --accent: #0062b8;
+  --accent-hover: #004d94;
+  --gain: #117a37;
+  --gain-tint: #e8f5ee;
+  --loss: #c2272d;
+  --loss-tint: #fdeced;
+  --warning: #8a5300;
+  --warning-tint: #fff6e0;
+  --radius-card: 6px;
+  --radius-control: 4px;
+  --radius-pill: 999px;
+  --shadow: 0 1px 2px rgba(24, 32, 44, 0.06), 0 1px 3px rgba(24, 32, 44, 0.08);
+  --header-height: 3.5rem;
+  --nav-width: 13.5rem;
+  color: var(--text);
+  background: var(--canvas);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
   line-height: 1.45;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
-  margin: 0 auto;
-  max-width: 72rem;
-  padding: 1rem 1.25rem 3rem;
+  margin: 0;
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--text);
 }
 
 a {
-  color: #0b4f8a;
+  color: var(--accent);
 }
 
-/* Keyboard focus stays visible. This does not clear the outline. */
+a:hover {
+  color: var(--accent-hover);
+}
+
 :focus-visible {
-  outline: 3px solid #0b4f8a;
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -42,39 +73,135 @@ a {
   overflow: visible;
   clip: auto;
   padding: 0.4rem 0.7rem;
-  background: #fff;
-  z-index: 1;
+  background: var(--surface);
+  z-index: 20;
 }
 
 .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1.5rem;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 1rem;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+  min-height: var(--header-height);
+  padding: 0.65rem 1.25rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow);
 }
 
 .brand {
   font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--text);
   text-decoration: none;
+  white-space: nowrap;
 }
 
-nav {
+.brand:hover {
+  color: var(--accent);
+}
+
+.global-search {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0;
+  max-width: 28rem;
+}
+
+.global-search input[type="search"] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--header-height));
+}
+
+.primary-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-  align-items: baseline;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
 
-/* The PL/EN controls are forms, so a click is a POST. The global
-   form and button rules are for the filters and editors. These
-   stay on one line and look like the links they replaced. */
+.primary-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--radius-control);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.primary-nav a:hover {
+  background: var(--canvas);
+  color: var(--accent);
+}
+
+.primary-nav a[aria-current="page"] {
+  background: #e8f1fa;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.nav-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+}
+
+main {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  max-width: 84rem;
+  padding: 1.25rem 1.25rem 3rem;
+}
+
+@media (min-width: 900px) {
+  .app-shell {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .primary-nav {
+    flex: 0 0 var(--nav-width);
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0.2rem;
+    padding: 1rem 0.75rem;
+    border-bottom: 0;
+    border-right: 1px solid var(--border);
+    position: sticky;
+    top: var(--header-height);
+    align-self: flex-start;
+    min-height: calc(100vh - var(--header-height));
+  }
+
+  main {
+    padding: 1.5rem 1.75rem 3rem;
+  }
+}
+
 .language-switch {
   display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.35rem 0.6rem;
+  margin-left: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--canvas);
 }
 
 .language-switch form {
@@ -83,31 +210,40 @@ nav {
 }
 
 .language-switch button {
-  padding: 0;
+  min-width: 2.4rem;
+  padding: 0.3rem 0.65rem;
   border: 0;
+  border-radius: 0;
   background: transparent;
-  color: #0b4f8a;
-  text-decoration: underline;
+  color: var(--text-muted);
+  font-weight: 600;
   cursor: pointer;
 }
 
+.language-switch button:hover {
+  color: var(--accent);
+  background: var(--surface);
+}
+
 .language-switch button[aria-current="true"] {
-  font-weight: 700;
+  background: var(--accent);
+  color: #ffffff;
 }
 
 .badge {
   display: inline-block;
   margin-left: 0.4rem;
   padding: 0.1rem 0.5rem;
-  background: #d9e8ff;
-  color: #163a66;
-  border-radius: 999px;
-  font-size: 0.85rem;
+  background: #e8f1fa;
+  color: #0b3d6e;
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .missing {
-  color: #6b6560;
+  color: var(--text-muted);
 }
 
 form {
@@ -123,52 +259,120 @@ label {
   flex-direction: column;
   gap: 0.25rem;
   font-size: 0.9rem;
+  color: var(--text);
 }
 
 input,
 select,
+textarea,
 button {
   font: inherit;
-  padding: 0.35rem 0.5rem;
+}
+
+input,
+select,
+textarea {
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+}
+
+button {
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 table {
   width: 100%;
-  border-collapse: collapse;
-  background: #fff;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--surface);
   margin-bottom: 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  overflow: hidden;
 }
 
 th,
 td {
-  border: 1px solid #ddd8d0;
-  padding: 0.4rem 0.55rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  padding: 0.55rem 0.75rem;
   text-align: left;
   vertical-align: top;
 }
 
 th {
-  background: #efece6;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+tbody tr:last-child th,
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+tbody tr:hover td,
+tbody tr:hover th {
+  background: #f7f9fb;
+}
+
+.num,
+td.num,
+th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 dl {
   display: grid;
   grid-template-columns: minmax(8rem, 14rem) 1fr;
-  gap: 0.35rem 1rem;
+  gap: 0.45rem 1rem;
   margin: 0 0 1.5rem;
+  padding: 1rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
 }
 
 dt {
   font-weight: 600;
+  color: var(--text-muted);
 }
 
 dd {
   margin: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 h1,
 h2 {
   line-height: 1.2;
+  color: var(--text);
+}
+
+h1 {
+  margin-top: 0;
+  font-size: 1.55rem;
 }
 
 .instrument-name {
@@ -183,11 +387,15 @@ div.instrument-name {
   margin-bottom: 1rem;
 }
 
-/* Create and edit forms stack. The filter form on the list stays a row. */
 form.stacked-form {
   flex-direction: column;
   align-items: stretch;
   max-width: 40rem;
+  padding: 1rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
 }
 
 .form-field {
@@ -199,57 +407,63 @@ form.stacked-form {
 textarea,
 .stacked-form select {
   font: inherit;
-  padding: 0.35rem 0.5rem;
+  padding: 0.4rem 0.55rem;
   width: 100%;
-  box-sizing: border-box;
 }
 
 .hint {
   margin: 0;
-  color: #4e4944;
+  color: var(--text-muted);
   font-size: 0.85rem;
 }
 
 .field-error {
   margin: 0;
-  color: #8a1f11;
+  color: var(--loss);
 }
 
 .error-summary {
   margin: 0 0 1rem;
   padding: 0.75rem 1rem;
-  border: 2px solid #8a1f11;
-  background: #fff;
+  border: 1px solid var(--loss);
+  background: var(--loss-tint);
+  border-radius: var(--radius-card);
   max-width: 40rem;
 }
 
 .error-summary a {
-  color: #8a1f11;
+  color: var(--loss);
 }
 
 input[aria-invalid="true"],
 textarea[aria-invalid="true"] {
-  border: 2px solid #8a1f11;
+  border: 2px solid var(--loss);
 }
 
 .warning {
   margin: 0 0 1rem;
   padding: 0.75rem 1rem;
-  border: 2px solid #8a4b08;
-  background: #fff4d6;
+  border: 1px solid #e0c48a;
+  background: var(--warning-tint);
+  color: var(--warning);
+  border-radius: var(--radius-card);
   max-width: 40rem;
 }
 
 .notice {
   margin: 0 0 1rem;
   padding: 0.75rem 1rem;
-  border: 2px solid #1f4b3a;
-  background: #fff;
+  border: 1px solid #b7d8c4;
+  background: var(--gain-tint);
+  color: var(--gain);
+  border-radius: var(--radius-card);
   max-width: 40rem;
 }
 
 .notice-error {
-  border-color: #8a1f11;
+  border-color: #efb4b6;
+  background: var(--loss-tint);
+  color: var(--loss);
 }
 
 .form-actions {
@@ -263,10 +477,10 @@ textarea[aria-invalid="true"] {
   display: block;
   font-weight: 400;
   font-size: 0.85rem;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
-/* Watchlist (#96). The page CSP blocks style attributes, so every
-   colour on the table and the sparkline is a class here. */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -279,77 +493,82 @@ textarea[aria-invalid="true"] {
   border: 0;
 }
 
-.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .muted {
-  color: #6b675f;
+  color: var(--text-muted);
   font-size: 0.85rem;
 }
 
 .change-up {
-  color: #1a7f37;
+  color: var(--gain);
 }
 
 .change-down {
-  color: #b42318;
+  color: var(--loss);
 }
 
 .change-flat {
-  color: #6b675f;
+  color: var(--text-muted);
 }
 
 .sparkline polyline {
   fill: none;
   stroke-width: 1.6;
-  stroke: #6b675f;
+  stroke: var(--text-muted);
 }
 
 .sparkline-up polyline {
-  stroke: #1a7f37;
+  stroke: var(--gain);
 }
 
 .sparkline-down polyline {
-  stroke: #b42318;
+  stroke: var(--loss);
 }
 
 .badge-stale {
-  background: #fff4d6;
-  color: #7a5200;
-  border: 1px solid #e9c46a;
+  background: var(--warning-tint);
+  color: var(--warning);
+  border: 1px solid #e0c48a;
 }
 
 .icon-button {
   background: none;
   border: none;
-  color: #6b675f;
+  color: var(--text-muted);
   cursor: pointer;
   font-size: 1rem;
   padding: 0.1rem 0.35rem;
 }
 
+.icon-button:hover {
+  background: var(--loss-tint);
+  color: var(--loss);
+}
+
 .heart {
   background: none;
-  border: 1px solid #d8d4cc;
+  border: 1px solid var(--border-strong);
   border-radius: 50%;
   width: 2rem;
   height: 2rem;
   cursor: pointer;
   font-size: 1.05rem;
   line-height: 1;
-  color: #6b675f;
+  color: var(--text-muted);
+  padding: 0;
+}
+
+.heart:hover {
+  background: var(--surface);
+  color: var(--loss);
+  border-color: var(--loss);
 }
 
 .heart[aria-pressed="true"] {
-  color: #c0264b;
-  border-color: #c0264b;
+  color: var(--loss);
+  border-color: var(--loss);
+  background: var(--loss-tint);
 }
 
-/* The global form rule is for filters and editors. These one-button
-   forms sit inside a table cell or next to a heading. */
 .watchlist form,
 form.watchlist-heart,
 form.research-toggle {
@@ -363,9 +582,6 @@ form.research-toggle {
   vertical-align: middle;
 }
 
-/* Notes and theses (#33). The sticky note sits beside the heart. The
-   icon is drawn in the button's text colour (stroke="currentColor"),
-   so the open state only changes the colour. */
 .research-button {
   display: inline-flex;
   align-items: center;
@@ -374,16 +590,24 @@ form.research-toggle {
   height: 2rem;
   padding: 0 0.45rem;
   background: none;
-  border: 1px solid #d8d4cc;
-  border-radius: 999px;
-  color: #6b675f;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
   cursor: pointer;
   line-height: 1;
+  font-weight: 500;
+}
+
+.research-button:hover {
+  background: var(--surface);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .research-button[aria-expanded="true"] {
-  color: #0b4f8a;
-  border-color: #0b4f8a;
+  color: var(--accent);
+  border-color: var(--accent);
+  background: #e8f1fa;
 }
 
 .research-icon {
@@ -401,9 +625,10 @@ form.research-toggle {
   max-width: 48rem;
   margin: 0 0 1.5rem;
   padding: 0.75rem 1rem;
-  background: #fff;
-  border: 1px solid #ddd8d0;
-  border-radius: 0.4rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
 }
 
 .research-panel h2 {
@@ -424,7 +649,7 @@ form.research-toggle {
 
 .research-item {
   padding: 0.6rem 0;
-  border-top: 1px solid #ece8e1;
+  border-top: 1px solid var(--border);
 }
 
 .research-meta {
@@ -433,7 +658,7 @@ form.research-toggle {
   gap: 0.2rem 0.6rem;
   align-items: center;
   margin: 0 0 0.35rem;
-  color: #6b675f;
+  color: var(--text-muted);
   font-size: 0.85rem;
 }
 
@@ -442,18 +667,15 @@ form.research-toggle {
 }
 
 .badge-active {
-  background: #dff3e4;
-  color: #1a5c2e;
+  background: var(--gain-tint);
+  color: var(--gain);
 }
 
 .badge-closed {
-  background: #ece8e1;
-  color: #4e4944;
+  background: var(--canvas);
+  color: var(--text-muted);
 }
 
-/* User text: line breaks show, and a long word wraps instead of
-   widening the page. The templates put the text flush against its
-   tags, so pre-wrap adds no blank line or indentation. */
 .research-text {
   margin: 0;
   white-space: pre-wrap;
@@ -466,11 +688,13 @@ form.research-toggle {
   overflow-wrap: anywhere;
 }
 
-/* The page's dl is a two-column grid. In a card the label sits above
-   its text. */
 dl.research-fields {
   display: block;
   margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
 .research-fields dt {
@@ -478,10 +702,13 @@ dl.research-fields {
   font-size: 0.9rem;
 }
 
-/* A thesis card's actions row is a form, because its button closes or
-   reopens the thesis. A note's actions row is a <p>, which the browser
-   gives margin: 1em 0; this file sets no paragraph margin. The same
-   margin here puts both rows the same distance under their text. */
+dl.score-summary {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
 .research-item form.form-actions {
   margin: 1em 0;
 }
@@ -494,8 +721,6 @@ dl.research-fields {
   cursor: pointer;
 }
 
-/* Instrument score. Neutral colours only: the score is not shown as
-   good or bad. A figure row is indented under its component row. */
 .score .table-scroll {
   overflow-x: auto;
 }
@@ -504,10 +729,14 @@ dl.research-fields {
   text-align: left;
   font-weight: 600;
   padding: 0 0 0.35rem;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
 }
 
 .score-total {
   font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .score-note {
@@ -516,12 +745,20 @@ dl.research-fields {
 
 .score-component th[scope="row"] {
   font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95rem;
+  color: var(--text);
 }
 
 .score-input th[scope="row"] {
   font-weight: 400;
   padding-left: 1.5rem;
-  background: #f7f6f3;
+  background: var(--canvas);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.9rem;
+  color: var(--text);
 }
 
 .score-input td {
@@ -530,6 +767,14 @@ dl.research-fields {
 
 .score .metric-range {
   display: block;
-  color: #4f4a45;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.metric-source {
+  display: block;
+  color: var(--text-muted);
   font-size: 0.85rem;
 }

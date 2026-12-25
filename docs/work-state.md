@@ -1,6 +1,36 @@
 # Current Work State
 
-## Remove the /ui disclaimer banner (Refs #184): 2026-12-24, in review
+## /ui design tokens and DEGIRO-style app shell (Refs #166): 2026-12-25, in review
+
+- Branch `cursor/ui-degiro-shell-166-3e5d` from master `d7a2b49`.
+  Refs #166. Slice 1 of the `/ui` overhaul. The agent does not merge.
+- Completed: design tokens and shared component CSS in
+  `static/ui.css`; sticky header with brand, global search, and
+  PL/EN switch; left nav on desktop and a horizontal bar below
+  900px; `active_nav` and header search query in
+  `app/ui/templating.py`; PL/EN catalog keys. Existing page
+  markup is unchanged. No disclaimer banner.
+- Not done: catalog, instrument detail, watchlist, and
+  import/form layouts (later #166 slices). Models, schema,
+  migrations, collectors, scoring, and AI adapters were not
+  touched. PostgreSQL was not run locally.
+- Tests (2026-12-25, Linux, no `.env`, the CI SQLite command):
+  `python3 -m pytest -q -p no:cacheprovider -W
+  error::DeprecationWarning --cov=app --cov=main --cov=scripts
+  --cov-branch --cov-report=term-missing --cov-fail-under=80`:
+  3312 passed, 287 deselected, coverage 96.77%. black, isort,
+  flake8, and the comment budget check are clean on this change.
+- Browser: before/after screenshots at 1280x800 in
+  `/opt/cursor/artifacts/issue-166-slice1/`. Header search and
+  PL/EN were exercised. `favicon.ico` 404 is pre-existing.
+- Active agents: none. Blockers: none.
+- Next action: GitHub Actions on this head, then review. Do not
+  merge. Later slices: catalog, detail, watchlist, import/forms.
+
+## Remove the /ui disclaimer banner (Refs #184): 2026-12-24, merged
+
+- Merged on master as `d7a2b49`. The lines below describe the
+  branch before the merge.
 
 - Branch `cursor/remove-ui-banner-184-a662` from master `5c04997`.
   Refs #184. The agent does not merge.

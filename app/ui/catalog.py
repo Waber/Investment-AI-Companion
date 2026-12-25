@@ -21,6 +21,10 @@ _POLISH = {
     "language.en": "EN",
     "nav.instruments": "Instrumenty",
     "nav.watchlist": "Watchlista",
+    "nav.import": "Import Yahoo",
+    "nav.primary": "Główna nawigacja",
+    "search.label": "Szukaj instrumentu",
+    "search.placeholder": "Ticker, ISIN lub nazwa",
     "page.watchlist_title": "Watchlista",
     "watchlist.empty": (
         "Watchlista jest pusta. Dodaj spółkę serduszkiem na jej stronie."
@@ -406,6 +410,10 @@ _ENGLISH = {
     "language.en": "EN",
     "nav.instruments": "Instruments",
     "nav.watchlist": "Watchlist",
+    "nav.import": "Yahoo Import",
+    "nav.primary": "Main navigation",
+    "search.label": "Search instruments",
+    "search.placeholder": "Ticker, ISIN, or name",
     "page.watchlist_title": "Watchlist",
     "watchlist.empty": (
         "Your watchlist is empty. Add a company with the heart on its page."
