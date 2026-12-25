@@ -23,12 +23,24 @@
 - Tests: `tests/test_ui_shell.py` covers nav links, `aria-current`,
   header search, language switch, CSP, and no disclaimer. Existing
   language-switch HTML and catalog key checks were updated.
+- QA on `7a17f2f` asked for a pin on `#global-search` itself, a
+  POST guard for the GET-only prefill, escaping and Polish
+  characters in that field, and the exact lint commands. Those
+  tests are on this branch.
 - Verification (Linux, Python 3.12.3, SQLite 3.45.1, no `.env`):
   `python3 -m pytest -q -p no:cacheprovider -W
   error::DeprecationWarning --cov=app --cov=main --cov=scripts
   --cov-branch --cov-report=term-missing --cov-fail-under=80`:
-  3312 passed, 287 deselected, coverage 96.77%. black, isort, and
-  flake8 clean on the changed Python files.
+  3314 passed, 287 deselected, coverage 96.77%.
+  `.venv/bin/black --check --line-length 79 app/ui/templating.py
+  app/ui/catalog.py tests/test_ui_shell.py tests/test_ui_pages.py
+  tests/test_ui_catalog.py`,
+  `.venv/bin/isort --check-only app/ui/templating.py
+  app/ui/catalog.py tests/test_ui_shell.py tests/test_ui_pages.py
+  tests/test_ui_catalog.py`, and
+  `.venv/bin/flake8 app/ui/templating.py app/ui/catalog.py
+  tests/test_ui_shell.py tests/test_ui_pages.py
+  tests/test_ui_catalog.py` are clean.
   `python3 scripts/check_comment_budget.py`: OK. PostgreSQL runs
   in CI. No live market-data calls.
 - Browser check (`python3 -m scripts.run_demo`, 1280x800, Polish):
@@ -39,8 +51,8 @@
   No CSP errors and no JS errors.
 - No model, schema, migration, collector, scoring, or AI adapter
   change.
-- AI model: Grok 4.7. Time: 22:20 to 22:50 UTC. This session
-  cannot read the usage meter.
+- AI model: Grok 4.7. Time: 22:20 to 22:50 UTC, QA follow-up
+  23:12 to 23:25 UTC. This session cannot read the usage meter.
 
 ## 2026-12-24 - Remove the /ui disclaimer banner (Refs #184)
 

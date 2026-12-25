@@ -5,6 +5,9 @@ import pytest
 from app.models.database_models import CompanyDB
 from app.ui.catalog import CATALOGS
 from app.ui.templating import active_nav
+from tests.ui_html import parse_form
+
+_ORIGIN = "http://127.0.0.1"
 
 _BANNER_PL = "Nie jest poradą inwestycyjną"
 _BANNER_EN = "not financial advice"
@@ -64,6 +67,16 @@ def _assert_shell(html, language, current):
     assert "degiro" not in html.casefold()
 
 
+def _global_search_value(html):
+    matches = [
+        control
+        for control in parse_form(html).controls
+        if control.get("id") == "global-search"
+    ]
+    assert len(matches) == 1
+    return matches[0].get("value", "")
+
+
 def test_active_nav_marks_watchlist_and_import():
     assert active_nav("/ui") == "instruments"
     assert active_nav("/ui/") == "instruments"
@@ -117,8 +130,11 @@ async def test_header_search_filters_the_instrument_list(client):
     assert page.status_code == 200
     assert "ALPH" in page.text
     assert "BETA" not in page.text
-    assert 'id="global-search"' in page.text
-    assert 'value="ALPH"' in page.text
+    assert _global_search_value(page.text) == "ALPH"
+
+    watchlist = await client.get("/ui/watchlist", params={"q": "ALPH"})
+    assert watchlist.status_code == 200
+    assert _global_search_value(watchlist.text) == "ALPH"
 
 
 @pytest.mark.asyncio
@@ -136,3 +152,31 @@ async def test_instrument_detail_marks_instruments_nav(client):
     assert page.status_code == 200
     _assert_shell(page.text, "pl", "instruments")
     assert 'href="/ui/import"' in page.text
+
+
+@pytest.mark.asyncio
+async def test_header_search_stays_empty_after_an_import_post(client):
+    posted = await client.post(
+        "/ui/import?q=foo",
+        data={"ticker": ""},
+        headers={"origin": _ORIGIN},
+    )
+    assert posted.status_code == 422
+    assert _global_search_value(posted.text) == ""
+
+    loaded = await client.get("/ui/import", params={"q": "foo"})
+    assert loaded.status_code == 200
+    assert _global_search_value(loaded.text) == "foo"
+
+
+@pytest.mark.asyncio
+async def test_header_search_escapes_markup_and_keeps_polish(client):
+    markup = '"><script>alert(1)</script>'
+    attacked = await client.get("/ui/watchlist", params={"q": markup})
+    assert attacked.status_code == 200
+    assert "<script>" not in attacked.text
+    assert _global_search_value(attacked.text) == markup
+
+    polish = await client.get("/ui/watchlist", params={"q": "Łódź"})
+    assert polish.status_code == 200
+    assert _global_search_value(polish.text) == "Łódź"

@@ -18,14 +18,27 @@
   `python3 -m pytest -q -p no:cacheprovider -W
   error::DeprecationWarning --cov=app --cov=main --cov=scripts
   --cov-branch --cov-report=term-missing --cov-fail-under=80`:
-  3312 passed, 287 deselected, coverage 96.77%. black, isort,
-  flake8, and the comment budget check are clean on this change.
+  3314 passed, 287 deselected, coverage 96.77%.
+  `.venv/bin/black --check --line-length 79 app/ui/templating.py
+  app/ui/catalog.py tests/test_ui_shell.py tests/test_ui_pages.py
+  tests/test_ui_catalog.py`,
+  `.venv/bin/isort --check-only app/ui/templating.py
+  app/ui/catalog.py tests/test_ui_shell.py tests/test_ui_pages.py
+  tests/test_ui_catalog.py`, and
+  `.venv/bin/flake8 app/ui/templating.py app/ui/catalog.py
+  tests/test_ui_shell.py tests/test_ui_pages.py
+  tests/test_ui_catalog.py` are clean.
+  `python3 scripts/check_comment_budget.py`: OK.
+- QA on `7a17f2f`: Medium gaps for `#global-search` prefill and
+  the GET-only guard, plus escaping and lint-command nits, are
+  fixed in the next commit.
 - Browser: before/after screenshots at 1280x800 in
   `/opt/cursor/artifacts/issue-166-slice1/`. Header search and
   PL/EN were exercised. `favicon.ico` 404 is pre-existing.
 - Active agents: none. Blockers: none.
-- Next action: GitHub Actions on this head, then review. Do not
-  merge. Later slices: catalog, detail, watchlist, import/forms.
+- Next action: GitHub Actions on the QA follow-up head, then
+  review. Do not merge. Later slices: catalog, detail, watchlist,
+  import/forms.
 
 ## Remove the /ui disclaimer banner (Refs #184): 2026-12-24, merged
 
