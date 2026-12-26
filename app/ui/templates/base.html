@@ -23,8 +23,8 @@
     <a class="brand" href="/ui">{{ t['app_name'] }}</a>
     <form class="global-search" method="get" action="/ui" role="search">
       <label class="visually-hidden" for="global-search">{{ t['search.label'] }}</label>
-      <input id="global-search" type="search" name="q" value="{{ search_query }}" placeholder="{{ t['search.placeholder'] }}" autocomplete="off">
-      <button type="submit">{{ t['filter.search'] }}</button>
+      <input id="global-search" type="search" name="q" value="{{ search_query }}" placeholder="{{ t['search.placeholder'] }}" autocomplete="off"{% if catalog_page %} form="catalog-filters"{% endif %}>
+      <button type="submit"{% if catalog_page %} form="catalog-filters"{% endif %}>{{ t['filter.search'] }}</button>
     </form>
     <span class="language-switch">
       <span class="visually-hidden">{{ t['language.label'] }}</span>

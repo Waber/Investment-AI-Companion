@@ -180,3 +180,55 @@ async def test_header_search_escapes_markup_and_keeps_polish(client):
     polish = await client.get("/ui/watchlist", params={"q": "Łódź"})
     assert polish.status_code == 200
     assert _global_search_value(polish.text) == "Łódź"
+
+
+def _search_form(html):
+    match = re.search(
+        r'<form class="global-search"[^>]*>.*?</form>',
+        html,
+        flags=re.DOTALL,
+    )
+    assert match is not None
+    return match.group(0)
+
+
+@pytest.mark.asyncio
+async def test_catalog_header_search_joins_the_filter_form(client):
+    page = await client.get("/ui")
+    assert page.status_code == 200
+    assert page.text.count('name="q"') == 1
+    form = _search_form(page.text)
+    assert 'id="global-search"' in form
+    assert 'form="catalog-filters"' in form
+    assert 'id="catalog-filters"' in page.text
+
+
+@pytest.mark.asyncio
+async def test_non_catalog_header_search_keeps_its_own_get_form(client):
+    for path in ("/ui/watchlist", "/ui/import"):
+        page = await client.get(path)
+        assert page.status_code == 200, path
+        assert page.text.count('name="q"') == 1, path
+        form = _search_form(page.text)
+        assert 'method="get"' in form
+        assert 'action="/ui"' in form
+        assert 'id="global-search"' in form
+        assert 'form="catalog-filters"' not in form
+        assert 'id="catalog-filters"' not in page.text
+
+    session = client.app.state.testing_session_local()
+    try:
+        row = CompanyDB(name="Shell Co", ticker="SHEL", currency="USD")
+        session.add(row)
+        session.commit()
+        company_id = row.id
+    finally:
+        session.close()
+
+    detail = await client.get(f"/ui/instruments/{company_id}")
+    assert detail.status_code == 200
+    form = _search_form(detail.text)
+    assert 'method="get"' in form
+    assert 'action="/ui"' in form
+    assert 'form="catalog-filters"' not in form
+    assert detail.text.count('name="q"') == 1
