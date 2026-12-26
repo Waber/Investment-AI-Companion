@@ -55,6 +55,22 @@
   no CSP errors and no JS errors.
 - AI model: Grok 4.7. Time: 10:13 to 11:40 UTC. This session
   cannot read the usage meter.
+- QA on `fcbf54d` asked for test-only gaps: the header submit
+  button `form="catalog-filters"` on `/ui` and its absence on
+  other pages, `Wyczyść filtry` for each non-`q` filter alone,
+  an unfiltered HTMX `GET /ui` that clears OOB `#clear-filters`,
+  and `/ui/companies/new` in the non-catalog header-search loop.
+  Production code was not changed. The seeded exchange in these
+  tests is `DEMO-WSE`.
+- QA follow-up verification (Linux, Python 3.12.3, SQLite, no
+  `.env`): `tests/test_ui_pages.py` and `tests/test_ui_shell.py`:
+  54 passed. black, isort, and flake8 clean on those two files.
+  `python3 scripts/check_comment_budget.py`: OK. The CI SQLite
+  command gave 3324 passed, 1 failed, 287 deselected, coverage
+  96.77%. The failure is
+  `test_hung_upstream_does_not_stall_other_routes`, a timing
+  check outside this change; it passed in isolation. PostgreSQL
+  runs in CI. Time: 11:49 to 12:45 UTC.
 
 ## 2026-12-25 - /ui design tokens and DEGIRO-style app shell (Refs #166)
 
