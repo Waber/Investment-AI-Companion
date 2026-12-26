@@ -1,5 +1,77 @@
 # Development Journal
 
+## 2026-12-26 - /ui DEGIRO-style catalog layout (Refs #166)
+
+- Slice 2 of issue #166: catalog (`/ui`) layout, plus the two
+  Minor and two Nit findings from the PR #188 review. Instrument
+  detail, watchlist, and import/form layouts stay for later
+  pull requests. Refs #166.
+- `/ui` now has one search field: `#global-search` in the sticky
+  header. The duplicate `input[name=q]` is gone from the catalog
+  filter bar. On the catalog page the header input and its submit
+  button use `form="catalog-filters"`, so a plain GET still sends
+  `q`, `type`, `exchange`, and `currency` together. HTMX live
+  search uses `delay:300ms` and `hx-push-url="true"` and includes
+  the active selects. Watchlist, import, and instrument pages keep
+  the header's own `GET /ui` form. The OOB `language-next-pl` /
+  `language-next-en` inputs still update after every filter swap.
+- The catalog page has a header bar with primary `Dodaj instrument`
+  and secondary `Pobierz z Yahoo` actions, a filter card, a result
+  count, a broker-style table in `.table-scroll`, and an empty
+  state. `Wyczyść filtry` / `Clear filters` appears when any of
+  `q`, `type`, `exchange`, or `currency` is active. An HTMX swap
+  also replaces `#clear-filters` out of band.
+- `table { overflow: hidden }` is gone. Corner cells are rounded
+  with `border-collapse: separate`, so a 3px `:focus-visible`
+  outline is not clipped. Sticky nav `top: var(--header-height)`
+  stays inside `@media (min-width: 900px)`, and the header does
+  not wrap at that width.
+- Catalog keys added in both PL and EN: `filter.clear`,
+  `list.results`.
+- No DEGIRO logo, name, or assets. CSP stays `default-src 'self'`.
+  No new JS/CSS libraries. No `|safe` / `Markup`. No model,
+  schema, migration, collector, scoring, or AI adapter change.
+- Verification (Linux, Python 3.12.3, SQLite 3.45.1, no `.env`):
+  `python3 -m pytest -q -p no:cacheprovider -W
+  error::DeprecationWarning --cov=app --cov=main --cov=scripts
+  --cov-branch --cov-report=term-missing --cov-fail-under=80`:
+  3321 passed, 287 deselected, coverage 96.77%.
+  `black --check --line-length 79 app/ui/router.py
+  app/ui/catalog.py tests/test_ui_pages.py tests/test_ui_shell.py`,
+  `isort --check-only app/ui/router.py app/ui/catalog.py
+  tests/test_ui_pages.py tests/test_ui_shell.py`, and
+  `flake8 app/ui/router.py app/ui/catalog.py
+  tests/test_ui_pages.py tests/test_ui_shell.py` are clean.
+  `python3 scripts/check_comment_budget.py`: OK. PostgreSQL runs
+  in CI. No live market-data calls.
+- Browser check (`python3 -m scripts.run_demo`, 1280x800, Polish):
+  before screenshots on master `7be6ebf` and after screenshots on
+  this branch for `/ui`, `/ui?type=STOCK&q=DEMO_PL`, and
+  `/ui?q=NONEXISTENT`. The stored type filter id is `stock`, so
+  `type=STOCK` matches no rows; `/ui?type=stock&q=DEMO_PL` shows
+  the two matching instruments. Typing in `#global-search` swapped
+  `#instrument-results` and kept a single search field. Changing
+  Typ kept `q`. The ticker focus ring was fully visible. Console:
+  no CSP errors and no JS errors.
+- AI model: Grok 4.7. Time: 10:13 to 11:40 UTC. This session
+  cannot read the usage meter.
+- QA on `fcbf54d` asked for test-only gaps: the header submit
+  button `form="catalog-filters"` on `/ui` and its absence on
+  other pages, `Wyczyść filtry` for each non-`q` filter alone,
+  an unfiltered HTMX `GET /ui` that clears OOB `#clear-filters`,
+  and `/ui/companies/new` in the non-catalog header-search loop.
+  Production code was not changed. The seeded exchange in these
+  tests is `DEMO-WSE`.
+- QA follow-up verification (Linux, Python 3.12.3, SQLite, no
+  `.env`): `tests/test_ui_pages.py` and `tests/test_ui_shell.py`:
+  54 passed. black, isort, and flake8 clean on those two files.
+  `python3 scripts/check_comment_budget.py`: OK. The CI SQLite
+  command gave 3324 passed, 1 failed, 287 deselected, coverage
+  96.77%. The failure is
+  `test_hung_upstream_does_not_stall_other_routes`, a timing
+  check outside this change; it passed in isolation. PostgreSQL
+  runs in CI. Time: 11:49 to 12:45 UTC.
+
 ## 2026-12-25 - /ui design tokens and DEGIRO-style app shell (Refs #166)
 
 - Slice 1 of issue #166: shared `/ui` shell and design system only.

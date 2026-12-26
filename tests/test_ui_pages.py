@@ -1115,3 +1115,195 @@ def test_shared_ui_helpers_are_public():
     for name in ("instrument_id", "with_ui_headers"):
         assert callable(getattr(router, name))
         assert not hasattr(router, "_" + name)
+
+
+def _q_input_tags(html):
+    return re.findall(r"<input\b[^>]*\bname=\"q\"[^>]*>", html)
+
+
+def _clear_filters_hrefs(html):
+    return re.findall(
+        r'<a\b[^>]*class="filter-clear"[^>]*href="([^"]*)"',
+        html,
+    ) + re.findall(
+        r'<a\b[^>]*href="([^"]*)"[^>]*class="filter-clear"',
+        html,
+    )
+
+
+@pytest.mark.asyncio
+async def test_catalog_has_one_search_input_bound_to_the_filter_form(seeded):
+    page = await seeded.get("/ui")
+    assert page.status_code == 200
+    tags = _q_input_tags(page.text)
+    assert len(tags) == 1
+    assert 'id="global-search"' in tags[0]
+    assert 'form="catalog-filters"' in tags[0]
+    assert 'id="catalog-filters"' in page.text
+    assert 'hx-trigger="' in page.text
+    assert "delay:300ms" in page.text
+    assert "from:#global-search" in page.text
+    assert 'hx-push-url="true"' in page.text
+    assert 'class="page-header"' in page.text
+    assert 'class="btn-primary"' in page.text
+    assert 'class="btn-secondary"' in page.text
+    assert 'class="filter-bar"' in page.text
+    assert 'class="table-scroll"' in page.text
+    assert 'class="ticker-link"' in page.text
+    assert 'class="badge-type"' in page.text
+    assert _clear_filters_hrefs(page.text) == []
+    assert "Wyczyść filtry" not in page.text
+    assert "Wyniki: 6" in page.text
+    assert 'data-ticker="DEMO_PL_TECH"' in page.text
+
+    seeded.cookies.set("ui_lang", "en")
+    english = await seeded.get("/ui")
+    assert "Results: 6" in english.text
+    assert "Clear filters" not in english.text
+    assert "Wyniki:" not in english.text
+
+
+@pytest.mark.asyncio
+async def test_catalog_filter_keeps_search_and_updates_language_next(seeded):
+    params = {
+        "q": "DEMO_PL",
+        "type": "stock",
+        "exchange": "DEMO-WSE",
+        "currency": "PLN",
+    }
+    full = await seeded.get("/ui", params=params)
+    assert full.status_code == 200
+    tags = _q_input_tags(full.text)
+    assert len(tags) == 1
+    assert 'value="DEMO_PL"' in tags[0]
+    assert "DEMO_PL_TECH" in full.text
+    assert "DEMO_PL_EMPTY" in full.text
+    assert "DEMO_US_GROWTH" not in full.text
+    assert "Wyniki: 2" in full.text
+    assert _clear_filters_hrefs(full.text) == ["/ui"]
+    assert "Wyczyść filtry" in full.text
+    assert _language_next(full.text, "pl") == (
+        "/ui?q=DEMO_PL&type=stock&exchange=DEMO-WSE&currency=PLN"
+    )
+
+    fragment = await seeded.get(
+        "/ui", params=params, headers={"HX-Request": "true"}
+    )
+    assert fragment.status_code == 200
+    assert "<html" not in fragment.text.casefold()
+    assert "DEMO_PL_TECH" in fragment.text
+    assert "DEMO_US_GROWTH" not in fragment.text
+    assert "Wyniki: 2" in fragment.text
+    assert _oob_language_next(fragment.text, "pl") == (
+        "/ui?q=DEMO_PL&type=stock&exchange=DEMO-WSE&currency=PLN"
+    )
+    assert _oob_language_next(fragment.text, "en") == (
+        "/ui?q=DEMO_PL&type=stock&exchange=DEMO-WSE&currency=PLN"
+    )
+    assert 'id="clear-filters"' in fragment.text
+    assert 'hx-swap-oob="outerHTML"' in fragment.text
+    assert "Wyczyść filtry" in fragment.text
+
+    seeded.cookies.set("ui_lang", "en")
+    english = await seeded.get("/ui", params=params)
+    assert "Results: 2" in english.text
+    assert "Clear filters" in english.text
+    assert _q_input_tags(english.text)[0].count('name="q"') == 1
+
+
+@pytest.mark.asyncio
+async def test_catalog_empty_state_offers_clear_when_filtered(seeded):
+    polish = await seeded.get("/ui", params={"q": "NONEXISTENT"})
+    assert polish.status_code == 200
+    assert "Wyniki: 0" in polish.text
+    assert "Brak instrumentów" in polish.text
+    assert 'class="empty-state"' in polish.text
+    assert "Wyczyść filtry" in polish.text
+    assert set(_clear_filters_hrefs(polish.text)) == {"/ui"}
+    assert _clear_filters_hrefs(polish.text)
+    assert 'data-ticker="' not in polish.text
+
+    fragment = await seeded.get(
+        "/ui",
+        params={"q": "NONEXISTENT"},
+        headers={"HX-Request": "true"},
+    )
+    assert "Wyniki: 0" in fragment.text
+    assert "Brak instrumentów" in fragment.text
+    assert 'class="empty-state"' in fragment.text
+    assert _oob_language_next(fragment.text, "pl") == "/ui?q=NONEXISTENT"
+
+    seeded.cookies.set("ui_lang", "en")
+    english = await seeded.get("/ui", params={"q": "NONEXISTENT"})
+    assert "Results: 0" in english.text
+    assert "No instruments" in english.text
+    assert "Clear filters" in english.text
+    assert "Brak instrumentów" not in english.text
+
+
+@pytest.mark.parametrize(
+    "params",
+    (
+        {"type": "stock"},
+        {"exchange": "DEMO-WSE"},
+        {"currency": "PLN"},
+    ),
+)
+@pytest.mark.asyncio
+async def test_each_non_search_filter_shows_clear_filters(seeded, params):
+    page = await seeded.get("/ui", params=params)
+    assert page.status_code == 200
+    assert "q=" not in str(page.url)
+    assert "Wyczyść filtry" in page.text
+    assert set(_clear_filters_hrefs(page.text)) == {"/ui"}
+    assert 'class="filter-clear"' in page.text
+    assert 'href="/ui"' in page.text
+
+
+@pytest.mark.asyncio
+async def test_unfiltered_htmx_catalog_clears_oob_clear_filters(seeded):
+    fragment = await seeded.get("/ui", headers={"HX-Request": "true"})
+    assert fragment.status_code == 200
+    assert "<html" not in fragment.text.casefold()
+    assert '<span id="clear-filters" hx-swap-oob="outerHTML">' in fragment.text
+    assert "filter-clear" not in fragment.text
+    assert "Wyczyść filtry" not in fragment.text
+    assert _clear_filters_hrefs(fragment.text) == []
+
+
+@pytest.mark.asyncio
+async def test_unfiltered_empty_catalog_has_no_clear_link(client):
+    page = await client.get("/ui")
+    assert page.status_code == 200
+    assert "Wyniki: 0" in page.text
+    assert "Brak instrumentów" in page.text
+    assert 'class="empty-state"' in page.text
+    assert "Wyczyść filtry" not in page.text
+    assert _clear_filters_hrefs(page.text) == []
+    assert len(_q_input_tags(page.text)) == 1
+
+
+@pytest.mark.asyncio
+async def test_catalog_table_css_does_not_clip_focus_outlines(client):
+    style = await client.get("/static/ui.css")
+    assert style.status_code == 200
+    table_block = re.search(r"(?m)^table \{.*?\n\}", style.text, flags=re.S)
+    assert table_block is not None
+    assert "overflow: hidden" not in table_block.group(0)
+    assert "border-collapse: separate" in table_block.group(0)
+    assert "thead tr:first-child th:first-child" in style.text
+    assert "tbody tr:last-child td:last-child" in style.text
+    desktop = re.search(
+        r"@media \(min-width: 900px\) \{.*?\n\}",
+        style.text,
+        flags=re.S,
+    )
+    assert desktop is not None
+    assert "position: sticky" in desktop.group(0)
+    assert "top: var(--header-height)" in desktop.group(0)
+    before_desktop = style.text.split("@media (min-width: 900px)", 1)[0]
+    nav_block = re.search(
+        r"(?m)^\.primary-nav \{.*?\n\}", before_desktop, flags=re.S
+    )
+    assert nav_block is not None
+    assert "position: sticky" not in nav_block.group(0)
