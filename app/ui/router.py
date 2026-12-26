@@ -241,6 +241,7 @@ def instrument_list(
             exchanges=exchanges,
             currencies=currencies,
             oob_language_next=is_htmx(request),
+            catalog_page=not is_htmx(request),
             filters=filters,
             notice_key=notice_key,
             notice_error=notice_error,

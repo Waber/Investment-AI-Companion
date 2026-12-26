@@ -1,6 +1,45 @@
 # Current Work State
 
-## /ui design tokens and DEGIRO-style app shell (Refs #166): 2026-12-25, in review
+## /ui DEGIRO-style catalog layout (Refs #166): 2026-12-26, in review
+
+- Branch `cursor/ui-degiro-catalog-166-f224` from master `7be6ebf`.
+  Refs #166. Slice 2 of the `/ui` overhaul. The agent does not merge.
+- Completed: one `#global-search` field on `/ui`, bound to
+  `#catalog-filters` so HTMX and a plain GET send `q` with the
+  selects; catalog header actions, filter card, result count,
+  scrollable instrument table, and empty state; clear-filters
+  link when a filter is active; unclipped table focus outlines;
+  sticky nav only from 900px with a single-row header. PL/EN
+  keys `filter.clear` and `list.results`. PR #188 review Minors
+  and Nits are addressed. No disclaimer banner.
+- Not done: instrument detail, watchlist, and import/form
+  layouts (later #166 slices). Models, schema, migrations,
+  collectors, scoring, and AI adapters were not touched.
+  PostgreSQL was not run locally.
+- Tests (2026-12-26, Linux, no `.env`, the CI SQLite command):
+  `python3 -m pytest -q -p no:cacheprovider -W
+  error::DeprecationWarning --cov=app --cov=main --cov=scripts
+  --cov-branch --cov-report=term-missing --cov-fail-under=80`:
+  3321 passed, 287 deselected, coverage 96.77%.
+  `black --check --line-length 79 app/ui/router.py
+  app/ui/catalog.py tests/test_ui_pages.py tests/test_ui_shell.py`,
+  `isort --check-only app/ui/router.py app/ui/catalog.py
+  tests/test_ui_pages.py tests/test_ui_shell.py`, and
+  `flake8 app/ui/router.py app/ui/catalog.py
+  tests/test_ui_pages.py tests/test_ui_shell.py` are clean.
+  `python3 scripts/check_comment_budget.py`: OK.
+- Browser: before/after screenshots at 1280x800 in
+  `/opt/cursor/artifacts/issue-166-slice2/`. Header search,
+  select filters, clear-filters, empty state, and table focus
+  were exercised. Console had no CSP or JS errors.
+- Active agents: none. Blockers: none.
+- Next action: GitHub Actions on this head, then review. Do not
+  merge. Later slices: instrument detail, watchlist, import/forms.
+
+## /ui design tokens and DEGIRO-style app shell (Refs #166): 2026-12-25, merged
+
+- Merged on master as `7be6ebf` (PR #188). The lines below
+  describe the branch before the merge.
 
 - Branch `cursor/ui-degiro-shell-166-3e5d` from master `d7a2b49`.
   Refs #166. Slice 1 of the `/ui` overhaul. The agent does not merge.

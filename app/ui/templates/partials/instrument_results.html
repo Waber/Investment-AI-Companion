@@ -1,16 +1,17 @@
 <div id="instrument-results">
-  {# The notice lives in this region so an HTMX swap of the list
-     still announces it. The full page includes this partial, so the
-     notice is not repeated above the filter. #}
   {% include "partials/yahoo_notice.html" %}
-  {# A filter pushes a new URL and swaps only this region. These
-     inputs replace the header's hidden next fields, so PL/EN return
-     to the filtered list. No inline script: the page CSP is 'self'. #}
   {% if oob_language_next %}
   <input type="hidden" name="next" value="{{ next_path }}" id="language-next-pl" hx-swap-oob="outerHTML">
   <input type="hidden" name="next" value="{{ next_path }}" id="language-next-en" hx-swap-oob="outerHTML">
+  <span id="clear-filters" hx-swap-oob="outerHTML">
+    {% if filters.search or filters.instrument_type or filters.exchange or filters.currency %}
+    <a class="filter-clear" href="/ui">{{ t['filter.clear'] }}</a>
+    {% endif %}
+  </span>
   {% endif %}
+  <p class="result-count">{{ t['list.results'].format(count=instruments|length) }}</p>
   {% if instruments %}
+  <div class="table-scroll">
   <table>
     <thead>
       <tr>
@@ -26,19 +27,18 @@
     <tbody>
       {% for instrument in instruments %}
       <tr data-ticker="{{ instrument.ticker }}">
-        <td><a href="/ui/instruments/{{ instrument.id }}">{{ instrument.ticker if instrument.ticker else t['missing'] }}</a></td>
+        <td><a class="ticker-link" href="/ui/instruments/{{ instrument.id }}">{% if instrument.ticker %}{{ instrument.ticker }}{% else %}<span class="missing">{{ t['missing'] }}</span>{% endif %}</a></td>
         <td>
-          {{ instrument.name if instrument.name else t['missing'] }}
+          {% if instrument.name %}{{ instrument.name }}{% else %}<span class="missing">{{ t['missing'] }}</span>{% endif %}
           {% if instrument.is_synthetic %}
           <span class="badge">{{ t['badge.synthetic'] }}</span>
           {% endif %}
         </td>
-        {# The column is STOCK, ETF, or ETC. A missing-data cell cannot occur. #}
-        <td>{{ t['type.' ~ instrument.instrument_type] }}</td>
-        <td>{{ instrument.exchange if instrument.exchange else t['missing'] }}</td>
-        <td>{{ instrument.currency if instrument.currency else t['missing'] }}</td>
-        <td>{{ instrument.source if instrument.source else t['missing'] }}</td>
-        <td>
+        <td><span class="badge-type">{{ t['type.' ~ instrument.instrument_type] }}</span></td>
+        <td class="cell-code">{% if instrument.exchange %}{{ instrument.exchange }}{% else %}<span class="missing">{{ t['missing'] }}</span>{% endif %}</td>
+        <td class="cell-code">{% if instrument.currency %}{{ instrument.currency }}{% else %}<span class="missing">{{ t['missing'] }}</span>{% endif %}</td>
+        <td>{% if instrument.source %}{{ instrument.source }}{% else %}<span class="missing">{{ t['missing'] }}</span>{% endif %}</td>
+        <td class="cell-code">
           {% if instrument.as_of %}
           {{ format_date(instrument.as_of, language) }}
           {% else %}
@@ -49,7 +49,13 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
   {% else %}
-  <p>{{ t['list.empty'] }}</p>
+  <div class="empty-state">
+    <p>{{ t['list.empty'] }}</p>
+    {% if filters.search or filters.instrument_type or filters.exchange or filters.currency %}
+    <a class="filter-clear" href="/ui">{{ t['filter.clear'] }}</a>
+    {% endif %}
+  </div>
   {% endif %}
 </div>
