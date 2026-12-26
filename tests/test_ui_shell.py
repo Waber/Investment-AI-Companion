@@ -192,6 +192,12 @@ def _search_form(html):
     return match.group(0)
 
 
+def _search_submit_button(form):
+    match = re.search(r'<button type="submit"[^>]*>', form)
+    assert match is not None
+    return match.group(0)
+
+
 @pytest.mark.asyncio
 async def test_catalog_header_search_joins_the_filter_form(client):
     page = await client.get("/ui")
@@ -200,12 +206,13 @@ async def test_catalog_header_search_joins_the_filter_form(client):
     form = _search_form(page.text)
     assert 'id="global-search"' in form
     assert 'form="catalog-filters"' in form
+    assert 'form="catalog-filters"' in _search_submit_button(form)
     assert 'id="catalog-filters"' in page.text
 
 
 @pytest.mark.asyncio
 async def test_non_catalog_header_search_keeps_its_own_get_form(client):
-    for path in ("/ui/watchlist", "/ui/import"):
+    for path in ("/ui/watchlist", "/ui/import", "/ui/companies/new"):
         page = await client.get(path)
         assert page.status_code == 200, path
         assert page.text.count('name="q"') == 1, path
@@ -214,6 +221,7 @@ async def test_non_catalog_header_search_keeps_its_own_get_form(client):
         assert 'action="/ui"' in form
         assert 'id="global-search"' in form
         assert 'form="catalog-filters"' not in form
+        assert 'form="catalog-filters"' not in _search_submit_button(form)
         assert 'id="catalog-filters"' not in page.text
 
     session = client.app.state.testing_session_local()
@@ -231,4 +239,5 @@ async def test_non_catalog_header_search_keeps_its_own_get_form(client):
     assert 'method="get"' in form
     assert 'action="/ui"' in form
     assert 'form="catalog-filters"' not in form
+    assert 'form="catalog-filters"' not in _search_submit_button(form)
     assert detail.text.count('name="q"') == 1

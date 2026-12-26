@@ -28,13 +28,23 @@
   `flake8 app/ui/router.py app/ui/catalog.py
   tests/test_ui_pages.py tests/test_ui_shell.py` are clean.
   `python3 scripts/check_comment_budget.py`: OK.
+- QA on `fcbf54d`: test-only follow-up pins the header submit
+  button `form="catalog-filters"`, clear-filters for each
+  non-`q` filter, unfiltered HTMX OOB `#clear-filters`, and
+  `/ui/companies/new`. Production code was not changed.
+  `tests/test_ui_pages.py` and `tests/test_ui_shell.py`:
+  54 passed. The CI SQLite command gave 3324 passed, 1 failed,
+  287 deselected, coverage 96.77%. The failure is the timing
+  test `test_hung_upstream_does_not_stall_other_routes`, which
+  passed in isolation.
 - Browser: before/after screenshots at 1280x800 in
   `/opt/cursor/artifacts/issue-166-slice2/`. Header search,
   select filters, clear-filters, empty state, and table focus
   were exercised. Console had no CSP or JS errors.
 - Active agents: none. Blockers: none.
-- Next action: GitHub Actions on this head, then review. Do not
-  merge. Later slices: instrument detail, watchlist, import/forms.
+- Next action: GitHub Actions on the QA follow-up head, then
+  review. Do not merge. Later slices: instrument detail,
+  watchlist, import/forms.
 
 ## /ui design tokens and DEGIRO-style app shell (Refs #166): 2026-12-25, merged
 

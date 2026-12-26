@@ -1241,6 +1241,36 @@ async def test_catalog_empty_state_offers_clear_when_filtered(seeded):
     assert "Brak instrumentów" not in english.text
 
 
+@pytest.mark.parametrize(
+    "params",
+    (
+        {"type": "stock"},
+        {"exchange": "DEMO-WSE"},
+        {"currency": "PLN"},
+    ),
+)
+@pytest.mark.asyncio
+async def test_each_non_search_filter_shows_clear_filters(seeded, params):
+    page = await seeded.get("/ui", params=params)
+    assert page.status_code == 200
+    assert "q=" not in str(page.url)
+    assert "Wyczyść filtry" in page.text
+    assert set(_clear_filters_hrefs(page.text)) == {"/ui"}
+    assert 'class="filter-clear"' in page.text
+    assert 'href="/ui"' in page.text
+
+
+@pytest.mark.asyncio
+async def test_unfiltered_htmx_catalog_clears_oob_clear_filters(seeded):
+    fragment = await seeded.get("/ui", headers={"HX-Request": "true"})
+    assert fragment.status_code == 200
+    assert "<html" not in fragment.text.casefold()
+    assert '<span id="clear-filters" hx-swap-oob="outerHTML">' in fragment.text
+    assert "filter-clear" not in fragment.text
+    assert "Wyczyść filtry" not in fragment.text
+    assert _clear_filters_hrefs(fragment.text) == []
+
+
 @pytest.mark.asyncio
 async def test_unfiltered_empty_catalog_has_no_clear_link(client):
     page = await client.get("/ui")
