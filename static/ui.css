@@ -902,14 +902,15 @@ a.btn-secondary:hover {
 .score-input th[scope="row"] {
   font-weight: 400;
   padding-left: 1.5rem;
-  background: var(--canvas);
   text-transform: none;
   letter-spacing: 0;
   font-size: 0.9rem;
   color: var(--text);
 }
 
+.score-input th,
 .score-input td {
+  background: var(--canvas);
   font-size: 0.95rem;
 }
 
@@ -1013,6 +1014,27 @@ dl.facts-list dd {
   overflow-wrap: anywhere;
 }
 
+dl.instrument-facts {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.45rem 1.25rem;
+}
+
+dl.instrument-facts .fact {
+  display: grid;
+  grid-template-columns: minmax(8rem, 12rem) 1fr;
+  gap: 0.35rem 1rem;
+  min-width: 0;
+}
+
+.metric-table th[scope="row"] {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
 dl.price-metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1044,6 +1066,7 @@ dl.price-metrics {
 }
 
 .metric-value {
+  display: block;
   font-weight: 600;
 }
 
@@ -1054,7 +1077,14 @@ dl.price-metrics {
   font-weight: 400;
 }
 
-.metric-tile .metric-range,
+.metric-tile .metric-range {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
 .metric-tile .metric-source,
 .metric-tile .missing {
   font-weight: 400;
@@ -1065,6 +1095,14 @@ dl.price-metrics {
 }
 
 @media (min-width: 900px) {
+  dl.instrument-facts {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  dl.instrument-facts .fact-wide {
+    grid-column: 1 / -1;
+  }
+
   dl.price-metrics {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -1072,6 +1110,10 @@ dl.price-metrics {
 
 @media (max-width: 520px) {
   dl.facts-list {
+    grid-template-columns: 1fr;
+  }
+
+  dl.instrument-facts .fact {
     grid-template-columns: 1fr;
   }
 

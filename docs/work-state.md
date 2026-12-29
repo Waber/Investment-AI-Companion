@@ -13,30 +13,33 @@
   CI SQLite green on `2948cee` (run 51949436249) and the
   pre-existing `StarletteDeprecationWarning`. No disclaimer
   banner.
+- Layout pass on `65d8f86`: facts in two columns from 900px
+  with a full-width description; price tiles stack value,
+  range, and source; `Dodaj wskaźniki` is secondary; metric
+  row headers are normal case; score measure rows share one
+  grey background. Catalog, watchlist, and import pages were
+  rechecked and unchanged.
 - Not done: watchlist and import/form layouts (later #166
   slices). Models, schema, migrations, collectors, scoring,
   and AI adapters were not touched. PostgreSQL was not run
   locally.
-- Tests (2026-12-29, Linux, no `.env`, the CI SQLite command):
+- Tests (2026-12-29, Linux, no `.env`, `demo/` absent, the CI
+  SQLite command):
   `python3 -m pytest -q -p no:cacheprovider -W
   error::DeprecationWarning --cov=app --cov=main --cov=scripts
   --cov-branch --cov-report=term-missing --cov-fail-under=80`:
   3345 passed, 287 deselected, coverage 96.77%, 1 warning
   (`StarletteDeprecationWarning`).
-  `black --check --line-length 79 app/ui/queries.py
-  tests/test_ui_detail_layout.py tests/test_ui_pages.py
-  tests/test_ui_catalog.py`,
-  `isort --check-only app/ui/queries.py
-  tests/test_ui_detail_layout.py tests/test_ui_pages.py
-  tests/test_ui_catalog.py`, and
-  `flake8 app/ui/queries.py tests/test_ui_detail_layout.py
-  tests/test_ui_pages.py tests/test_ui_catalog.py` are clean.
+  `black --check --line-length 79 tests/test_ui_detail_layout.py`,
+  `isort --check-only tests/test_ui_detail_layout.py`, and
+  `flake8 tests/test_ui_detail_layout.py` are clean.
   `python3 scripts/check_comment_budget.py`: OK.
 - Browser: before/after screenshots in
-  `/opt/cursor/artifacts/issue-166-slice3/`. Heart, notes
-  panel, PL/EN, keyboard focus, and catalog filters were
-  exercised. Follow-up console capture saw only the
-  pre-existing `favicon.ico` 404.
+  `/opt/cursor/artifacts/issue-166-slice3/` were retaken after
+  the layout pass. Heart, notes panel, keyboard focus, and
+  catalog filters were exercised at 1280px and 375px.
+  Follow-up console capture saw only the pre-existing
+  `favicon.ico` 404.
 - Active agents: none. Blockers: none.
 - Next action: GitHub Actions on this head, then review. Do
   not merge. Later slices: watchlist, import/forms.

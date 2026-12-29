@@ -199,16 +199,44 @@ async def test_stock_full_detail_header_and_facts_in_polish(client):
     assert "USD" in hero
     assert f'href="/ui/companies/{company_id}/edit"' in hero
     assert f'href="/ui/companies/{company_id}/delete"' in hero
-    assert f'href="/ui/companies/{company_id}/metrics/new"' in hero
-    assert 'class="btn-primary"' in hero
-    assert 'class="btn-secondary"' in hero
-    assert "Odśwież dane z Yahoo" in hero
+    add_metrics = re.search(
+        rf'<a\b[^>]*href="/ui/companies/{company_id}/metrics/new"[^>]*>',
+        hero,
+    )
+    assert add_metrics is not None
+    assert 'class="btn-secondary"' in add_metrics.group(0)
+    assert 'class="btn-primary"' not in hero
+    refresh = re.search(
+        r'<form\b[^>]*action="/ui/instruments/'
+        rf'{company_id}/refresh"[^>]*>.*?</form>',
+        hero,
+        flags=re.DOTALL,
+    )
+    assert refresh is not None
+    assert "Odśwież dane z Yahoo" in refresh.group(0)
+    assert '<button type="submit">' in refresh.group(0)
     assert 'id="watchlist-heart-button"' in hero
     assert 'id="research-toggle-button"' in hero
     facts = _section_by_heading(html, "facts-title")
     assert '<h2 id="facts-title">Dane instrumentu</h2>' in facts
+    assert '<dl class="facts-list instrument-facts">' in facts
+    assert facts.count('<div class="fact">') == 11
+    wide = re.search(
+        r'<div class="fact fact-wide">.*?</div>',
+        facts,
+        flags=re.DOTALL,
+    )
+    assert wide is not None
+    assert 'data-field="description"' in wide.group(0)
     assert "FULLST" in _field(facts, "ticker")
     assert "Technology" in _field(facts, "sector")
+    annual = re.search(
+        r'<table class="metric-table" data-period-type="annual">.*?</table>',
+        html,
+        flags=re.DOTALL,
+    )
+    assert annual is not None
+    assert '<th scope="row">' in annual.group(0)
     assert 'data-period-type="annual"' in html
     assert 'class="table-scroll"' in html
     assert 'id="score"' in html
@@ -300,6 +328,10 @@ async def test_etf_detail_shows_fund_card_and_price_tiles(client):
     one_year = _field(price, "price-return_1y")
     assert 'class="metric-value"' in one_year
     assert "10%" in one_year
+    assert 'class="metric-range"' in one_year
+    assert one_year.index('class="metric-value"') < one_year.index(
+        'class="metric-range"'
+    )
     assert 'data-field="price-drawdown"' in price
 
     client.cookies.set("ui_lang", "en")
@@ -430,6 +462,27 @@ async def test_detail_css_keeps_focus_visible_and_self_hosted_assets(client):
     assert ".instrument-hero" in style.text
     assert ".detail-section" in style.text
     assert ".metric-tile" in style.text
+    row_header = re.search(
+        r"\.metric-table th\[scope=\"row\"\] \{.*?\}",
+        style.text,
+        flags=re.DOTALL,
+    )
+    assert row_header is not None
+    assert "text-transform: none" in row_header.group(0)
+    score_row = re.search(
+        r"\.score-input th,\n\.score-input td \{.*?\}",
+        style.text,
+        flags=re.DOTALL,
+    )
+    assert score_row is not None
+    assert "background: var(--canvas)" in score_row.group(0)
+    facts_desktop = re.search(
+        r"@media \(min-width: 900px\) \{\n"
+        r"  dl.instrument-facts \{\n"
+        r"    grid-template-columns: 1fr 1fr;",
+        style.text,
+    )
+    assert facts_desktop is not None
     assert "cdn." not in style.text
     page = await client.get(f"/ui/instruments/{_stock_full(client)}")
     assert 'href="/static/ui.css"' in page.text

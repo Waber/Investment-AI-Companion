@@ -49,7 +49,7 @@
   <div class="page-actions">
     <a class="btn-secondary" href="/ui/companies/{{ instrument.id }}/edit">{{ t['action.edit_company'] }}</a>
     <a class="btn-secondary" href="/ui/companies/{{ instrument.id }}/delete">{{ t['action.delete_company'] }}</a>
-    <a class="btn-primary" href="/ui/companies/{{ instrument.id }}/metrics/new">{{ t['action.add_metrics'] }}</a>
+    <a class="btn-secondary" href="/ui/companies/{{ instrument.id }}/metrics/new">{{ t['action.add_metrics'] }}</a>
     <form method="post" action="/ui/instruments/{{ instrument.id }}/refresh" class="form-actions">
       <input type="hidden" name="next" value="/ui/instruments/{{ instrument.id }}">
       <button type="submit">{{ t['yahoo.refresh'] }}</button>
@@ -59,48 +59,65 @@
 {% include "partials/research_panel.html" %}
 <section class="detail-section" aria-labelledby="facts-title">
   <h2 id="facts-title">{{ t['detail.facts'] }}</h2>
-  <dl class="facts-list">
+  <dl class="facts-list instrument-facts">
     {% macro text_field(code, value) %}
-    <dt>{{ t['field.' ~ code] }}</dt>
-    <dd data-field="{{ code }}">
-      {% if value %}
-      {{ value }}
-      {% else %}
-      <span class="missing">{{ t['missing'] }}</span>
-      {% endif %}
-    </dd>
+    <div class="fact">
+      <dt>{{ t['field.' ~ code] }}</dt>
+      <dd data-field="{{ code }}">
+        {% if value %}
+        {{ value }}
+        {% else %}
+        <span class="missing">{{ t['missing'] }}</span>
+        {% endif %}
+      </dd>
+    </div>
     {% endmacro %}
     {{ text_field('ticker', instrument.ticker) }}
     {{ text_field('isin', instrument.isin) }}
     {# The column is STOCK, ETF, or ETC. A missing-data cell cannot occur. #}
-    <dt>{{ t['field.type'] }}</dt>
-    <dd data-field="type">{{ t['type.' ~ instrument.instrument_type] }}</dd>
+    <div class="fact">
+      <dt>{{ t['field.type'] }}</dt>
+      <dd data-field="type">{{ t['type.' ~ instrument.instrument_type] }}</dd>
+    </div>
     {{ text_field('exchange', instrument.exchange) }}
     {{ text_field('currency', instrument.currency) }}
     {{ text_field('country', instrument.country) }}
     {{ text_field('sector', instrument.sector) }}
     {{ text_field('industry', instrument.industry) }}
     {# href and rel come from the view-model. This template does not read the scheme. #}
-    <dt>{{ t['field.website'] }}</dt>
-    <dd data-field="website">
-      {% if instrument.website.href %}
-      <a href="{{ instrument.website.href }}" rel="{{ instrument.website.rel }}">{{ instrument.website.text }}</a>
-      {% elif instrument.website.text %}
-      {{ instrument.website.text }}
-      {% else %}
-      <span class="missing">{{ t['missing'] }}</span>
-      {% endif %}
-    </dd>
+    <div class="fact">
+      <dt>{{ t['field.website'] }}</dt>
+      <dd data-field="website">
+        {% if instrument.website.href %}
+        <a href="{{ instrument.website.href }}" rel="{{ instrument.website.rel }}">{{ instrument.website.text }}</a>
+        {% elif instrument.website.text %}
+        {{ instrument.website.text }}
+        {% else %}
+        <span class="missing">{{ t['missing'] }}</span>
+        {% endif %}
+      </dd>
+    </div>
     {{ text_field('source', instrument.source) }}
-    <dt>{{ t['field.as_of'] }}</dt>
-    <dd data-field="as_of">
-      {% if instrument.as_of %}
-      {{ format_date(instrument.as_of, language) }}
-      {% else %}
-      <span class="missing">{{ t['missing'] }}</span>
-      {% endif %}
-    </dd>
-    {{ text_field('description', instrument.description) }}
+    <div class="fact">
+      <dt>{{ t['field.as_of'] }}</dt>
+      <dd data-field="as_of">
+        {% if instrument.as_of %}
+        {{ format_date(instrument.as_of, language) }}
+        {% else %}
+        <span class="missing">{{ t['missing'] }}</span>
+        {% endif %}
+      </dd>
+    </div>
+    <div class="fact fact-wide">
+      <dt>{{ t['field.description'] }}</dt>
+      <dd data-field="description">
+        {% if instrument.description %}
+        {{ instrument.description }}
+        {% else %}
+        <span class="missing">{{ t['missing'] }}</span>
+        {% endif %}
+      </dd>
+    </div>
   </dl>
 </section>
 {% if score %}

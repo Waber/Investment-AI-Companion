@@ -52,6 +52,36 @@
   follow-up console capture.
 - AI model: Grok 4.7. Time: 10:34 to 11:10 UTC. This session
   cannot read the usage meter.
+- Layout pass on `65d8f86`, requested before QA: facts use two
+  columns from 900px, with the description on its own full-width
+  row; price tiles put the value, the range, and the source on
+  separate lines; `Dodaj wskaźniki` is secondary and Yahoo
+  refresh stays the one solid button; metric-table row headers
+  are normal case; score measure rows use one grey background
+  across the row. Catalog, watchlist, and import pages keep
+  their previous layout.
+- Layout-pass verification (Linux, Python 3.12.3, SQLite 3.45.1,
+  no `.env`, `demo/` absent):
+  `python3 -m pytest -q -p no:cacheprovider -W
+  error::DeprecationWarning --cov=app --cov=main --cov=scripts
+  --cov-branch --cov-report=term-missing --cov-fail-under=80`:
+  3345 passed, 287 deselected, coverage 96.77%, 1 warning
+  (`StarletteDeprecationWarning`).
+  `black --check --line-length 79 tests/test_ui_detail_layout.py`,
+  `isort --check-only tests/test_ui_detail_layout.py`, and
+  `flake8 tests/test_ui_detail_layout.py` are clean.
+  `python3 scripts/check_comment_budget.py`: OK.
+- Browser recheck at 1280px and 375px: two-column facts, score
+  visible on the first screen, one primary header button,
+  normal-case metric row labels, full-row score measure
+  background, stacked price-tile lines, HTMX heart and notes,
+  unclipped focus rings. Catalog, watchlist, and import pages
+  were unchanged. Follow-up console capture saw only the
+  pre-existing `favicon.ico` 404. A separate browser pass again
+  reported HTMX CSP messages; those did not reproduce on the
+  follow-up capture. After screenshots in
+  `/opt/cursor/artifacts/issue-166-slice3/` were retaken.
+  Time: 11:09 to 11:25 UTC.
 
 ## 2026-12-26 - /ui DEGIRO-style catalog layout (Refs #166)
 
