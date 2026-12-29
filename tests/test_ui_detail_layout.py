@@ -54,6 +54,18 @@ def _section_by_heading(html, heading_id):
     return match.group(0)
 
 
+def _assert_metrics_table_scroll(html, heading_id, period_type):
+    section = _section_by_heading(html, heading_id)
+    wrapped = re.search(
+        r'<div class="table-scroll">\s*'
+        rf'<table class="metric-table" data-period-type="{period_type}">'
+        r".*?</table>\s*</div>",
+        section,
+        flags=re.DOTALL,
+    )
+    assert wrapped is not None, period_type
+
+
 def _field(html, code):
     match = re.search(
         rf'data-field="{re.escape(code)}">(.*?)</dd>',
@@ -70,6 +82,32 @@ def _assert_no_banner(html):
     assert _BANNER_EN not in html.casefold()
     assert "DEGIRO" not in html
     assert "degiro" not in html.casefold()
+
+
+def _stock_with_all_period_tables(client):
+    company_id = _stock_full(client)
+    session = _session(client)
+    try:
+        session.add(
+            FinancialMetricsDB(
+                company_id=company_id,
+                period_end=datetime(2026, 3, 31, tzinfo=timezone.utc),
+                period_type="quarterly",
+                revenue=400,
+            )
+        )
+        session.add(
+            FinancialMetricsDB(
+                company_id=company_id,
+                period_end=datetime(2024, 6, 30, tzinfo=timezone.utc),
+                period_type="monthly",
+                revenue=12,
+            )
+        )
+        session.commit()
+    finally:
+        session.close()
+    return company_id
 
 
 def _stock_full(client):
@@ -216,6 +254,13 @@ async def test_stock_full_detail_header_and_facts_in_polish(client):
     assert "Odśwież dane z Yahoo" in refresh.group(0)
     assert '<button type="submit">' in refresh.group(0)
     assert 'id="watchlist-heart-button"' in hero
+    toggle = re.search(
+        r'<form\b[^>]*\bid="research-toggle"[^>]*>',
+        html,
+        flags=re.DOTALL,
+    )
+    assert toggle is not None
+    assert 'hx-target="#research"' in toggle.group(0)
     assert 'id="research-toggle-button"' in hero
     facts = _section_by_heading(html, "facts-title")
     assert '<h2 id="facts-title">Dane instrumentu</h2>' in facts
@@ -238,7 +283,7 @@ async def test_stock_full_detail_header_and_facts_in_polish(client):
     assert annual is not None
     assert '<th scope="row">' in annual.group(0)
     assert 'data-period-type="annual"' in html
-    assert 'class="table-scroll"' in html
+    _assert_metrics_table_scroll(html, "metrics-annual-title", "annual")
     assert 'id="score"' in html
     assert 'id="research"' in html
     assert "Atrybuty funduszu" not in html
@@ -354,6 +399,51 @@ async def test_etf_missing_ter_stays_no_data_in_the_fund_card(client):
     assert "0%" not in ter
 
 
+@pytest.mark.parametrize(
+    ("instrument_type", "ticker"),
+    (("ETF", "ETFNONE"), ("ETC", "ETCNONE")),
+)
+@pytest.mark.asyncio
+async def test_fund_without_attributes_uses_secondary_add_link(
+    client, instrument_type, ticker
+):
+    company_id = _add_company(
+        client,
+        name=f"{instrument_type} Bare",
+        ticker=ticker,
+        instrument_type=instrument_type,
+        exchange="XETRA",
+        currency="EUR",
+    )
+    page = await client.get(f"/ui/instruments/{company_id}")
+    assert page.status_code == 200
+    fund = _section_by_heading(page.text, "fund-title")
+    add_fund = re.search(
+        rf'<a\b[^>]*href="/ui/companies/{company_id}'
+        rf'/fund-attributes/new"[^>]*>',
+        fund,
+    )
+    assert add_fund is not None
+    assert (
+        f'href="/ui/companies/{company_id}/fund-attributes/new"'
+        in add_fund.group(0)
+    )
+    assert 'class="btn-secondary"' in add_fund.group(0)
+    assert 'class="btn-primary"' not in add_fund.group(0)
+    assert 'class="btn-primary"' not in fund
+
+
+@pytest.mark.asyncio
+async def test_each_metrics_card_wraps_its_table_in_table_scroll(client):
+    company_id = _stock_with_all_period_tables(client)
+    page = await client.get(f"/ui/instruments/{company_id}")
+    assert page.status_code == 200
+    html = page.text
+    _assert_metrics_table_scroll(html, "metrics-annual-title", "annual")
+    _assert_metrics_table_scroll(html, "metrics-quarterly-title", "quarterly")
+    _assert_metrics_table_scroll(html, "metrics-other-title", "other")
+
+
 @pytest.mark.asyncio
 async def test_etc_detail_shows_type_pill_and_fund_card(client):
     company_id = _fund(client, "ETC", "ETCGOLD", ter=0.0015)
@@ -412,9 +502,11 @@ async def test_htmx_research_panel_keeps_card_markup(client):
     toggle = re.search(
         r'<form\b[^>]*\bid="research-toggle"[^>]*>',
         html,
+        flags=re.DOTALL,
     )
     assert toggle is not None
     assert 'class="research-toggle"' in toggle.group(0)
+    assert 'hx-target="#research"' in toggle.group(0)
     assert 'hx-swap-oob="true"' in toggle.group(0)
 
 

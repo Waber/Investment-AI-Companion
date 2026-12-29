@@ -30,14 +30,15 @@
   --cov-branch --cov-report=term-missing --cov-fail-under=80`:
   3345 passed, 287 deselected, coverage 96.77%, 1 warning
   (`StarletteDeprecationWarning`).
-  `black --check --line-length 79 app/ui/queries.py
-  tests/test_ui_detail_layout.py tests/test_ui_pages.py
-  tests/test_ui_catalog.py`,
-  `isort --check-only app/ui/queries.py
-  tests/test_ui_detail_layout.py tests/test_ui_pages.py
-  tests/test_ui_catalog.py`, and
-  `flake8 app/ui/queries.py tests/test_ui_detail_layout.py
-  tests/test_ui_pages.py tests/test_ui_catalog.py` are clean.
+  `black --check --line-length 79 app/ui/catalog.py
+  app/ui/queries.py tests/test_ui_catalog.py
+  tests/test_ui_detail_layout.py tests/test_ui_pages.py`,
+  `isort --check-only app/ui/catalog.py app/ui/queries.py
+  tests/test_ui_catalog.py tests/test_ui_detail_layout.py
+  tests/test_ui_pages.py`, and
+  `flake8 app/ui/catalog.py app/ui/queries.py
+  tests/test_ui_catalog.py tests/test_ui_detail_layout.py
+  tests/test_ui_pages.py` are clean.
   `python3 scripts/check_comment_budget.py`: OK. PostgreSQL runs
   in CI. No live market-data calls.
 - Browser check (`python3 -m scripts.run_demo`, Polish):
@@ -67,9 +68,15 @@
   --cov-branch --cov-report=term-missing --cov-fail-under=80`:
   3345 passed, 287 deselected, coverage 96.77%, 1 warning
   (`StarletteDeprecationWarning`).
-  `black --check --line-length 79 tests/test_ui_detail_layout.py`,
-  `isort --check-only tests/test_ui_detail_layout.py`, and
-  `flake8 tests/test_ui_detail_layout.py` are clean.
+  `black --check --line-length 79 app/ui/catalog.py
+  app/ui/queries.py tests/test_ui_catalog.py
+  tests/test_ui_detail_layout.py tests/test_ui_pages.py`,
+  `isort --check-only app/ui/catalog.py app/ui/queries.py
+  tests/test_ui_catalog.py tests/test_ui_detail_layout.py
+  tests/test_ui_pages.py`, and
+  `flake8 app/ui/catalog.py app/ui/queries.py
+  tests/test_ui_catalog.py tests/test_ui_detail_layout.py
+  tests/test_ui_pages.py` are clean.
   `python3 scripts/check_comment_budget.py`: OK.
 - Browser recheck at 1280px and 375px: two-column facts, score
   visible on the first screen, one primary header button,
@@ -82,6 +89,38 @@
   follow-up capture. After screenshots in
   `/opt/cursor/artifacts/issue-166-slice3/` were retaken.
   Time: 11:09 to 11:25 UTC.
+- QA follow-up on `385f5e6`: `Dodaj atrybuty` is
+  `btn-secondary` on an ETF or ETC with no fund-attributes row,
+  so Yahoo refresh stays the only solid header action. Tests
+  pin that link for both types. Each metrics card asserts its
+  own `.table-scroll` wrapper around the annual, quarterly, or
+  other table; removing the wrapper fails those tests. The
+  notes toggle form is pinned to `hx-target="#research"`.
+- QA follow-up verification (Linux, Python 3.12.3, SQLite
+  3.45.1, no `.env`, `demo/` absent):
+  `python3 -m pytest -q -p no:cacheprovider -W
+  error::DeprecationWarning --cov=app --cov=main --cov=scripts
+  --cov-branch --cov-report=term-missing --cov-fail-under=80`:
+  3348 passed, 287 deselected, coverage 96.77%, 1 warning
+  (`StarletteDeprecationWarning`).
+  `black --check --line-length 79 app/ui/catalog.py
+  app/ui/queries.py tests/test_ui_catalog.py
+  tests/test_ui_detail_layout.py tests/test_ui_pages.py`,
+  `isort --check-only app/ui/catalog.py app/ui/queries.py
+  tests/test_ui_catalog.py tests/test_ui_detail_layout.py
+  tests/test_ui_pages.py`, and
+  `flake8 app/ui/catalog.py app/ui/queries.py
+  tests/test_ui_catalog.py tests/test_ui_detail_layout.py
+  tests/test_ui_pages.py` are clean.
+  `python3 scripts/check_comment_budget.py`: OK.
+- Known follow-up, not fixed here: QA measured a 12px page
+  overflow at 375px (`scrollWidth` 372 vs `clientWidth` 360)
+  from the header search. The same overflow is on master
+  `8c15e0b`.
+- QA console on `385f5e6`: 6 runs, and 3 runs on master, did
+  not reproduce the earlier HTMX CSP messages. Only the
+  `favicon.ico` 404 appeared. The cause of the earlier report
+  is unknown. Time: 11:36 to 11:45 UTC.
 
 ## 2026-12-26 - /ui DEGIRO-style catalog layout (Refs #166)
 

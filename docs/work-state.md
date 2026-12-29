@@ -19,6 +19,10 @@
   row headers are normal case; score measure rows share one
   grey background. Catalog, watchlist, and import pages were
   rechecked and unchanged.
+- QA follow-up on `385f5e6`: `Dodaj atrybuty` is secondary
+  when an ETF or ETC has no fund-attributes row. Tests pin
+  that link, each metrics-card `.table-scroll` wrapper, and
+  the notes toggle `hx-target`.
 - Not done: watchlist and import/form layouts (later #166
   slices). Models, schema, migrations, collectors, scoring,
   and AI adapters were not touched. PostgreSQL was not run
@@ -28,18 +32,30 @@
   `python3 -m pytest -q -p no:cacheprovider -W
   error::DeprecationWarning --cov=app --cov=main --cov=scripts
   --cov-branch --cov-report=term-missing --cov-fail-under=80`:
-  3345 passed, 287 deselected, coverage 96.77%, 1 warning
+  3348 passed, 287 deselected, coverage 96.77%, 1 warning
   (`StarletteDeprecationWarning`).
-  `black --check --line-length 79 tests/test_ui_detail_layout.py`,
-  `isort --check-only tests/test_ui_detail_layout.py`, and
-  `flake8 tests/test_ui_detail_layout.py` are clean.
+  `black --check --line-length 79 app/ui/catalog.py
+  app/ui/queries.py tests/test_ui_catalog.py
+  tests/test_ui_detail_layout.py tests/test_ui_pages.py`,
+  `isort --check-only app/ui/catalog.py app/ui/queries.py
+  tests/test_ui_catalog.py tests/test_ui_detail_layout.py
+  tests/test_ui_pages.py`, and
+  `flake8 app/ui/catalog.py app/ui/queries.py
+  tests/test_ui_catalog.py tests/test_ui_detail_layout.py
+  tests/test_ui_pages.py` are clean.
   `python3 scripts/check_comment_budget.py`: OK.
 - Browser: before/after screenshots in
-  `/opt/cursor/artifacts/issue-166-slice3/` were retaken after
-  the layout pass. Heart, notes panel, keyboard focus, and
-  catalog filters were exercised at 1280px and 375px.
-  Follow-up console capture saw only the pre-existing
-  `favicon.ico` 404.
+  `/opt/cursor/artifacts/issue-166-slice3/`. Heart, notes
+  panel, keyboard focus, and catalog filters were exercised
+  at 1280px and 375px.
+- Known follow-up: QA measured a 12px page overflow at 375px
+  (`scrollWidth` 372 vs `clientWidth` 360) from the header
+  search. The same overflow is on master `8c15e0b`. This
+  branch does not fix it.
+- Console: QA did not reproduce the earlier HTMX CSP messages
+  in 6 runs on `385f5e6` and 3 on master. Only the
+  `favicon.ico` 404 appeared. The cause of the earlier report
+  is unknown.
 - Active agents: none. Blockers: none.
 - Next action: GitHub Actions on this head, then review. Do
   not merge. Later slices: watchlist, import/forms.
