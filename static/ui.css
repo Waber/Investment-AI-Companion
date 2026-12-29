@@ -902,14 +902,15 @@ a.btn-secondary:hover {
 .score-input th[scope="row"] {
   font-weight: 400;
   padding-left: 1.5rem;
-  background: var(--canvas);
   text-transform: none;
   letter-spacing: 0;
   font-size: 0.9rem;
   color: var(--text);
 }
 
+.score-input th,
 .score-input td {
+  background: var(--canvas);
   font-size: 0.95rem;
 }
 
@@ -925,4 +926,204 @@ a.btn-secondary:hover {
   display: block;
   color: var(--text-muted);
   font-size: 0.85rem;
+}
+
+.detail-back {
+  margin: 0 0 0.75rem;
+}
+
+.instrument-hero {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.1rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+}
+
+.page-kicker {
+  margin: 0 0 0.35rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.instrument-title {
+  margin: 0;
+  font-size: 1.45rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.instrument-hero .instrument-name {
+  margin-bottom: 0.55rem;
+}
+
+.instrument-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  align-items: center;
+  margin: 0 0 0.9rem;
+  color: var(--text-muted);
+}
+
+.instrument-hero .page-actions {
+  align-items: center;
+}
+
+.instrument-hero .page-actions form {
+  margin: 0;
+}
+
+.detail-section,
+.score {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.1rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+}
+
+.detail-section h2,
+.score h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.15rem;
+}
+
+.detail-section .table-scroll,
+.score .table-scroll {
+  margin-bottom: 0;
+}
+
+.detail-section table,
+.score table {
+  margin-bottom: 0;
+}
+
+dl.facts-list {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+dl.facts-list dd {
+  overflow-wrap: anywhere;
+}
+
+dl.instrument-facts {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.45rem 1.25rem;
+}
+
+dl.instrument-facts .fact {
+  display: grid;
+  grid-template-columns: minmax(8rem, 12rem) 1fr;
+  gap: 0.35rem 1rem;
+  min-width: 0;
+}
+
+.metric-table th[scope="row"] {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+dl.price-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.metric-tile {
+  min-width: 0;
+  padding: 0.7rem 0.8rem;
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.metric-tile dt {
+  margin: 0 0 0.25rem;
+  font-size: 0.8rem;
+}
+
+.metric-tile dd {
+  font-size: 1.05rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-value {
+  display: block;
+  font-weight: 600;
+}
+
+.metric-reason {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.metric-tile .metric-range {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.metric-tile .metric-source,
+.metric-tile .missing {
+  font-weight: 400;
+}
+
+.research-panel {
+  max-width: none;
+}
+
+@media (min-width: 900px) {
+  dl.instrument-facts {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  dl.instrument-facts .fact-wide {
+    grid-column: 1 / -1;
+  }
+
+  dl.price-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  dl.facts-list {
+    grid-template-columns: 1fr;
+  }
+
+  dl.instrument-facts .fact {
+    grid-template-columns: 1fr;
+  }
+
+  dl.price-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .instrument-hero,
+  .detail-section,
+  .score {
+    padding: 0.85rem 0.8rem 0.95rem;
+  }
 }

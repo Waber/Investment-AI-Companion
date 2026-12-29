@@ -1307,3 +1307,95 @@ async def test_catalog_table_css_does_not_clip_focus_outlines(client):
     )
     assert nav_block is not None
     assert "position: sticky" not in nav_block.group(0)
+
+
+def _clear_filters_block(html):
+    match = re.search(
+        r'<span id="clear-filters"[^>]*>.*?</span>',
+        html,
+        flags=re.DOTALL,
+    )
+    assert match is not None
+    return match.group(0)
+
+
+def _empty_state(html):
+    match = re.search(
+        r'<div class="empty-state">.*?</div>',
+        html,
+        flags=re.DOTALL,
+    )
+    assert match is not None
+    return match.group(0)
+
+
+@pytest.mark.parametrize(
+    "params",
+    (
+        {"q": "DEMO_PL"},
+        {"type": "stock"},
+        {"exchange": "DEMO-WSE"},
+        {"currency": "PLN"},
+    ),
+)
+@pytest.mark.asyncio
+async def test_each_filter_alone_shows_clear_on_full_and_htmx(seeded, params):
+    full = await seeded.get("/ui", params=params)
+    assert full.status_code == 200
+    clear = _clear_filters_block(full.text)
+    assert 'class="filter-clear"' in clear
+    assert 'href="/ui"' in clear
+    assert "Wyczyść filtry" in clear
+
+    fragment = await seeded.get(
+        "/ui", params=params, headers={"HX-Request": "true"}
+    )
+    assert fragment.status_code == 200
+    assert "<html" not in fragment.text.casefold()
+    oob = _clear_filters_block(fragment.text)
+    assert 'hx-swap-oob="outerHTML"' in oob
+    assert 'class="filter-clear"' in oob
+    assert "Wyczyść filtry" in oob
+
+
+@pytest.mark.asyncio
+async def test_no_filter_hides_clear_on_full_and_htmx(seeded):
+    full = await seeded.get("/ui")
+    assert full.status_code == 200
+    clear = _clear_filters_block(full.text)
+    assert "filter-clear" not in clear
+    assert "Wyczyść filtry" not in clear
+
+    fragment = await seeded.get("/ui", headers={"HX-Request": "true"})
+    assert fragment.status_code == 200
+    oob = _clear_filters_block(fragment.text)
+    assert 'hx-swap-oob="outerHTML"' in oob
+    assert "filter-clear" not in oob
+    assert "Wyczyść filtry" not in oob
+
+
+@pytest.mark.parametrize(
+    "params",
+    (
+        {"q": "NONEXISTENT"},
+        {"type": "nosuch"},
+        {"exchange": "NOSUCH"},
+        {"currency": "XXX"},
+    ),
+)
+@pytest.mark.asyncio
+async def test_each_empty_filter_shows_clear_in_the_empty_state(
+    seeded, params
+):
+    full = await seeded.get("/ui", params=params)
+    empty = _empty_state(full.text)
+    assert 'class="filter-clear"' in empty
+    assert "Wyczyść filtry" in empty
+
+    fragment = await seeded.get(
+        "/ui", params=params, headers={"HX-Request": "true"}
+    )
+    empty_fragment = _empty_state(fragment.text)
+    assert 'class="filter-clear"' in empty_fragment
+    oob = _clear_filters_block(fragment.text)
+    assert 'class="filter-clear"' in oob

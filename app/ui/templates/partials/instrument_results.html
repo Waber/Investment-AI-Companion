@@ -4,7 +4,7 @@
   <input type="hidden" name="next" value="{{ next_path }}" id="language-next-pl" hx-swap-oob="outerHTML">
   <input type="hidden" name="next" value="{{ next_path }}" id="language-next-en" hx-swap-oob="outerHTML">
   <span id="clear-filters" hx-swap-oob="outerHTML">
-    {% if filters.search or filters.instrument_type or filters.exchange or filters.currency %}
+    {% if filters.active %}
     <a class="filter-clear" href="/ui">{{ t['filter.clear'] }}</a>
     {% endif %}
   </span>
@@ -53,7 +53,7 @@
   {% else %}
   <div class="empty-state">
     <p>{{ t['list.empty'] }}</p>
-    {% if filters.search or filters.instrument_type or filters.exchange or filters.currency %}
+    {% if filters.active %}
     <a class="filter-clear" href="/ui">{{ t['filter.clear'] }}</a>
     {% endif %}
   </div>

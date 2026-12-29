@@ -1,5 +1,6 @@
 {% if periods %}
-<table data-period-type="{{ period_type }}">
+<div class="table-scroll">
+<table class="metric-table" data-period-type="{{ period_type }}">
   <thead>
     <tr>
       <th scope="col">{{ t['column.metric'] }}</th>
@@ -36,6 +37,7 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% else %}
 <p>{{ t['metrics.none'] }}</p>
 {% endif %}
