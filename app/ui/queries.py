@@ -29,6 +29,15 @@ class ListFilters:
     exchange: str
     currency: str
 
+    @property
+    def active(self):
+        return bool(
+            self.search
+            or self.instrument_type
+            or self.exchange
+            or self.currency
+        )
+
 
 @dataclass(frozen=True)
 class InstrumentPage:

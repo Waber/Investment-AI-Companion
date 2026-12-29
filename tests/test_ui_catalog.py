@@ -37,6 +37,8 @@ def test_required_phrases_are_in_the_catalogs():
     assert CATALOGS["en"]["nav.import"] == "Yahoo Import"
     assert CATALOGS["pl"]["search.placeholder"] == "Ticker, ISIN lub nazwa"
     assert CATALOGS["en"]["search.placeholder"] == "Ticker, ISIN, or name"
+    assert CATALOGS["pl"]["detail.facts"] == "Dane instrumentu"
+    assert CATALOGS["en"]["detail.facts"] == "Instrument facts"
 
 
 def test_size_sentence_fills_currencies_from_the_score_constant():

@@ -1,6 +1,50 @@
 # Current Work State
 
-## /ui DEGIRO-style catalog layout (Refs #166): 2026-12-26, in review
+## /ui DEGIRO-style instrument detail layout (Refs #166): 2026-12-29, in review
+
+- Branch `cursor/ui-degiro-detail-166-a12f` from master `8c15e0b`.
+  Refs #166. Slice 3 of the `/ui` overhaul. The agent does not merge.
+- Completed: broker-style instrument header with name, ticker,
+  type pill, exchange, currency, synthetic badge, and existing
+  actions; facts, score, metrics, fund attributes, and price
+  tiles as cards; metric tables in `.table-scroll`; PL/EN key
+  `detail.facts`. `ListFilters.active` is the single catalog
+  filter-active check. Slice 2 journal/work-state now records
+  CI SQLite green on `2948cee` (run 51949436249) and the
+  pre-existing `StarletteDeprecationWarning`. No disclaimer
+  banner.
+- Not done: watchlist and import/form layouts (later #166
+  slices). Models, schema, migrations, collectors, scoring,
+  and AI adapters were not touched. PostgreSQL was not run
+  locally.
+- Tests (2026-12-29, Linux, no `.env`, the CI SQLite command):
+  `python3 -m pytest -q -p no:cacheprovider -W
+  error::DeprecationWarning --cov=app --cov=main --cov=scripts
+  --cov-branch --cov-report=term-missing --cov-fail-under=80`:
+  3345 passed, 287 deselected, coverage 96.77%, 1 warning
+  (`StarletteDeprecationWarning`).
+  `black --check --line-length 79 app/ui/queries.py
+  tests/test_ui_detail_layout.py tests/test_ui_pages.py
+  tests/test_ui_catalog.py`,
+  `isort --check-only app/ui/queries.py
+  tests/test_ui_detail_layout.py tests/test_ui_pages.py
+  tests/test_ui_catalog.py`, and
+  `flake8 app/ui/queries.py tests/test_ui_detail_layout.py
+  tests/test_ui_pages.py tests/test_ui_catalog.py` are clean.
+  `python3 scripts/check_comment_budget.py`: OK.
+- Browser: before/after screenshots in
+  `/opt/cursor/artifacts/issue-166-slice3/`. Heart, notes
+  panel, PL/EN, keyboard focus, and catalog filters were
+  exercised. Follow-up console capture saw only the
+  pre-existing `favicon.ico` 404.
+- Active agents: none. Blockers: none.
+- Next action: GitHub Actions on this head, then review. Do
+  not merge. Later slices: watchlist, import/forms.
+
+## /ui DEGIRO-style catalog layout (Refs #166): 2026-12-26, merged
+
+- Merged on master as `8c15e0b` (PR #189). The lines below
+  describe the branch before the merge.
 
 - Branch `cursor/ui-degiro-catalog-166-f224` from master `7be6ebf`.
   Refs #166. Slice 2 of the `/ui` overhaul. The agent does not merge.
@@ -36,15 +80,16 @@
   54 passed. The CI SQLite command gave 3324 passed, 1 failed,
   287 deselected, coverage 96.77%. The failure is the timing
   test `test_hung_upstream_does_not_stall_other_routes`, which
-  passed in isolation.
+  passed in isolation. The same local run printed the
+  pre-existing `StarletteDeprecationWarning` (1 warning).
+  CI SQLite on `2948cee` was green (Actions run 51949436249).
 - Browser: before/after screenshots at 1280x800 in
   `/opt/cursor/artifacts/issue-166-slice2/`. Header search,
   select filters, clear-filters, empty state, and table focus
   were exercised. Console had no CSP or JS errors.
 - Active agents: none. Blockers: none.
-- Next action: GitHub Actions on the QA follow-up head, then
-  review. Do not merge. Later slices: instrument detail,
-  watchlist, import/forms.
+- Next action at merge: none on Slice 2. Slice 3 is the
+  current section above. Later slices: watchlist, import/forms.
 
 ## /ui design tokens and DEGIRO-style app shell (Refs #166): 2026-12-25, merged
 

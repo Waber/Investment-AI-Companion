@@ -1,6 +1,5 @@
 {% extends "base.html" %}
 {% block content %}
-{% set filters_active = filters.search or filters.instrument_type or filters.exchange or filters.currency %}
 <div class="page-header">
   <h1>{{ t['page.list_title'] }}</h1>
   <div class="page-actions">
@@ -48,7 +47,7 @@
   </label>
   <button type="submit">{{ t['filter.apply'] }}</button>
   <span id="clear-filters">
-    {% if filters_active %}
+    {% if filters.active %}
     <a class="filter-clear" href="/ui">{{ t['filter.clear'] }}</a>
     {% endif %}
   </span>

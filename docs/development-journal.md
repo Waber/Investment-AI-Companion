@@ -1,5 +1,58 @@
 # Development Journal
 
+## 2026-12-29 - /ui DEGIRO-style instrument detail layout (Refs #166)
+
+- Slice 3 of issue #166: restyle `/ui/instruments/{id}` only.
+  Watchlist and import/form layouts stay for later pull requests.
+  Refs #166.
+- The detail page has a header card with the instrument name as
+  `h1`, ticker, type pill, exchange, currency, synthetic badge,
+  watchlist heart, notes toggle, and the existing edit, delete,
+  add-metrics, and Yahoo refresh actions. Facts, score, metric
+  tables, fund attributes, and price metrics sit in cards that
+  reuse the Slice 1 tokens. Metric tables scroll inside
+  `.table-scroll`. Price figures are compact tiles. Missing
+  values stay muted `brak danych` / `no data`. Score breakdown
+  text is unchanged. HTMX heart, research panel, and OOB swaps
+  keep their ids and targets.
+- Catalog keys added in both PL and EN: `detail.facts`.
+- PR #189 review notes: `ListFilters.active` is the one
+  "any filter" check for the full catalog page and the HTMX
+  partial. Slice 2 docs now record CI SQLite green on
+  `2948cee` (Actions run 51949436249) and the pre-existing
+  `StarletteDeprecationWarning`.
+- No DEGIRO logo, name, or assets. CSP stays `default-src 'self'`.
+  No new JS/CSS libraries. No `|safe` / `Markup`. No model,
+  schema, migration, collector, scoring, or AI adapter change.
+- Verification (Linux, Python 3.12.3, SQLite 3.45.1, no `.env`):
+  `python3 -m pytest -q -p no:cacheprovider -W
+  error::DeprecationWarning --cov=app --cov=main --cov=scripts
+  --cov-branch --cov-report=term-missing --cov-fail-under=80`:
+  3345 passed, 287 deselected, coverage 96.77%, 1 warning
+  (`StarletteDeprecationWarning`).
+  `black --check --line-length 79 app/ui/queries.py
+  tests/test_ui_detail_layout.py tests/test_ui_pages.py
+  tests/test_ui_catalog.py`,
+  `isort --check-only app/ui/queries.py
+  tests/test_ui_detail_layout.py tests/test_ui_pages.py
+  tests/test_ui_catalog.py`, and
+  `flake8 app/ui/queries.py tests/test_ui_detail_layout.py
+  tests/test_ui_pages.py tests/test_ui_catalog.py` are clean.
+  `python3 scripts/check_comment_budget.py`: OK. PostgreSQL runs
+  in CI. No live market-data calls.
+- Browser check (`python3 -m scripts.run_demo`, Polish):
+  before screenshots on master `8c15e0b` and after screenshots
+  on this branch at 1280x800 for `/ui/instruments/1`,
+  `/ui/instruments/6`, and `/ui/instruments/7`, plus full-page
+  versions and one 375px shot. Heart, notes panel, note add and
+  delete, PL/EN, keyboard focus, and catalog filters were
+  exercised. Independent console checks saw only the
+  pre-existing `favicon.ico` 404. A separate browser pass
+  reported HTMX CSP messages; those did not reproduce on the
+  follow-up console capture.
+- AI model: Grok 4.7. Time: 10:34 to 11:10 UTC. This session
+  cannot read the usage meter.
+
 ## 2026-12-26 - /ui DEGIRO-style catalog layout (Refs #166)
 
 - Slice 2 of issue #166: catalog (`/ui`) layout, plus the two
@@ -69,7 +122,10 @@
   command gave 3324 passed, 1 failed, 287 deselected, coverage
   96.77%. The failure is
   `test_hung_upstream_does_not_stall_other_routes`, a timing
-  check outside this change; it passed in isolation. PostgreSQL
+  check outside this change; it passed in isolation. The same
+  run also printed the pre-existing
+  `StarletteDeprecationWarning` (1 warning). CI SQLite on
+  `2948cee` was green (Actions run 51949436249). PostgreSQL
   runs in CI. Time: 11:49 to 12:45 UTC.
 
 ## 2026-12-25 - /ui design tokens and DEGIRO-style app shell (Refs #166)
